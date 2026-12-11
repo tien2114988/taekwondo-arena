@@ -10,7 +10,7 @@ Mục tiêu: game TKD 3D chạy trên trình duyệt, luật WT rút gọn, depl
 | M2 | Tải animation Mixamo (FBX), load nhân vật + AnimationMixer + crossFade, võ phục/giáp/đai, hitbox theo xương, timing từng đòn | ✅ xong |
 | M3 | Di chuyển, điều khiển (P1/P2/gamepad), đòn đánh, state machine võ sĩ | ✅ xong |
 | M4 | Hitbox/hurtbox, tính điểm, luật WT, hiệp đấu, gam-jeom | ✅ xong |
-| M5 | AI đối kháng, chế độ 2 người | ⬜ |
+| M5 | AI đối kháng, chế độ 2 người | ✅ xong |
 | M6 | UI tiếng Việt, âm thanh Web Audio, hiệu ứng (hit-stop, slow-mo, hạt) | ⬜ |
 | M7 | Unit test Vitest, tối ưu 60fps, git, GitHub Pages deploy | ⬜ |
 
@@ -55,3 +55,13 @@ Mục tiêu: game TKD 3D chạy trên trình duyệt, luật WT rút gọn, depl
 - [x] Thắng sớm chênh 20 điểm / 10 gam-jeom; hết 3 hiệp hòa → hiệp vàng (điểm đầu tiên quyết định); `endMatch` + ăn mừng (victory/defeated)
 - [x] Thống kê mỗi bên (đòn, đá, đá xoay, trúng đầu) sẵn cho màn hình kết quả M6
 - [x] Test trong browser: HUD đúng số, phase flow, điểm +1/+2/+4/+5, hit-stop/sparks/floatScore thấy được, OOB → GAM-JEOM + đẩy về, hết hiệp → nghỉ → hiệp sau, hiệp vàng → điểm đầu → "THẮNG: CHUNG", input khóa sau trận, console sạch, `npm run build` OK
+
+## M5 — AI đối kháng ✅
+- [x] `src/ai/aiController.js` state machine đầy đủ: `close` (truy cận) → `space` (giữ khoảng cách, dao động để không bị phạt thụ động) → `attack` (ra đòn edge 1 frame) → `defend` (đỡ có độ trễ phản xạ) / `retreat` (lùi sau trúng đòn)
+- [x] 3 mức khó `AI_PRESETS` (Dễ/Trung bình/Khó): thời gian phản xạ 0.42/0.26/0.12s, cooldown, tỉ lệ đỡ 18/45/72%, tỉ lệ "đánh hụt" 35/18/6%, chuộng đòn đầu, tần suất bước nhảy
+- [x] Chọn đòn theo khoảng cách (jab ≤1.5m, front/roundhouse 1.3–2.2m, head kick/axe 1.5–2.35m, spin 1.75–2.45m) + chống ra đòn ngoài tầm
+- [x] Phản đòn: bỏ đỡ ngay khi đối thủ hết đòn (hồi phục) và chặn đỡ quá 1.4s; tự lùi vào giữa sân khi gần biên (không tự ra khỏi sàn)
+- [x] `separate(0.85m)` trong `Combat.update` — 2 võ sĩ không chồng lên nhau (nhất là lúc AI truy cận)
+- [x] `main.js`: hong mặc định là AI (chế độ 1 người), `setHongAI()` / `setAIDifficulty()`, `combat.reset()` + `__game.match` sang getter (dùng cho menu "Chơi lại" ở M6)
+- [x] Test: AI tự truy cận/đá/ghi điểm, hard đỡ 24 + phản công 15 đòn trong 12s, dễ chậm hơn rõ rệt, tự vào sân khi sát biên, full flow 3 hiệp → hiệp vàng → thắng, console sạch, build OK
+- Chế độ 2 người: P2 mũi tên + Numpad1-5 (hoạt động từ M3) — menu chọn chế độ làm ở M6

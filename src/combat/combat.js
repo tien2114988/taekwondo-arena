@@ -10,7 +10,7 @@ import {
   resetCombo,
   opponentOf,
 } from './scoring.js';
-import { spheresOverlap, insideOctagon, distanceToBorder } from './geometry.js';
+import { spheresOverlap, insideOctagon, distanceToBorder, separate } from './geometry.js';
 import { contactPoint } from './hitbox.js';
 
 /**
@@ -39,6 +39,19 @@ export class Combat {
   }
 
   /* -------------------------------------------------- phases */
+  /** Bắt đầu trận mới (menu "Chơi lại" ở M6). */
+  reset(fighters) {
+    this.match = createMatch();
+    this.phaseT = 0;
+    this._oobCd = { chung: 0, hong: 0 };
+    this._overDone = false;
+    if (fighters) {
+      fighters.chung.reset(-1.4, 0);
+      fighters.hong.reset(1.4, 0);
+    }
+    this._enterReady();
+  }
+
   _enterReady() {
     const m = this.match;
     this.phaseT = 1.6;
@@ -90,6 +103,17 @@ export class Combat {
 
     this._oobCd.chung = Math.max(0, this._oobCd.chung - dt);
     this._oobCd.hong = Math.max(0, this._oobCd.hong - dt);
+
+    // không cho 2 võ sĩ chồng lên nhau (nhất là khi AI truy cận sát người)
+    if (m.phase !== 'over') {
+      const sep = separate(fighters.chung.x, fighters.chung.z, fighters.hong.x, fighters.hong.z, 0.85);
+      if (sep) {
+        fighters.chung.x = sep.x;
+        fighters.chung.z = sep.z;
+        fighters.hong.x = sep.x2;
+        fighters.hong.z = sep.z2;
+      }
+    }
 
     switch (m.phase) {
       case 'ready': {

@@ -41,11 +41,11 @@ async function boot() {
   const combat = new Combat({ fx, hud });
 
   // M3: cả hai bên đều là người chơi (P1 bàn phím+gamepad0, P2 mũi tên+gamepad1).
-  // M5: bật hongIsAI=true trong chế độ chơi với máy → hong dùng AIController.
+  // M5: hong mặc định là AI (chế độ 1 người); menu M6 sẽ chọn easy/normal/hard hoặc 2 người.
   const p1 = new PlayerController(input, P1_KEYS, 0);
   const p2 = new PlayerController(input, P2_KEYS, 1);
-  const ai = new AIController(hong);
-  let hongIsAI = false;
+  const ai = new AIController(hong, 'normal', chung);
+  let hongIsAI = true;
 
   const apply = (fighter, intent) => {
     fighter.setIntent(intent);
@@ -78,8 +78,10 @@ async function boot() {
   loadingEl?.classList.add('hidden');
   window.__game = {
     engine, arena, rig, input, store, chung, hong, p1, p2, ai, hud, fx, combat,
-    match: combat.match,
+    get match() { return combat.match; },
     setHongAI(v) { hongIsAI = !!v; },
+    setAIDifficulty(d) { ai.setDifficulty(d); },
+    get hongIsAI() { return hongIsAI; },
   };
   console.log('[game] nạp xong. clips =', [...store.clips.keys()].join(', '));
 }
