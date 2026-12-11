@@ -12,7 +12,7 @@ Mục tiêu: game TKD 3D chạy trên trình duyệt, luật WT rút gọn, depl
 | M4 | Hitbox/hurtbox, tính điểm, luật WT, hiệp đấu, gam-jeom | ✅ xong |
 | M5 | AI đối kháng, chế độ 2 người | ✅ xong |
 | M6 | UI tiếng Việt, âm thanh Web Audio, hiệu ứng (hit-stop, slow-mo, hạt) | ✅ xong |
-| M7 | Unit test Vitest, tối ưu 60fps, git, GitHub Pages deploy | ⬜ |
+| M7 | Unit test Vitest, tối ưu 60fps, git, GitHub Pages deploy | ✅ xong |
 
 ## Quy ước kỹ thuật
 - JS ES modules thuần, không framework.
@@ -73,3 +73,11 @@ Mục tiêu: game TKD 3D chạy trên trình duyệt, luật WT rút gọn, depl
 - [x] Nối âm thanh vào combat: trúng/kẹp theo zone + kind, đỡ → tiếng đỡ, đòn hụt → gió hụt, tung đòn → hô kiap (xác suất), đầu hiệp/vòng + trận thắng → còi
 - [x] `main.js`: game đứng yên ở menu (`paused`), `startMatch(mode)` chọn AI difficulty hoặc 2 người, hiện kết quả sau 2.6s ăn mừng, HUD ẩn khi ở menu
 - [x] Test bấm thật toàn bộ luồng: menu → chọn độ khó → trận chạy → ép kết thúc → kết quả → chơi lại → về menu → hướng dẫn → cài đặt (âm lượng 55% + `localStorage`) → 2 người; AudioContext `running`, console sạch, `npm run build` OK
+
+## M7 — Test, tối ưu & deploy ✅
+- [x] Unit test Vitest (`tests/`, 62 test, `npm test`): `scoring.test.js` (bảng điểm 1/2/3/4/5, combo, thắng sớm 20 điểm / 10 gam-jeom, dòng hiệp 1→2→3→hiệp vàng→hòa, tổng hợp, thụ động 10s), `geometry.test.js` (bát giác trong/ngoài, cắt góc, distanceToBorder, spheresOverlap, separate), `hitbox.test.js` (hurtbox đầu/thân, xoay 90°, ưu tiên đầu, contactPoint, 6 đòn + isActiveFrame), `ai.test.js` (presets, intent, khoảng cách, không đánh ngoài tầm, tự vào sân, xác suất đỡ)
+- [x] **Sửa 2 bug tìm ra khi viết test**: (1) `awardGamJeom` ghi nhầm counter — nay người vi phạm nhận phạt + đối thủ được **+1 điểm** (đúng WT, khớp câu "gam-jeom cộng cho đối thủ"), `checkEarlyWin` 10 gam-jeom giờ đúng chiều; (2) `separate()` trả `NaN` khi 2 võ sĩ trùng tọa độ
+- [x] Tối ưu: 72 draw call, ~284k tam giác, khán đài instanced, hình cầu va chạm → **72–118 fps** trên laptop (mục tiêu 60fps), console sạch
+- [x] GitHub: repo `https://github.com/tien2114988/taekwondo-arena` (`gh repo create`, đã đăng nhập `tien2114988`)
+- [x] GitHub Pages: `.github/workflows/deploy.yml` (npm ci → test → build → deploy-pages), `vite.config.js` `base: '/taekwondo-arena/'` (chỉ khi build, dev vẫn '/'), Pages source = Actions
+- [x] Deploy thành công (run 48s, xanh) → **https://tien2114988.github.io/taekwondo-arena/** — mở trên Chrome: menu hiện, vào trận được, P1 ghi 4 điểm, audio `running`, console không lỗi, ~72 fps
