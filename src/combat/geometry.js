@@ -93,9 +93,9 @@ export function separate(x1, z1, x2, z2, minDist) {
   let d = Math.hypot(dx, dz);
   if (d >= minDist) return null;
   if (d < 1e-6) {
-    dx = 1;
-    dz = 0;
-    d = 1;
+    // 2 điểm trùng nhau: tách thẳng sang 2 bên theo trục X
+    const half = minDist / 2;
+    return { x: x1 - half, z: z1, x2: x2 + half, z2: z2 };
   }
   const push = (minDist - d) / 2;
   const nx = dx / d;

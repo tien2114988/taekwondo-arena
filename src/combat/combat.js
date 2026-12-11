@@ -174,10 +174,10 @@ export class Combat {
     this._bounds(hong);
 
     if (trackPassive(m, 'chung', dt, this._active(chung))) {
-      this.hud.announce('GAM-JEOM', 'CHUNG thụ động quá 10 giây — HONG +1', 1500);
+      this.hud.announce('GAM-JEOM', 'CHUNG thụ động quá 10 giây — HONG +1 điểm', 1500);
     }
     if (trackPassive(m, 'hong', dt, this._active(hong))) {
-      this.hud.announce('GAM-JEOM', 'HONG thụ động quá 10 giây — CHUNG +1', 1500);
+      this.hud.announce('GAM-JEOM', 'HONG thụ động quá 10 giây — CHUNG +1 điểm', 1500);
     }
 
     if (m.current.time <= 0) {
@@ -311,7 +311,7 @@ export class Combat {
       (f.side === 'chung' ? 'CHUNG' : 'HONG') +
         ' ra khỏi sàn — ' +
         (other === 'chung' ? 'CHUNG' : 'HONG') +
-        ' +1',
+        ' +1 điểm',
       1500
     );
     this.fx.shake(0.25);

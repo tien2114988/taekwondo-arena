@@ -78,10 +78,14 @@ export function awardPoints(match, side, pts) {
   return match;
 }
 
-/** Phạt gam-jeom: cộng cho ĐỐI THỦ (luật WT). */
+/**
+ * Phạt gam-jeom: người vi phạm NHẬN phạt, đối thủ được +1 điểm (luật WT).
+ * `match.current.gamjeom[side]` = số gam-jeom mà `side` đã nhận.
+ */
 export function awardGamJeom(match, offender, reason = '') {
   const other = opponentOf(offender);
-  match.current.gamjeom[other] += 1;
+  match.current.gamjeom[offender] += 1;
+  match.current.scores[other] += 1;
   match.stats[offender].combo = 0;
   checkEarlyWin(match);
   return { match, creditedTo: other, reason };
