@@ -8,7 +8,7 @@ Mục tiêu: game TKD 3D chạy trên trình duyệt, luật WT rút gọn, depl
 |---|----------|-----------|
 | M1 | Scaffold Vite + Three.js, sàn đấu bát giác, camera 2.5D, ánh sáng, khán đài, bảng điểm | ✅ xong |
 | M2 | Tải animation Mixamo (FBX), load nhân vật + AnimationMixer + crossFade, võ phục/giáp/đai, hitbox theo xương, timing từng đòn | ✅ xong |
-| M3 | Di chuyển, điều khiển (P1/P2/gamepad), đòn đánh, state machine võ sĩ | ⏳ đang làm |
+| M3 | Di chuyển, điều khiển (P1/P2/gamepad), đòn đánh, state machine võ sĩ | ✅ xong |
 | M4 | Hitbox/hurtbox, tính điểm, luật WT, hiệp đấu, gam-jeom | ⬜ |
 | M5 | AI đối kháng, chế độ 2 người | ⬜ |
 | M6 | UI tiếng Việt, âm thanh Web Audio, hiệu ứng (hit-stop, slow-mo, hạt) | ⬜ |
@@ -39,10 +39,10 @@ Mục tiêu: game TKD 3D chạy trên trình duyệt, luật WT rút gọn, depl
 - [x] Hiệu chỉnh bằng số liệu (đo trong game): bone đúng (front kick = chân trái), active window, yBias, `animWindow` + timeScale → thời gian đòn đúng `duration` (jab 467ms, roundhouse 619ms…), phản ứng 0.5s, ngã→dậy 2.7s
 - [x] Test: block/move/step/punch bằng sự kiện phím, hitbox trúng ở gap 0.5/0.8/1.05m, console sạch, `npm run build` OK
 
-## M3 — Điều khiển & state machine
+## M3 — Điều khiển & state machine ✅
 - [x] Input bàn phím (P1 `A/D/W/S/J/K/L/I/U`, P2 mũi tên + Numpad) + Gamepad API (`padAxis`)
-- [x] State machine + `setIntent` → tách input → intent → Fighter (main.js đang là bản test P1)
-- [ ] Tách controller riêng (`src/core`): P1/P2/gamepad → intent
-- [ ] K+W = đá vòng cầu đầu (modifier), chặn input trong hit-stun
-- [ ] AI placeholder `src/ai/`
-- [ ] Test keybind 2 người chơi, tách đối tượng controller
+- [x] Tách controller (`src/core/controllers.js`): P1/P2/gamepad → intent `{worldAxis, block, step, stepDir, attack}` → Fighter
+- [x] K+W / W+K = đá vòng cầu đầu (`retarget()` đổi đích đòn đang đánh trong 30% đầu, không giật pose)
+- [x] Chặn input trong hit-stun (canAct) + ra đòn hủy bước chân sớm (`stepTime > 0.05`)
+- [x] AI placeholder `src/ai/aiController.js` + cờ `setHongAI()` (M5 bật khi chơi với máy)
+- [x] Test: keybind P1/P2/gamepad (mock), step/block, hit-stun, console sạch, build OK

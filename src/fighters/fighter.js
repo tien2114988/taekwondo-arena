@@ -184,7 +184,9 @@ export class Fighter {
 
   /** Thử ra đòn. Trả về move nếu thành công. */
   tryAttack(id) {
-    if (!this.canAct()) return null;
+    // cho phép ra đòn ngay trong lúc mới nhảy bước (step còn >0.05s)
+    const cancelStep = this.state === 'step' && this.stepTime > 0.05;
+    if (!this.canAct() && !cancelStep) return null;
     const move = MOVES[id];
     if (!move || !this.actions.has(move.anim)) return null;
     this.state = 'attack';
@@ -198,6 +200,25 @@ export class Fighter {
     // phát đúng cửa sổ clip nghĩa trong thời gian move.duration
     this.applyTiming(move.anim, move.animWindow, move.duration);
     return move;
+  }
+
+  /**
+   * Đổi đích của đòn đang đánh (vd: đá vòng cầu thân → đầu) khi còn ở giai đoạn đầu.
+   * Dùng cho tổ hợp K+W: K ra đòn ngay, W bấm sau đó vài khung → nhắm đầu,
+   * không cần restart animation (tránh giật pose).
+   * @param {string} id
+   * @returns {boolean} true nếu đã đổi đích
+   */
+  retarget(id) {
+    const move = MOVES[id];
+    if (this.state !== 'attack' || !this.attackMove || !move) return false;
+    if (move.anim !== this.attackMove.anim) return false;
+    // tiến độ tương đối trong cửa sổ clip (attackProgress bắt đầu ở đầu animWindow)
+    const [ws, we] = this.attackMove.animWindow || [0, 1];
+    const rel = (this.attackProgress - ws) / Math.max(1e-6, we - ws);
+    if (rel > 0.3) return false;
+    this.attackMove = move;
+    return true;
   }
 
   /* -------------------------------------------------- phản ứng trúng đòn */

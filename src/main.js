@@ -1,8 +1,9 @@
-import * as THREE from 'three';
 import { Engine } from './core/engine.js';
 import { Arena } from './core/arena.js';
 import { CameraRig } from './core/cameraRig.js';
-import { Input, P1_KEYS } from './core/input.js';
+import { Input, P1_KEYS, P2_KEYS } from './core/input.js';
+import { PlayerController } from './core/controllers.js';
+import { AIController } from './ai/aiController.js';
 import { AssetStore } from './fighters/assetStore.js';
 import { Fighter } from './fighters/fighter.js';
 import { dressFighter } from './fighters/appearance.js';
@@ -31,26 +32,27 @@ async function boot() {
   const updateChung = dressFighter(chung, 'chung');
   const updateHong = dressFighter(hong, 'hong');
 
+  // M3: cả hai bên đều là người chơi (P1 bàn phím+gamepad0, P2 mũi tên+gamepad1).
+  // M5: bật hongIsAI=true trong chế độ chơi với máy → hong dùng AIController.
+  const p1 = new PlayerController(input, P1_KEYS, 0);
+  const p2 = new PlayerController(input, P2_KEYS, 1);
+  const ai = new AIController(hong);
+  let hongIsAI = false;
+
+  const apply = (fighter, intent) => {
+    fighter.setIntent(intent);
+    if (intent.attack) {
+      if (!fighter.tryAttack(intent.attack)) fighter.retarget(intent.attack);
+    }
+  };
+
   let t = 0;
   engine.onUpdate((dt) => {
     t += dt;
     input.update();
 
-    // điều khiển tạm thời để kiểm tra (P1)
-    const axis = (input.isDown(P1_KEYS.right) ? 1 : 0) - (input.isDown(P1_KEYS.left) ? 1 : 0);
-    chung.setIntent({
-      worldAxis: axis,
-      block: input.isDown(P1_KEYS.block),
-      step: input.wasPressed(P1_KEYS.forward),
-      stepDir: axis === 0 ? 1 : axis,
-    });
-    if (input.wasPressed(P1_KEYS.punch)) chung.tryAttack('jab');
-    if (input.wasPressed(P1_KEYS.roundhouse)) chung.tryAttack('roundhouse_body');
-    if (input.wasPressed(P1_KEYS.frontKick)) chung.tryAttack('front_kick');
-    if (input.wasPressed(P1_KEYS.axeKick)) chung.tryAttack('axe_kick');
-    if (input.wasPressed(P1_KEYS.spinKick)) chung.tryAttack('spin_kick');
-
-    hong.setIntent({ worldAxis: 0 });
+    apply(chung, p1.update());
+    apply(hong, hongIsAI ? ai.update(dt) : p2.update());
 
     chung.update(dt, hong);
     hong.update(dt, chung);
@@ -63,7 +65,10 @@ async function boot() {
 
   engine.start();
   loadingEl?.classList.add('hidden');
-  window.__game = { engine, arena, rig, input, store, chung, hong };
+  window.__game = {
+    engine, arena, rig, input, store, chung, hong, p1, p2, ai,
+    setHongAI(v) { hongIsAI = !!v; },
+  };
   console.log('[game] nạp xong. clips =', [...store.clips.keys()].join(', '));
 }
 
