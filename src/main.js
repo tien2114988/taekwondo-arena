@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { Engine } from './core/engine.js';
 import { Arena } from './core/arena.js';
 import { CameraRig } from './core/cameraRig.js';
-import { Input } from './core/input.js';
+import { Input, P1_KEYS } from './core/input.js';
+import { AssetStore } from './fighters/assetStore.js';
+import { Fighter } from './fighters/fighter.js';
+import { dressFighter } from './fighters/appearance.js';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new Engine(canvas);
@@ -10,40 +13,61 @@ const arena = new Arena(engine.scene);
 const rig = new CameraRig(engine.camera);
 const input = new Input();
 
-// --- Placeholder võ sĩ (thay bằng model Mixamo ở M2) ---
-const p1 = new THREE.Mesh(
-  new THREE.CapsuleGeometry(0.28, 1.0, 6, 14),
-  new THREE.MeshStandardMaterial({ color: 0x4da3ff, roughness: 0.6 })
-);
-p1.castShadow = true;
-p1.position.set(-1.6, 0.9, 0);
+const loadingEl = document.getElementById('loading');
+const barEl = loadingEl?.querySelector('.bar > i');
+const txtEl = loadingEl?.querySelector('.txt');
 
-const p2 = p1.clone();
-p2.material = new THREE.MeshStandardMaterial({ color: 0xff5f7e, roughness: 0.6 });
-p2.position.set(1.6, 0.9, 0);
+async function boot() {
+  const store = await new AssetStore().load((p, label) => {
+    if (barEl) barEl.style.width = Math.round(p * 100) + '%';
+    if (txtEl) txtEl.textContent = 'Đang nạp: ' + label;
+  });
 
-engine.scene.add(p1, p2);
+  const chung = new Fighter(engine.scene, store, 'chung');
+  const hong = new Fighter(engine.scene, store, 'hong');
+  chung.reset(-1.4, 0);
+  hong.reset(1.4, 0);
 
-let t = 0;
-engine.onUpdate((dt) => {
-  t += dt;
-  input.update();
-  arena.update(dt, t);
+  const updateChung = dressFighter(chung, 'chung');
+  const updateHong = dressFighter(hong, 'hong');
 
-  // di chuyển placeholder bằng phím để kiểm tra input
-  const sp = 3 * dt;
-  if (input.isDown(['KeyA'])) p1.position.x -= sp;
-  if (input.isDown(['KeyD'])) p1.position.x += sp;
-  if (input.isDown(['ArrowLeft'])) p2.position.x -= sp;
-  if (input.isDown(['ArrowRight'])) p2.position.x += sp;
+  let t = 0;
+  engine.onUpdate((dt) => {
+    t += dt;
+    input.update();
 
-  rig.update(p1.position, p2.position, dt);
+    // điều khiển tạm thời để kiểm tra (P1)
+    const axis = (input.isDown(P1_KEYS.right) ? 1 : 0) - (input.isDown(P1_KEYS.left) ? 1 : 0);
+    chung.setIntent({
+      worldAxis: axis,
+      block: input.isDown(P1_KEYS.block),
+      step: input.wasPressed(P1_KEYS.forward),
+      stepDir: axis === 0 ? 1 : axis,
+    });
+    if (input.wasPressed(P1_KEYS.punch)) chung.tryAttack('jab');
+    if (input.wasPressed(P1_KEYS.roundhouse)) chung.tryAttack('roundhouse_body');
+    if (input.wasPressed(P1_KEYS.frontKick)) chung.tryAttack('front_kick');
+    if (input.wasPressed(P1_KEYS.axeKick)) chung.tryAttack('axe_kick');
+    if (input.wasPressed(P1_KEYS.spinKick)) chung.tryAttack('spin_kick');
+
+    hong.setIntent({ worldAxis: 0 });
+
+    chung.update(dt, hong);
+    hong.update(dt, chung);
+    updateChung();
+    updateHong();
+
+    arena.update(dt, t);
+    rig.update(chung.root.position, hong.root.position, dt);
+  });
+
+  engine.start();
+  loadingEl?.classList.add('hidden');
+  window.__game = { engine, arena, rig, input, store, chung, hong };
+  console.log('[game] nạp xong. clips =', [...store.clips.keys()].join(', '));
+}
+
+boot().catch((e) => {
+  console.error(e);
+  if (txtEl) txtEl.textContent = 'LỖI: ' + e.message;
 });
-
-engine.start();
-
-// Gỡ màn hình loading
-const loading = document.getElementById('loading');
-if (loading) loading.classList.add('hidden');
-
-window.__game = { engine, arena, rig, input };

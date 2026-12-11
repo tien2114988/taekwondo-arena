@@ -1,36 +1,7 @@
 import * as THREE from 'three';
+import { OCTAGON, insideOctagon } from '../combat/geometry.js';
 
-/**
- * Sân đấu Taekwondo chuẩn WT: bát giác đều cạnh ~3.3m (cắt góc ô8x8m),
- * có viền, sàn nâng, đèn sân khấu, khán đài và bảng điểm điện tử.
- */
-
-/** Cạnh bát giác đều nội tiếp hình vuông 8x8m (cắt góc a = 8/(2+√2)). */
-export const OCTAGON = (() => {
-  const half = 4; // nửa cạnh ô vuông 8m
-  const a = (2 * half) / (2 + Math.SQRT2); // ≈ 2.343m
-  const pts = [
-    [half, half - a],
-    [half - a, half],
-    [-half + a, half],
-    [-half, half - a],
-    [-half, -half + a],
-    [-half + a, -half],
-    [half - a, -half],
-    [half, -half + a],
-  ];
-  return { half, cut: a, points: pts.map(([x, z]) => new THREE.Vector2(x, z)) };
-})();
-
-/** Kiểm tra điểm có nằm trong bát giác (dùng cho phạt ra khỏi sàn). */
-export function insideOctagon(x, z, inset = 0) {
-  const h = OCTAGON.half - inset;
-  const a = OCTAGON.cut;
-  if (Math.abs(x) > h || Math.abs(z) > h) return false;
-  // vùng bị cắt ở 4 góc: |x| + |z| <= 2h - a  ... với ô 8x8 -> |x|+|z| <= 8 - a
-  if (Math.abs(x) + Math.abs(z) > 2 * h - a) return false;
-  return true;
-}
+export { OCTAGON, insideOctagon };
 
 function makeCanvasTexture(size, draw) {
   const c = document.createElement('canvas');
