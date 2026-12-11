@@ -91,5 +91,7 @@ export class Hud {
 
   show(b) {
     this.el.hud.classList.toggle('hidden', !b);
+    const hint = document.getElementById('controls-hint');
+    if (hint) hint.classList.toggle('hidden', !b);
   }
 }

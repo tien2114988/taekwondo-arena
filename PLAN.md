@@ -11,7 +11,7 @@ Mục tiêu: game TKD 3D chạy trên trình duyệt, luật WT rút gọn, depl
 | M3 | Di chuyển, điều khiển (P1/P2/gamepad), đòn đánh, state machine võ sĩ | ✅ xong |
 | M4 | Hitbox/hurtbox, tính điểm, luật WT, hiệp đấu, gam-jeom | ✅ xong |
 | M5 | AI đối kháng, chế độ 2 người | ✅ xong |
-| M6 | UI tiếng Việt, âm thanh Web Audio, hiệu ứng (hit-stop, slow-mo, hạt) | ⬜ |
+| M6 | UI tiếng Việt, âm thanh Web Audio, hiệu ứng (hit-stop, slow-mo, hạt) | ✅ xong |
 | M7 | Unit test Vitest, tối ưu 60fps, git, GitHub Pages deploy | ⬜ |
 
 ## Quy ước kỹ thuật
@@ -65,3 +65,11 @@ Mục tiêu: game TKD 3D chạy trên trình duyệt, luật WT rút gọn, depl
 - [x] `main.js`: hong mặc định là AI (chế độ 1 người), `setHongAI()` / `setAIDifficulty()`, `combat.reset()` + `__game.match` sang getter (dùng cho menu "Chơi lại" ở M6)
 - [x] Test: AI tự truy cận/đá/ghi điểm, hard đỡ 24 + phản công 15 đòn trong 12s, dễ chậm hơn rõ rệt, tự vào sân khi sát biên, full flow 3 hiệp → hiệp vàng → thắng, console sạch, build OK
 - Chế độ 2 người: P2 mũi tên + Numpad1-5 (hoạt động từ M3) — menu chọn chế độ làm ở M6
+
+## M6 — UI tiếng Việt & âm thanh ✅
+- [x] `src/ui/menu.js`: menu chính (Chơi vs Máy / 2 Người / Hướng dẫn & Luật / Cài đặt), màn chọn độ khó (Dễ/Trung bình/Khó), panel hướng dẫn (bảng phím P1/P2/gamepad + bảng điểm WT + luật hiệp/gam-jeom/hiệp vàng), cài đặt âm lượng (slider lưu `localStorage`)
+- [x] Màn hình kết quả: tên thắng/thua + lý do, 4 thẻ tổng điểm & gam-jeom, bảng thống kê 2 bên (trúng đòn, đá, đấm, đá xoay, trúng đầu, combo dài nhất, gam-jeom nhận), nút CHƠI LẠI / VỀ MENU
+- [x] `src/audio/sfx.js` (Web Audio thuần, không file): bịch (đấm), chát (đá), trúng đầu có rền, đỡ, gió hụt, hô "kiap" (formant sawtooth), còi trọng tài 2 tiếng, click menu, chime — `sfx.ensure()` tạo AudioContext đúng lúc có gesture, `setVolume()` lưu localStorage
+- [x] Nối âm thanh vào combat: trúng/kẹp theo zone + kind, đỡ → tiếng đỡ, đòn hụt → gió hụt, tung đòn → hô kiap (xác suất), đầu hiệp/vòng + trận thắng → còi
+- [x] `main.js`: game đứng yên ở menu (`paused`), `startMatch(mode)` chọn AI difficulty hoặc 2 người, hiện kết quả sau 2.6s ăn mừng, HUD ẩn khi ở menu
+- [x] Test bấm thật toàn bộ luồng: menu → chọn độ khó → trận chạy → ép kết thúc → kết quả → chơi lại → về menu → hướng dẫn → cài đặt (âm lượng 55% + `localStorage`) → 2 người; AudioContext `running`, console sạch, `npm run build` OK

@@ -8,11 +8,12 @@ import { AssetStore } from './fighters/assetStore.js';
 import { Fighter } from './fighters/fighter.js';
 import { dressFighter } from './fighters/appearance.js';
 import { Hud } from './ui/hud.js';
+import { Menu } from './ui/menu.js';
 import { CombatFX } from './combat/fx.js';
 import { Combat } from './combat/combat.js';
+import { sfx } from './audio/sfx.js';
 
-const canvas = document.getElementById('game-canvas');
-const engine = new Engine(canvas);
+const canvas = document.getElementById('game-canvas');const engine = new Engine(canvas);
 const arena = new Arena(engine.scene);
 const rig = new CameraRig(engine.camera);
 const input = new Input();
@@ -39,6 +40,7 @@ async function boot() {
   const hud = new Hud(document.getElementById('ui-root'));
   const fx = new CombatFX(engine.scene, engine.camera, rig, hud);
   const combat = new Combat({ fx, hud });
+  hud.show(false); // ẩn HUD khi đang ở menu
 
   // M3: cả hai bên đều là người chơi (P1 bàn phím+gamepad0, P2 mũi tên+gamepad1).
   // M5: hong mặc định là AI (chế độ 1 người); menu M6 sẽ chọn easy/normal/hard hoặc 2 người.
@@ -54,6 +56,34 @@ async function boot() {
     }
   };
 
+  /* -------------------------------------------------- menu & trận đấu */
+  let paused = true; // đứng ở menu cho tới khi người chơi chọn chế độ
+  let overT = -1; // bộ đếm hiện màn hình kết quả sau khi trận xong
+
+  const startMatch = (mode) => {
+    sfx.ensure();
+    ai.setDifficulty(mode.difficulty || 'normal');
+    hongIsAI = mode.type === 'ai';
+    menu.hideAll();
+    hud.show(true);
+    combat.reset({ chung, hong });
+    paused = false;
+    overT = -1;
+  };
+
+  const menu = new Menu(document.getElementById('ui-root'), {
+    onStart: startMatch,
+    onRestart: () => startMatch(menu.mode),
+    onMenu: () => {
+      paused = true;
+      overT = -1;
+      hud.show(false);
+      combat.reset({ chung, hong });
+      menu.showMain();
+    },
+  });
+  menu.showMain();
+
   let t = 0;
   engine.onUpdate((dt) => {
     t += dt;
@@ -61,24 +91,38 @@ async function boot() {
     const dtGame = dt * fx.timeScale; // hit-stop / slow-mo
     input.update();
 
-    apply(chung, p1.update());
-    apply(hong, hongIsAI ? ai.update(dtGame) : p2.update());
+    if (!paused) {
+      apply(chung, p1.update());
+      apply(hong, hongIsAI ? ai.update(dtGame, chung) : p2.update());
+      combat.update(dtGame, { chung, hong });
+    }
 
     chung.update(dtGame, hong);
     hong.update(dtGame, chung);
     updateChung();
     updateHong();
 
-    combat.update(dtGame, { chung, hong });
     arena.update(dt, t);
     rig.update(chung.root.position, hong.root.position, dt);
+
+    // trận xong → ăn mừng 1 nhịp rồi hiện bảng kết quả
+    if (!paused && combat.match.phase === 'over') {
+      overT = overT < 0 ? 2.6 : overT - dt;
+      if (overT <= 0) {
+        paused = true;
+        hud.show(false);
+        menu.showResult(combat.match);
+      }
+    }
   });
 
   engine.start();
   loadingEl?.classList.add('hidden');
   window.__game = {
-    engine, arena, rig, input, store, chung, hong, p1, p2, ai, hud, fx, combat,
+    engine, arena, rig, input, store, chung, hong, p1, p2, ai, hud, fx, combat, menu, sfx,
     get match() { return combat.match; },
+    get paused() { return paused; },
+    startMatch,
     setHongAI(v) { hongIsAI = !!v; },
     setAIDifficulty(d) { ai.setDifficulty(d); },
     get hongIsAI() { return hongIsAI; },

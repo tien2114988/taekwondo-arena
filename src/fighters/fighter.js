@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MOVES, isActiveFrame } from '../combat/moves.js';
 import { defaultHurtboxes, hurtboxWorld, hitboxWorld } from '../combat/hitbox.js';
+import { sfx } from '../audio/sfx.js';
 
 /**
  * Một võ sĩ: mô hình Mixamo + AnimationMixer + state machine.
@@ -199,6 +200,8 @@ export class Fighter {
     this.play(move.anim, 0.07, true);
     // phát đúng cửa sổ clip nghĩa trong thời gian move.duration
     this.applyTiming(move.anim, move.animWindow, move.duration);
+    // hô "kiap" — thỉnh thoảng khi tung đòn
+    if (Math.random() < (move.kind === 'kick' ? 0.4 : 0.12)) sfx.kiap();
     return move;
   }
 
@@ -375,9 +378,11 @@ export class Fighter {
       const endT = (move.animWindow ? move.animWindow[1] : 1) * clipDur;
       this.attackProgress = clipDur > 0 ? this.current.time / clipDur : 0;
       if (this.current.time >= endT - 0.001 || this.attackProgress >= 1) {
+        const missed = !this.attackHit;
         this.attackMove = null;
         this.state = 'idle';
         this.play('fighting_idle', 0.14);
+        if (missed) sfx.whoosh(); // gió hụt — đòn không với tới
       }
     } else if (this.state === 'hit') {
       const name = this.hurt === 'head' ? 'head_hit' : 'body_hit';

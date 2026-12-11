@@ -303,6 +303,10 @@ body,
   pointer-events: none;
 }
 
+#controls-hint.hidden {
+  display: none;
+}
+
 /* Bảng nội dung (hướng dẫn / kết quả) */
 .panel {
   background: var(--panel);

@@ -12,6 +12,7 @@ import {
 } from './scoring.js';
 import { spheresOverlap, insideOctagon, distanceToBorder, separate } from './geometry.js';
 import { contactPoint } from './hitbox.js';
+import { sfx } from '../audio/sfx.js';
 
 /**
  * Trung tâm chiến đấu: resolve va chạm → điểm, hiệp đấu, gam-jeom, hiệu ứng.
@@ -89,6 +90,7 @@ export class Combat {
       this.hud.announce('HÒA', m.winReason || '', 5000);
     }
     this.fx.shake(0.35);
+    sfx.whistle();
   }
 
   /* -------------------------------------------------- update chính */
@@ -122,6 +124,7 @@ export class Combat {
           m.phase = m.current.golden ? 'golden' : 'fight';
           m.current.running = true;
           this.hud.announce('CHƠI!', '', 600);
+          sfx.whistle();
         }
         break;
       }
@@ -139,6 +142,7 @@ export class Combat {
           if (this.phaseT <= 0) {
             m.current.running = true;
             this.hud.announce('CHƠI!', '', 600);
+            sfx.whistle();
           }
         } else {
           this._fight(dt, fighters);
@@ -241,6 +245,7 @@ export class Combat {
       this.fx.sparks(contact.x, contact.y, contact.z, 0x9fd0ff, 6);
       this.fx.shake(0.15);
       resetCombo(m, att.side);
+      sfx.block();
       return;
     }
 
@@ -256,6 +261,9 @@ export class Combat {
 
     // hiệu ứng theo mức độ
     const head = zone === 'head';
+    if (out === 'down' || head) sfx.headHit();
+    else if (move.kind === 'kick') sfx.kick();
+    else sfx.punch();
     if (out === 'down') {
       this.fx.hitStop(0.12);
       this.fx.slowMo(0.6, 0.25);
