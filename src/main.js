@@ -12,6 +12,9 @@ import { Menu } from './ui/menu.js';
 import { CombatFX } from './combat/fx.js';
 import { Combat } from './combat/combat.js';
 import { sfx } from './audio/sfx.js';
+import { initShell, enterImmersive } from './ui/shell.js';
+
+initShell(); // PWA + chặn zoom/cuộn + overlay "Xoay ngang"
 
 const canvas = document.getElementById('game-canvas');const engine = new Engine(canvas);
 const arena = new Arena(engine.scene);
@@ -25,7 +28,7 @@ const txtEl = loadingEl?.querySelector('.txt');
 async function boot() {
   const store = await new AssetStore().load((p, label) => {
     if (barEl) barEl.style.width = Math.round(p * 100) + '%';
-    if (txtEl) txtEl.textContent = 'Đang nạp: ' + label;
+    if (txtEl) txtEl.textContent = `Đang nạp: ${label} · ${Math.round(p * 100)}%`;
   });
 
   const chung = new Fighter(engine.scene, store, 'chung');
@@ -62,6 +65,7 @@ async function boot() {
 
   const startMatch = (mode) => {
     sfx.ensure();
+    enterImmersive(); // fullscreen + khoá hướng ngang (trong gesture của người chơi)
     ai.setDifficulty(mode.difficulty || 'normal');
     hongIsAI = mode.type === 'ai';
     menu.hideAll();

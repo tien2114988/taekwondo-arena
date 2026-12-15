@@ -450,3 +450,115 @@ body,
   text-transform: uppercase;
   color: var(--muted);
 }
+
+/* ================= PWA / ĐIỆN THOẠI (M1) ================= */
+html,
+body {
+  /* Chặn kéo trang, giữ-ngón, zoom bằng cảm ứng */
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Panel cuộn được (hướng dẫn/cài đặt) vẫn cho kéo */
+[data-allow-scroll] {
+  touch-action: pan-y;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* An toàn tai thỏ / thanh trạng thái */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+
+.screen,
+.hud {
+  padding-left: max(16px, var(--safe-l));
+  padding-right: max(16px, var(--safe-r));
+}
+
+/* Overlay xoay ngang */
+#rotate-notice {
+  position: absolute;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(ellipse at 50% 40%, #12244a 0%, #05070d 75%);
+  text-align: center;
+  padding: 24px;
+  padding-top: max(24px, var(--safe-t));
+  padding-bottom: max(24px, var(--safe-b));
+}
+
+#rotate-notice[hidden] {
+  display: none;
+}
+
+#rotate-notice p {
+  font-size: clamp(18px, 5vw, 26px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+#rotate-notice span {
+  font-size: clamp(12px, 3.4vw, 15px);
+  color: var(--muted);
+}
+
+/* Điện thoại đang xoay: icon xoay máy */
+.rot-phone {
+  width: 74px;
+  height: 118px;
+  border: 5px solid var(--gold);
+  border-radius: 14px;
+  position: relative;
+  animation: rotate-phone 1.8s ease-in-out infinite;
+}
+
+.rot-phone::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  transform: translateX(-50%);
+  width: 26px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--gold);
+}
+
+@keyframes rotate-phone {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+/* Trạng thái đang yêu cầu xoay: khoá cuộn tuyệt đối */
+body.need-rotate {
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* Nút bấm cảm ứng: không chọn chữ, không hiện vòng focus xanh */
+button,
+.joy-btn,
+.pad-btn {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}

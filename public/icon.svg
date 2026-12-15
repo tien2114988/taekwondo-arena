@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Đấu Trường Taekwondo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1b3a" />
+      <stop offset="1" stop-color="#05070d" />
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4da3ff" />
+      <stop offset="1" stop-color="#ff5f7e" />
+    </linearGradient>
+  </defs>
+  <!-- Nền -->
+  <rect width="512" height="512" rx="96" fill="url(#bg)" />
+  <!-- Vòng sàn bát giác -->
+  <path d="M256 64 404 128 460 284 372 420 140 420 52 284 108 128Z"
+        fill="none" stroke="url(#ring)" stroke-width="14" opacity="0.75" />
+  <path d="M256 116 366 164 408 282 342 384 170 384 104 282 146 164Z"
+        fill="rgba(77,163,255,0.10)" stroke="rgba(234,242,255,0.35)" stroke-width="6" />
+  <!-- Võ sĩ đá cao (tĩnh) -->
+  <g fill="#eaf2ff">
+    <!-- đầu -->
+    <circle cx="214" cy="176" r="30" />
+    <!-- thân + tay trước -->
+    <path d="M196 210c22-10 52-6 66 12 12 16 8 34-6 44l-58 42c-16 12-38 8-48-8-10-16-6-36 8-46Z" />
+    <!-- tay sau duỗi -->
+    <path d="M170 236 96 262c-14 5-20 22-12 34 8 12 26 14 37 5l70-46Z" />
+    <!-- chân trụ -->
+    <path d="M214 300 196 384c-4 18 8 34 26 36 16 2 31-9 33-25l14-96Z" />
+    <!-- chân đá vút lên phải -->
+    <path d="M262 262c26 6 54 30 96 34 34 4 46-34 16-48-24-11-44-6-64-18-14-9-34-4-44 10-8 12-6 20-4 22Z" />
+    <!-- bàn chân đá -->
+    <path d="M368 236c22-8 48-6 66 8 14 11 12 32-4 41-18 10-43 7-60-4Z" />
+  </g>
+  <!-- Vạch đai -->
+  <rect x="176" y="272" width="86" height="16" rx="8" fill="#ffd166" transform="rotate(-8 219 280)" />
+</svg>
