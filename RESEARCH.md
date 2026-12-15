@@ -1,0 +1,163 @@
+# RESEARCH.md — Nghiên cứu Taekwondo thi đấu (Milestone M0)
+
+> Căn cứ thiết kế cho: animation, nhịp, AI đối thủ, HUD, luật.
+> Nguồn: (1) Luật WT chính thức PDF từ worldtaekwondo.org; (2) 3 trận WT công khai trên YouTube — **chỉ xem, không tải video, không trích chuyển động**; (3) bài kỹ thuật phản đòn.
+> Chi tiết khung hình: `research/shots-notes.md`, ảnh: `research/shots/*.png`, luật gốc: `research/wt2.pdf` (81 trang) + `research/wt2.txt`.
+
+---
+
+## 1. Luật thi đấu hiện hành — WT Competition Rules *in force as of June 1, 2026*
+
+Nguồn chính thức: `https://www.worldtaekwondo.org/upload/files/2026/05/9c7b3e13-0f32-4b64-b36b-36ca01747ad3.pdf`
+
+### 1.1 Bảng điểm (Article 12.3)
+| Đòn | Vùng | Điểm |
+|---|---|---|
+| Đấm thẳng (jireugi) | Giáp thân (trunk PSS) | **1** |
+| Đá | Giáp thân | **2** |
+| Đá | **Mặt** | **3** |
+| Đá xoay (turning kick) | Giáp thân | **4** |
+| Đá xoay | **Mặt** | **6** ← *luật 2026 nhân đôi, trước đây là 5* |
+| Mỗi gam-jeom của đối thủ | — | **1** (cho đối thủ) |
+| Gam-jeom vì **hành vi bị động trong 10 giây cuối hiệp** | — | gam-jeom **+ 2 điểm** cho đối thủ (mới) |
+
+- Không có đấm tính điểm vào mặt; **đấm tay vào đầu = hành vi cấm → gam-jeom** (Art. 14.4.1.8).
+- Điểm = tổng 3 hiệp.
+
+### 1.2 Thời gian (Article 11.1)
+- **3 hiệp × 2 phút, nghỉ 1 phút giữa hiệp.** ← *PROMPT.md nói 3×60s + nghỉ 10s → SAI so với luật, phải cập nhật.*
+- Hòa sau 3 hiệp → **hiệp vàng (Golden round) 1 phút** sau khi nghỉ 1 phút.
+- Luật cho phép Technical Delegate điều chỉnh: **1 phút × 3 hiệp**, 1 phút 30 × 3, 2 phút × 2, 5 phút × 1 → game được phép dùng 60s/hiệp như một "mức ngắn".
+
+### 1.3 Kết thúc sớm (Article 16, Explanation #3)
+- **Thắng sớm 20 điểm chênh lệch: chỉ khi kết thúc hiệp 2, hoặc bất kỳ lúc nào trong hiệp 3** (không áp dụng bán kết/chung kết senior theo quy định giải). ← *PROMPT nói "chênh 20" không rõ thời điểm → cập nhật.*
+- **10 gam-jeom → thua bằng quyết định trừng phạt (PUN).**
+- RSC: bị knock-down không đứng dậy được, từ chối thi đấu 3 lần, bác sĩ yêu cầu dừng.
+
+### 1.4 Hành vi cấm → gam-jeom (Article 14.4)
+Ra khỏi biên · ngã · **tránh né / trì hoãn trận đấu** · đẩy/úp (grab & push) · nhấc chân chặn · đá vào chân để cản đá đối phương · **đá dưới thắt lưng** · đá lên không trung ≥4 lần · giữ chân nâng trên không >3 giây · **tấn công sau khi trọng tài hô "kal-yeo" (tách)** · **đấm tay vào đầu** · đầu gối/tép · tấn công đối thủ đã ngã · tấn công ở clinch bằng cạnh/dưới bàn chân · không tuân quyết định trọng tài.
+- Bị động: trong **10 giây cuối hiệp**, tự ra khỏi biên / ngã / chạy-tránh → gam-jeom **và 2 điểm cho đối thủ**.
+
+### 1.5 Điểm cho game (rút gọn để không quá dài hiệp)
+- Giữ luật đầy đủ ở trên, đặt `ROUND_SECONDS`, `REST_SECONDS`, `EARLY_WIN_GAP`, `EARLY_WIN_ROUND` trong `src/combat/config.js`.
+- Đề xuất mặc định mobile: **hiệp 90s** (nằm trong các mức luật cho phép? → không, chỉ 60/90/120 được TD chọn: "1 phút × 3", "1 phút 30 × 3", "2 phút × 3" đều hợp lệ) → **dùng 90s/hiệp, nghỉ 30s** để ván vừa tay, ghi chú rõ đây là mức TD-adjustable của luật; cài đặt có thể chọn 120s (chính thức) hoặc 60s.
+
+---
+
+## 2. Quan sát 3 trận WT thật (YouTube — chỉ xem)
+
+| # | Trận | Link | Thời lượng | Frame phân tích |
+|---|---|---|---|---|
+| M1 | Chung kết Nam −58kg Paris 2024 (KOR vs AZE) | [ZAdIzuFO0so](https://www.youtube.com/watch?v=ZAdIzuFO0so) | 24:37 | 7 ảnh + chuỗi 16 frame @0,255s |
+| M2 | Chung kết Nữ −49kg Paris 2024 (THA vs CHN) | [QBDccplaevw](https://www.youtube.com/watch?v=QBDccplaevw) | 23:14 | 5 ảnh |
+| M3 | Chung kết Nam −68kg Paris 2024 (Rashitov, UZB vs JOR) | [J32nYNVltWs](https://www.youtube.com/watch?v=J32nYNVltWs) | 14:04 | 4 ảnh (3 ảnh bị đen do video chưa render) |
+
+Chi tiết khung hình + ảnh: **`research/shots-notes.md`** và `research/shots/`.
+
+### 2.1 Thế đứng & nhịp
+- Nghiêng **~40–45°** so với đối thủ, chân trước hướng đối phương, đầu gối cong, trọng tâm hơi thấp, thân thẳng.
+- Tay: tay trước duỗi thăm dò ngang ngực, tay sau gần cằm/hàm (khác "tay thả thấp" — võ sĩ thật tay giữ cao khi thăm dò).
+- **Không đứng yên**: nhấp nhổm liên tục. Ước lượng **beat nhún ≈ 0,35–0,5 s/nhịp (2–3 nhún/giây)**; khi quyết định ra đòn thì **dừng 1 nhịp rồi bung**.
+- → Cài cho game: `BEAT_SECONDS = 0.4` (trong khoảng 0,35–0,45 mà PROMPT yêu cầu), nhún 2,5 nhịp/giây.
+
+### 2.2 Khoảng cách & bước lùi
+| Tình huống | Khoảng cách (ước lượng) |
+|---|---|
+| Thăm dò | **2,5–3,5 m ≈ 1,5–2 chiều cao thân** |
+| Ra đòn | **1–1,5 m ≈ 0,6–1 thân người** |
+| Clinch | 0 m (trọng tài tách ngay) |
+| **1 bước lùi né** | **0,8–1,2 thân người** ≈ 0,9–1,4 m, mất **0,25–0,4 s** |
+
+- Khoảng cách counter lý tưởng (bài Mat Manual): "nửa bước ngoài tầm thoải mái — đủ gần để đối phương tin là đá trúng, đủ xa để thấy chamber trước khi bàn chân tới".
+
+### 2.3 Tốc độ ra đòn (ước lượng, chưa đo bằng frame 60fps)
+| Đòn | Khởi động → trúng |
+|---|---|
+| Đấm thẳng / cut kick chân trước | **0,15–0,30 s** |
+| Dollyo chagi (tạt) chân trước | 0,25–0,40 s |
+| Ap chagi | 0,25–0,35 s |
+| Đá liên hoàn 2 cú | cú 1 ~0,3 s, **cú 2 +0,3–0,5 s** |
+| Đòn xoay / chẻ | **0,45–0,70 s** (rõ ràng chậm hơn, hở hơn) |
+
+→ Căn cứ cho frame data: đòn nhanh khó phản (khởi động ngắn), đòn mạnh dễ phản. **Đòn MẶT chậm hơn GIÁP ~15%** (PROMPT) + rủi ro hở khi hụt.
+
+### 2.4 5–8 đòn phổ biến nhất (xếp theo tần suất)
+1. **Dollyo chagi (đá vòng cầu/tạt) chân trước** — thăm dò + ghi điểm nhiều nhất (giáp 2 / mặt 3).
+2. **Cut kick / tống ngang chân trước (ap-bal dollyo / yeop ngắn)** — giữ khoảng cách, chặn đối phương lao vào → 1 điểm giáp.
+3. **Ap chagi (tống trước)** vào giáp.
+4. **Jireugi (đấm thẳng)** — chủ yếu trong clinch, 1 điểm.
+5. **Dubal dangseong (đá liên hoàn 2 cú)** — chân trước chạm rồi chân sau mạnh.
+6. Naeryo chẻ (mặt), huryeo móc (mặt), dwit chagi xoay sau (surprise, giáp).
+- Điểm cao nhất đến từ **đá xoay/đá đầu** khi đối phương lao vào (counter kinh điển).
+
+### 2.5 Mẫu lùi nhịp → né → phản đòn (quan sát được)
+- **Mẫu A [M2 ~11:40]**: đối phương front-leg áp sát → **lùi 2 bước (~1,5 m)** → phản **dollyo chân sau sau 0,5–0,8 s**.
+- **Mẫu B [M1 ~15:11]**: **lùi 1 bước + chặn ngang bằng front-leg ngay trong lúc lùi** → phản trong **0,3–0,5 s**.
+- **Mẫu C**: sau clinch/"kal-yeo" → lùi 2 bước về vị trí → **~1 s** mới tái nhập thăm dò (nhịp reset).
+- Đá liên hoàn: **2 cú, nhịp 0,3–0,5 s giữa các cú** → người chơi đếm "1–2" rồi lùi theo.
+
+### 2.6 Bố cục bảng điểm truyền hình (góc trên-trái, Olympic Paris 2024)
+```
+┌─────────────────────────────┐
+│ GOLD MEDAL CONTEST          │  ← thanh teal, chữ in hoa trắng
+├──────┬──────────┬───────────┤
+│▌KOR 🇰│    7     │  (0)      │  ← sọc màu (xanh/đỏ) + cờ + mã + ĐIỂM + ô phụ (gam-jeom)
+│▌AZE 🇦│    0     │ 1 (vàng)  │
+├──────┴──────────┴───────────┤
+│  0:26  │     1ST            │  ← đồng hồ (trắng) + hiệp (teal)
+└─────────────────────────────┘
+```
+- Ô điểm **xanh lá khi > 0, trắng khi = 0**; ô phụ = gam-jeom; ô vàng thỉnh thoảng (thẻ/gam-jeom hiệp).
+- Có banner "INSTANT VIDEO REJECTED/ACCEPTED" khi khiếu nại video → UI: dòng thông báo nhỏ dưới bảng điểm.
+- Trọng tài: áo trắng + cà vạt đỏ, đứng 2–3 m, bước nhanh vào giữa + giơ tay khi dừng.
+
+---
+
+## 3. Kỹ thuật phản đòn (đọc bài chuyên môn)
+
+Nguồn:
+- Sang H. Kim — *Counterattacking to Score in Taekwondo*: https://sanghkim.com/articles/2013/9/12/counterattacking-to-score-in-taekwondo
+- Sang H. Kim — *Taekwondo Sparring Strategies* (direct/indirect counter): https://sanghkim.com/articles/2013/9/12/taekwondo-sparring-strategies
+- Mat Manual — *Strike Second on Purpose: Counter-Kicking*: https://matmanual.com/korean-arts/taekwondo/counter-kicking/
+- Sportdify — drill *Counter kicks off the back leg*: https://sportdify.com/drills/taekwondo/counter-kicks-off-the-back-leg
+- Frank Murphy — *Counter Attacking Sparring Option*: https://frankmurphysmasterclass.com/2013/07/taekwondo-counter-attacking-sparring-option/
+- Coaching Taekwondo — *Counter-Attack*: http://coachingtaekwondo.blogspot.com/2009/06/counter-attack.html
+- Park & Jung (2020), *Effects of back-step footwork on taekwondo roundhouse kick for the counterattack* (EURJHM): https://www.eurjhm.com/index.php/eurjhm/article/view/538
+
+### 3.1 Nguyên tắc cốt lõi
+1. **"Let it land, then answer"** — phản **ngay khi bàn chân đối phương đang hạ** (hồi đòn): họ không thể đá tiếp hay tránh đi được. ← chính là **cửa sổ phản đòn 0,3–0,5 s** trong PROMPT.
+2. **Lùi vừa đủ, không lùi quá xa**: "nếu lùi quá xa sẽ mất khoảng cách phản đòn hoặc tạo khoảng cách cho đối phương tấn công tiếp" (Sang H. Kim). Lùi **2/3 quãng thông thường** với đối thủ hit-and-run.
+3. **Đọc *chamber* (động tác thu chân), không đọc cú đá**: khi cú đá nhận diện được thì cửa sổ đã mất ½. Dấu hiệu: đầu gối nâng thẳng = tống trước/cut; đầu gối nâng & xoay = vòng cầu; vai xoay nhưng hông đóng = **giả đòn → đừng phản**.
+4. **2 câu trả lời đủ cả trận**: (a) **cut kick chân trước** chặn ngay khi đối phương dồn trọng tâm — chặn/làm đứt đòn; (b) **roundhouse/chữ sau chân sau** — đợi 1 nhịp, đá vào khoảng trống đòn đối phương vừa mở ra.
+5. **Phản trực tiếp** (không đổi vị trí, nhanh) vs **phản gián tiếp** (dùng footwork né rồi phản) — game cần cả 2.
+6. **Nhìn thấy tín hiệu trước khi đối phương ra đòn**: "shoulders turn more than usual or he sinks deeper in his stance" → đó là lúc nạp đòn cho **dwit chagi (xoay sau)** counter kinh điển.
+7. Không phản vào giả đòn; phản lúc mình đang ở gót chân (khởi động chậm) → luôn nhún trên mũi chân.
+
+### 3.2 Áp thẳng vào thiết kế game (mục 7 PROMPT)
+| Nguyên tắc thật | Biểu hiện trong game |
+|---|---|
+| Đọc chamber = "tin hiệu khởi động" | Mỗi đòn có **telegraph**: vai/hông xoay, chân sau nhấc — thấy rõ 0,15–0,3 s trước |
+| Hồi đòn = không đỡ được | **Cửa sổ phản đòn 0,3–0,5 s** sau cú hụt: đối thủ không block được, chữ "PHẢN ĐÒN!" |
+| Lùi vừa đủ | Bước lùi cố định **0,6–0,8 tầm chân** (≈ 0,9–1,2 m), thời gian **0,25–0,4 s** |
+| Né bằng khoảng cách thật | Hitbox của đối thủ đuổi theo; **lùi đúng lúc → cú đá đi qua chỗ mình vừa đứng** |
+| Lùi sớm/muộn | Sớm → đối thủ chỉnh hướng đuổi; muộn → dính đòn. Né hoàn hảo = **lùi trong ~0,1 s cuối** → slow-mo + cửa sổ phản đòn +0,15 s |
+| Liên hoàn N cú = N nhịp | Nhịp đều 0,3–0,5 s/cú → đếm 1–2 rồi lùi 2 bước |
+| Cut kick chặn giữa đòn | Đòn **cut kick** khởi động ngắn → phản nhanh, khó bị chặn |
+
+---
+
+## 4. Quyết định thiết kế chốt lại cho các milestone sau
+
+1. **Nhịp**: `BEAT = 0.4 s`; nhún liên tục; vòng tròn dưới chân hiển thị nhịp ở mức Dễ.
+2. **Bước lùi**: 1 nhịp = 0,6–0,8 tầm chân, thời gian 0,3 s cố định; gạt joystick nhanh ra sau / chạm nhanh phím lùi / vuốt nhanh về sau.
+3. **Đòn**: đủ bộ dollyo/ap/yeop/naeryo/huryeo/dwit/dwi huryeo/dubal dangsung + jireugi; mỗi đòn đá có biến thể GIÁP/MẶT; MẶT chậm hơn 15% và hở hơn.
+4. **Phản đòn**: cửa sổ 0,3–0,5 s, né hoàn hảo +0,15 s, điểm theo luật (không cộng thêm), đối thủ không đỡ được trong cửa sổ.
+5. **Luật**: áp dụng §1 (2026) — **hiệp 90s mặc định (TD-adjustable, có cài 120s/60s), đá xoay mặt 6 điểm, thắng sớm 20 từ hết hiệp 2/trong hiệp 3, gam-jeom bị động 10s cuối = +2 điểm**.
+6. **AI**: dùng chính cơ chế lùi nhịp–phản đòn; đọc chamber (telegraph) chứ không đọc input người chơi; độ trễ phản xạ theo độ khó.
+7. **HUD**: layout bảng điểm kiểu truyền hình (điểm xanh/đỏ, đồng hồ, hiệp, gam-jeom) + banner thông báo kiểu "INSTANT VIDEO…".
+
+## 5. Hạn chế của nghiên cứu (trung thực)
+- Chưa đo được bằng frame 60fps: thời gian nhún, thời gian khởi động→trúng chỉ là **ước lượng** (video bị YouTube cắt phiên sau 15–40s, không tua được khi đang phát → chỉ chụp được frame đơn lẻ + 1 chuỗi 16 frame).
+- Không trích audio → không xác định loại gam-jeom cụ thể từng tình huống.
+- 3 frame của M3 bị đen; một số chi đọc bảng điểm chỉ mức tin cậy trung bình (đã cross-check nhiều lần).
+- **Không tải video, không trích chuyển động** — đúng quy định PROMPT.md.

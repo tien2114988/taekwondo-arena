@@ -5,3 +5,7 @@ dist
 
 # ảnh chụp kiểm thử ngoài thư mục dự án
 /*.png
+
+# M0: ảnh screenshot trận (chỉ xem, không đưa vào game) + PDF luật gốc
+research/shots/
+research/*.pdf
