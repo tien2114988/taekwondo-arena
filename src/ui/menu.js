@@ -1,274 +1,110 @@
-/**
- * Giao diện tiếng Việt: menu chính, chọn độ khó, hướng dẫn, cài đặt,
- * màn hình kết quả + thống kê. CSS có sẵn trong style.css (.screen/.panel/.btn).
- *
- * Menu chỉ phát sự kiện; phần game (pause/chạy) do main.js quyết định.
- */
-
+/** Menu tiếng Việt. Chỉ phát sự kiện; main.js quyết định trận đấu. */
 import { sfx } from '../audio/sfx.js';
-import { sumScores, sumGamJeom } from '../combat/scoring.js';
+import { roundsWon } from '../combat/scoring.js';
+import { MOVES, RULES } from '../combat/config.js';
+import { LESSONS } from '../ai/training.js';
+import { settings, setSetting } from '../core/settings.js';
 
-const KBD = (k) => `<span class="kbd">${k}</span>`;
+const kbd = (s) => s.split(' ').map((k) => `<kbd>${k}</kbd>`).join('');
+const row = (...c) => `<tr>${c.map((x) => `<td>${x}</td>`).join('')}</tr>`;
+const btn = (act, label, cls = '') => `<button class="btn ${cls}" data-act="${act}">${label}</button>`;
+const back = btn('main', 'Quay lại', 'ghost');
+const seg = (key, opts) => `<div class="seg" data-set="${key}">${opts.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div>`;
+const range = (id, min, max, unit) => `<input type="range" id="${id}" min="${min}" max="${max}" aria-label="${id}"><output data-out="${id}" data-unit="${unit}"></output>`;
 
 export class Menu {
-  /**
-   * @param {HTMLElement} root #ui-root
-   * @param {{onStart:(mode:{type:'ai'|'2p',difficulty?:string})=>void,
-   *          onRestart:()=>void,
-   *          onMenu:()=>void}} cb
-   */
+  /** @param {HTMLElement} root  @param {{onStart:(mode:object)=>void, onResume:()=>void, onMenu:()=>void}} cb */
   constructor(root, cb) {
-    this.root = root;
     this.cb = cb;
     this.mode = { type: 'ai', difficulty: 'normal' };
-
-    root.insertAdjacentHTML(
-      'beforeend',
-      `
-      <!-- MENU CHÍNH -->
-      <div class="screen" id="menu-main">
-        <div class="title">ĐẤU TRƯỜNG TAEKWONDO</div>
-        <div class="subtitle">3D · Luật WT rút gọn · 3 hiệp × 60 giây</div>
-        <div class="menu">
-          <button class="btn primary" data-act="vsai">⚔ CHƠI VS MÁY</button>
-          <button class="btn" data-act="2p">👥 2 NGƯỜI CHƠI</button>
-          <button class="btn ghost" data-act="help">📖 HƯỚNG DẪN &amp; LUẬT</button>
-          <button class="btn ghost" data-act="settings">⚙ CÀI ĐẶT</button>
-        </div>
-      </div>
-
-      <!-- CHỌN ĐỘ KHÓ -->
-      <div class="screen hidden" id="menu-diff">
-        <div class="title" style="font-size:clamp(26px,4vw,44px)">CHƠI VS MÁY</div>
-        <div class="subtitle">Chọn độ khó của đối thủ (HONG)</div>
-        <div class="menu">
-          <button class="btn" data-diff="easy">😊 DỄ — phản xạ chậm, đánh hụt nhiều</button>
-          <button class="btn primary" data-diff="normal">⚔ TRUNG BÌNH — cân bằng</button>
-          <button class="btn" data-diff="hard">🔥 KHÓ — đỡ giỏi, phản đòn nhanh</button>
-          <button class="btn ghost" data-act="back">← QUAY LẠI</button>
-        </div>
-      </div>
-
-      <!-- HƯỚNG DẪN -->
-      <div class="screen hidden" id="menu-help">
-        <div class="panel">
-          <h2>Hướng dẫn điều khiển</h2>
-          <h3>Người chơi 1 — CHUNG (giáp xanh)</h3>
-          <table>
-            <tr><td>${KBD('A')} ${KBD('D')}</td><td>Di chuyển trái / phải</td></tr>
-            <tr><td>${KBD('W')}</td><td>Nhảy bước (tiến nhanh)</td></tr>
-            <tr><td>${KBD('S')}</td><td>Đỡ (giữ phím)</td></tr>
-            <tr><td>${KBD('J')}</td><td>Đấm thẳng (1 điểm)</td></tr>
-            <tr><td>${KBD('K')}</td><td>Đá vòng cầu (2 điểm)</td></tr>
-            <tr><td>${KBD('K')} + ${KBD('W')}</td><td>Đá vòng cầu lên đầu (3 điểm)</td></tr>
-            <tr><td>${KBD('L')}</td><td>Đá tống trước (2 điểm)</td></tr>
-            <tr><td>${KBD('I')}</td><td>Đá chẻ (3 điểm — trúng đầu)</td></tr>
-            <tr><td>${KBD('U')}</td><td>Đá xoay sau (4 điểm, đầu 5 điểm)</td></tr>
-          </table>
-          <h3>Người chơi 2 — HONG (giáp đỏ)</h3>
-          <table>
-            <tr><td>${KBD('←')} ${KBD('→')}</td><td>Di chuyển</td></tr>
-            <tr><td>${KBD('↑')}</td><td>Nhảy bước</td></tr>
-            <tr><td>${KBD('↓')}</td><td>Đỡ</td></tr>
-            <tr><td>${KBD('Numpad1')}…${KBD('Numpad5')}</td><td>Đấm · đá vòng cầu · đá tống · đá chẻ · đá xoay</td></tr>
-          </table>
-          <h3>Tay cầm (Gamepad)</h3>
-          <table>
-            <tr><td>Stick trái / D-pad</td><td>Di chuyển</td></tr>
-            <tr><td>D-pad lên / xuống</td><td>Nhảy bước / đỡ</td></tr>
-            <tr><td>A · B · X · Y · LB · RB</td><td>Các đòn</td></tr>
-          </table>
-          <h3>Luật WT rút gọn</h3>
-          <table>
-            <tr><th>Đòn</th><th>Điểm</th></tr>
-            <tr><td>Đấm trúng thân</td><td>1</td></tr>
-            <tr><td>Đá trúng thân (thông thường)</td><td>2</td></tr>
-            <tr><td>Đá trúng đầu</td><td>3</td></tr>
-            <tr><td>Đá xoay trúng thân</td><td>4</td></tr>
-            <tr><td>Đá xoay trúng đầu</td><td>5</td></tr>
-          </table>
-          <h3>Hiệp đấu &amp; phạt</h3>
-          <table>
-            <tr><td>Thi đấu</td><td>3 hiệp × 60 giây, nghỉ 10 giây giữa hiệp</td></tr>
-            <tr><td>Ra khỏi sàn (GAM-JEOM)</td><td>Đối thủ +1 điểm, bị đẩy vào trong sân</td></tr>
-            <tr><td>Ngã không do đòn / thụ động quá 10 giây</td><td>Đối thủ +1 GAM-JEOM</td></tr>
-            <tr><td>Thắng sớm</td><td>Chênh 20 điểm hoặc đối thủ nhận 10 GAM-JEOM</td></tr>
-            <tr><td>Hòa sau 3 hiệp</td><td>HIỆP VÀNG — điểm đầu tiên quyết định thắng thua</td></tr>
-            <tr><td>Đỡ</td><td>Chặn hết điểm của đòn trúng</td></tr>
-          </table>
-          <div class="row" style="margin-top:18px">
-            <button class="btn ghost" data-act="back">← QUAY LẠI MENU</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- CÀI ĐẶT -->
-      <div class="screen hidden" id="menu-settings">
-        <div class="panel" style="min-width:min(460px,92vw)">
-          <h2>Cài đặt</h2>
-          <div class="slider-row">
-            <span>Âm lượng</span>
-            <input type="range" id="vol" min="0" max="100" step="1" value="80" />
-            <span id="vol-val" style="min-width:44px;text-align:right">80%</span>
-          </div>
-          <div class="row" style="margin-top:6px">
-            <button class="btn ghost" data-test="kiap">Thử hô “KIAP”</button>
-            <button class="btn ghost" data-test="whistle">Thử còi</button>
-            <button class="btn ghost" data-test="kick">Thử tiếng đá</button>
-          </div>
-          <div class="row" style="margin-top:18px">
-            <button class="btn ghost" data-act="back">← QUAY LẠI MENU</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- KẾT QUẢ -->
-      <div class="screen hidden" id="menu-result">
-        <div class="panel" style="min-width:min(620px,94vw)">
-          <h2 id="res-title" style="text-align:center">THẮNG: CHUNG</h2>
-          <div id="res-reason" class="subtitle" style="text-align:center;letter-spacing:.14em"></div>
-          <div class="stat-grid" id="res-score"></div>
-          <h3>Thống kê trận đấu</h3>
-          <table id="res-stats"></table>
-          <div class="row" style="margin-top:20px;justify-content:center">
-            <button class="btn primary" data-act="restart">🔁 CHƠI LẠI</button>
-            <button class="btn ghost" data-act="menu">🏠 VỀ MENU</button>
-          </div>
-        </div>
-      </div>`
-    );
-
-    this.screens = {
-      main: root.querySelector('#menu-main'),
-      diff: root.querySelector('#menu-diff'),
-      help: root.querySelector('#menu-help'),
-      settings: root.querySelector('#menu-settings'),
-      result: root.querySelector('#menu-result'),
-    };
-
-    this._bind();
-    this._bindSettings();
+    const screen = (id, html, cls = '') => `<section class="screen ${cls} hidden" id="menu-${id}">${html}</section>`;
+    root.insertAdjacentHTML('beforeend', [
+      screen('main', `<h1>Đấu Trường <br>Taekwondo</h1><p class="tag">Giữ nhịp. Lùi nhịp. Phản đòn.</p>
+        <nav>${btn('diff', 'Đấu với máy', 'primary')}${btn('2p', '2 người')}${btn('train', 'Tập luyện')}<div class="pair">${btn('help', 'Hướng dẫn', 'ghost')}${btn('settings', 'Cài đặt', 'ghost')}</div></nav>`, 'home'),
+      screen('diff', `<h2>Chọn đối thủ</h2><nav>
+        <button class="btn" data-diff="easy">Dễ<small>Ra đòn chậm, hiện vòng nhịp dưới chân</small></button>
+        <button class="btn primary" data-diff="normal">Trung bình<small>Biết né và phản đòn khi bạn đá hụt</small></button>
+        <button class="btn" data-diff="hard">Khó<small>Liên hoàn 3 cú, giả đòn, dồn ra mép sàn</small></button>${back}</nav>`, 'home'),
+      screen('train', `<h2>Tập luyện</h2><nav class="lessons">${LESSONS.map((l, i) => `<button class="btn" data-lesson="${i}"><b>${i + 1}</b><span>${l.title}</span><em></em></button>`).join('')}${back}</nav>`, 'home'),
+      screen('help', `<div class="panel" data-allow-scroll><h2>Hướng dẫn</h2>
+        <h3>Né và phản đòn</h3><p>Đối thủ đá bao nhiêu cú thì lùi bấy nhiêu nhịp. Lùi khi chân họ vừa vung ra: sớm quá sẽ bị đuổi kịp, muộn quá thì dính đòn. Đá hụt xong họ không đỡ được trong chốc lát, đó là lúc phản đòn.</p>
+        <h3>Cảm ứng</h3><table>${row('Toàn màn hình trên iPhone', 'Safari: Chia sẻ → Thêm vào MH chính') + row('Gạt nhanh cần ra sau', 'Lùi 1 nhịp') + row('Gạt nhanh cần tới trước', 'Nhảy bước tới') + row('Kéo cần lên + nút đòn', 'Đá vào MẶT') + row('Bấm TẠT liên tiếp', 'Đá liên hoàn, tối đa 3 cú') + row('ĐỠ ngay sau khi ra đòn', 'Giả đòn')}</table>
+        <h3>Bàn phím</h3><table><tr><th></th><th>Người 1</th><th>Người 2</th></tr>${[['Di chuyển (chạm lùi = lùi 1 nhịp)', 'A D', '← →'], ['Nhảy bước / giữ để đá MẶT', 'W', '↑'], ['Đỡ', 'S', '↓'], ['Đấm', 'J', 'Num1 6'], ['Tạt', 'K', 'Num2 7'], ['Tống (giữ hướng tới: tống ngang)', 'L', 'Num3 8'], ['Cắt', 'O', 'Num4 9'], ['Chẻ', 'I', 'Num5 0'], ['Xoay', 'U', 'Num6 -']].map(([a, b, c]) => row(a, kbd(b), kbd(c))).join('')}</table><p>Tạm dừng: ${kbd('Esc')}. Tay cầm cũng dùng được.</p>
+        <h3>Điểm</h3><table>${row('Đấm giáp', '1') + row('Đá giáp', '2') + row('Đá mặt', '3') + row('Đá xoay giáp', '4') + row('Đá xoay mặt', '6')}</table>
+        <h3>Luật</h3><p>Thắng ${RULES.roundsToWin} hiệp trước là thắng trận. Điểm tính riêng từng hiệp. Chênh ${RULES.pointGap} điểm thì dừng hiệp ngay.</p>
+        <p>Bị gam-jeom khi ra khỏi vạch, khi cả hai đứng im ${RULES.stillWarn} giây mà nghe "Gong-gyeok" vẫn không đánh, hoặc khi né mãi ${RULES.passiveLimit} giây không ra đòn. Mỗi gam-jeom cho đối thủ 1 điểm, trong ${RULES.lastSeconds} giây cuối hiệp là ${RULES.lastSecondsPoints} điểm. Đủ ${RULES.maxGamJeom} gam-jeom trong một hiệp thì thua hiệp đó.</p>
+        <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. Bị đá ngã thì trọng tài dừng giờ và đếm tới 8.</p>
+        <h3>Tên đòn</h3><table>${Object.values(MOVES).map((m) => row(m.label, m.ko)).join('')}</table>${back}</div>`),
+      screen('settings', `<div class="panel" data-allow-scroll><h2>Cài đặt</h2><div class="opts">
+        <span>Âm lượng</span><div>${range('vol', 0, 100, '%')}</div>
+        <span>Mỗi hiệp</span>${seg('roundSeconds', [[60, '60 giây'], [90, '90 giây'], [120, '2 phút']])}
+        <span>Đồ hoạ</span>${seg('quality', [['auto', 'Tự động'], ['low', 'Thấp'], ['medium', 'Vừa'], ['high', 'Cao']])}
+        <span>Điều khiển cảm ứng</span>${seg('touchMode', [['buttons', 'Nút'], ['swipe', 'Vuốt']])}
+        <span>Cỡ nút</span><div>${range('btnSize', 64, 92, 'px')}</div>
+        <span>Độ rõ nút</span><div>${range('btnOpacity', 20, 100, '%')}</div>
+        <span>Rung</span>${seg('vibrate', [[true, 'Bật'], [false, 'Tắt']])}</div>${back}</div>`),
+      screen('pause', `<h2>Tạm dừng</h2><nav>${btn('resume', 'Tiếp tục', 'primary')}${btn('restart', 'Chơi lại')}${btn('quit', 'Về menu', 'ghost')}</nav>`),
+      screen('result', `<div class="panel result" data-allow-scroll><h2 id="res-title"></h2><p id="res-reason"></p><div class="final"><b class="chung"></b><i></i><b class="hong"></b></div><table id="res-stats"></table><div class="pair">${btn('restart', 'Đấu lại', 'primary')}${btn('quit', 'Về menu', 'ghost')}</div></div>`),
+      screen('passed', `<h2>Hoàn thành bài tập</h2><nav>${btn('next', 'Bài tiếp theo', 'primary')}${btn('restart', 'Tập lại')}${btn('quit', 'Về menu', 'ghost')}</nav>`),
+    ].join(''));
+    this.root = root;
+    this.screens = Object.fromEntries([...root.querySelectorAll('.screen')].map((e) => [e.id.slice(5), e]));
+    root.addEventListener('click', (e) => this.click(e));
+    this.bindSettings();
   }
 
-  _show(name) {
-    for (const k of Object.keys(this.screens)) {
-      this.screens[k].classList.toggle('hidden', k !== name);
+  show(name) {
+    for (const k in this.screens) this.screens[k].classList.toggle('hidden', k !== name);
+    if (name === 'train') this.root.querySelectorAll('[data-lesson]').forEach((b, i) => { b.querySelector('em').textContent = settings.lessons.includes(i) ? 'Đạt' : ''; });
+    if (name) this.screens[name].querySelector('.primary, .btn')?.focus({ preventScroll: true });
+  }
+  start(mode) { this.mode = mode; this.show(null); this.cb.onStart(mode); }
+
+  click(e) {
+    const b = e.target.closest('button');
+    if (!b || !b.closest('.screen')) return;
+    sfx.click();
+    const { act, diff, lesson } = b.dataset;
+    if (diff) return this.start({ type: 'ai', difficulty: diff });
+    if (lesson) return this.start({ type: 'train', lesson: +lesson });
+    if (b.dataset.v !== undefined) {
+      const key = b.parentElement.dataset.set;
+      setSetting(key, JSON.parse(/^[\d]|^(true|false)$/.test(b.dataset.v) ? b.dataset.v : `"${b.dataset.v}"`));
+      return this.syncSettings();
     }
-    sfx.ensure();
+    if (act === '2p') return this.start({ type: '2p' });
+    if (act === 'restart') return this.start(this.mode);
+    if (act === 'next') return this.start({ type: 'train', lesson: this.mode.lesson + 1 });
+    if (act === 'resume') { this.show(null); return this.cb.onResume(); }
+    if (act === 'quit') { this.show('main'); return this.cb.onMenu(); }
+    if (act) this.show(act);
   }
 
-  hideAll() {
-    for (const k of Object.keys(this.screens)) this.screens[k].classList.add('hidden');
+  bindSettings() {
+    for (const id of ['vol', 'btnSize', 'btnOpacity']) {
+      this.root.querySelector('#' + id).addEventListener('input', (e) => {
+        if (id === 'vol') sfx.setVolume(e.target.value / 100); else setSetting(id, +e.target.value);
+        this.syncSettings();
+      });
+    }
+    this.syncSettings();
+  }
+  syncSettings() {
+    const vals = { vol: Math.round(sfx.volume * 100), btnSize: settings.btnSize, btnOpacity: settings.btnOpacity };
+    for (const id in vals) { this.root.querySelector('#' + id).value = vals[id]; const o = this.root.querySelector(`[data-out="${id}"]`); o.textContent = vals[id] + o.dataset.unit; }
+    this.root.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(settings[b.parentElement.dataset.set]) === b.dataset.v));
   }
 
-  showMain() {
-    this._show('main');
-  }
+  passed(i) { this.show('passed'); this.screens.passed.querySelector('[data-act="next"]').hidden = i + 1 >= LESSONS.length; }
 
-  _bind() {
-    this.root.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      sfx.ensure();
-      sfx.click();
-
-      const act = b.dataset.act;
-      const diff = b.dataset.diff;
-      const test = b.dataset.test;
-
-      if (diff) {
-        this.mode = { type: 'ai', difficulty: diff };
-        this.cb.onStart(this.mode);
-        return;
-      }
-      if (test) {
-        if (test === 'kiap') sfx.kiap();
-        else if (test === 'whistle') sfx.whistle();
-        else sfx.kick();
-        return;
-      }
-      switch (act) {
-        case 'vsai':
-          this._show('diff');
-          break;
-        case '2p':
-          this.mode = { type: '2p' };
-          this.cb.onStart(this.mode);
-          break;
-        case 'help':
-          this._show('help');
-          break;
-        case 'settings':
-          this._show('settings');
-          break;
-        case 'back':
-          this._show('main');
-          break;
-        case 'restart':
-          this.cb.onRestart();
-          break;
-        case 'menu':
-          this.cb.onMenu();
-          break;
-        default:
-          break;
-      }
-    });
-  }
-
-  _bindSettings() {
-    const vol = this.root.querySelector('#vol');
-    const val = this.root.querySelector('#vol-val');
-    vol.value = Math.round(sfx.volume * 100);
-    val.textContent = vol.value + '%';
-    vol.addEventListener('input', () => {
-      sfx.ensure();
-      sfx.setVolume(vol.value / 100);
-      val.textContent = vol.value + '%';
-    });
-  }
-
-  /**
-   * Màn hình kết quả + thống kê.
-   * @param {object} match object match của Combat
-   * @param {{difficulty?:string, type?:string}} [mode]
-   */
-  showResult(match, mode = this.mode) {
-    const total = sumScores(match);
-    const gj = sumGamJeom(match);
-    const name = (s) => (s === 'chung' ? 'CHUNG' : 'HONG');
-
-    const title =
-      match.winner === null || match.winner === undefined
-        ? 'HÒA'
-        : 'THẮNG: ' + name(match.winner) + (mode.type === 'ai' && match.winner === 'hong' ? ' (MÁY)' : '');
-    this.screens.result.querySelector('#res-title').textContent = title;
-    this.screens.result.querySelector('#res-reason').textContent = match.winReason || '';
-
-    const cell = (v, k) =>
-      `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`;
-    this.screens.result.querySelector('#res-score').innerHTML =
-      `<div class="stat" style="border-color:rgba(77,163,255,.5)"><div class="v" style="color:var(--chung)">${total.chung}</div><div class="k">CHUNG — tổng điểm</div></div>` +
-      cell(gj.chung, 'CHUNG — gam-jeom') +
-      `<div class="stat" style="border-color:rgba(255,95,126,.5)"><div class="v" style="color:var(--hong)">${total.hong}</div><div class="k">HONG — tổng điểm</div></div>` +
-      cell(gj.hong, 'HONG — gam-jeom');
-
-    const s = match.stats;
-    const rows = [
-      ['Trúng đòn', s.chung.hits, s.hong.hits],
-      ['Đòn đá', s.chung.kicks, s.hong.kicks],
-      ['Đòn đấm', s.chung.punches, s.hong.punches],
-      ['Đá xoay', s.chung.spinKicks, s.hong.spinKicks],
-      ['Trúng đầu', s.chung.headHits, s.hong.headHits],
-      ['Combo dài nhất', s.chung.maxCombo, s.hong.maxCombo],
-      ['GAM-JEOM nhận', gj.chung, gj.hong],
-    ];
-    this.screens.result.querySelector('#res-stats').innerHTML =
-      `<tr><th>Chỉ số</th><th style="color:var(--chung)">CHUNG</th><th style="color:var(--hong)">HONG</th></tr>` +
-      rows.map(([k, a, b]) => `<tr><td>${k}</td><td>${a}</td><td>${b}</td></tr>`).join('');
-
-    this._show('result');
+  result(match) {
+    const t = roundsWon(match), g = (s) => match.rounds.reduce((n, x) => n + x.gamjeom[s], 0), r = this.screens.result, st = match.stats, ai = this.mode.type === 'ai';
+    r.querySelector('#res-title').textContent = ai ? (match.winner === 'chung' ? 'Bạn thắng' : 'Bạn thua') : match.winner === 'chung' ? 'CHUNG thắng' : 'HONG thắng';
+    r.querySelector('#res-reason').textContent = match.rounds.at(-1).reason;
+    r.querySelector('.final .chung').textContent = t.chung;
+    r.querySelector('.final .hong').textContent = t.hong;
+    const line = (l, k) => row(st.chung[k], l, st.hong[k]);
+    r.querySelector('#res-stats').innerHTML = match.rounds.map((x) => row(x.scores.chung, `Hiệp ${x.index}`, x.scores.hong)).join('') + line('Trúng giáp', 'body') + line('Trúng mặt', 'head') + line('Né đòn', 'dodges') + line('Né hoàn hảo', 'perfects') + line('Phản đòn', 'counters') + line('Đỡ được', 'blocked') + line('Chuỗi dài nhất', 'maxCombo') + row(g('chung'), 'Gam-jeom', g('hong'));
+    this.show('result');
   }
 }
-
-export default Menu;

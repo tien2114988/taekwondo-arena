@@ -1,206 +1,181 @@
 /**
- * Luật Taekwondo (WT) rút gọn — CHỈ chứa dữ liệu & hàm thuần,
- * không phụ thuộc Three.js để có thể unit-test bằng Vitest.
+ * Luật Taekwondo WT 06/2026, thể thức "best of three" (Điều 11.1.2, 12, 14.7.1, 15.5, 16):
+ * mỗi hiệp tính điểm riêng, thắng 2 hiệp là thắng trận, không có hiệp vàng.
+ * CHỈ chứa dữ liệu & hàm thuần để unit-test được.
  */
 
-export const RULES = {
-  rounds: 3,
-  roundDuration: 60,   // giây
-  restDuration: 10,    // giây nghỉ giữa hiệp
-  earlyWinPoints: 20,  // chênh 20 điểm -> thắng sớm
-  maxGamJeom: 10,      // đối thủ nhận 10 gam-jeom -> thua sớm
-  passiveLimit: 10,    // né tránh/thụ động quá 10s -> gam-jeom
-  goldenPoint: true,   // hòa sau 3 hiệp -> hiệp vàng
-};
+import { RULES, POINTS } from './config.js';
+export { RULES, POINTS };
 
-/** Điểm cộng theo (đòn, vùng trúng). */
-export const POINTS = {
-  punch_body: 1,
-  punch_head: 0,     // đấm không hợp lệ lên đầu
-  kick_body: 2,
-  kick_head: 3,
-  spin_body: 4,
-  spin_head: 5,
-};
-
-/**
- * Tính điểm cho một cú trúng.
- * @param {{spin?:boolean, kind:'punch'|'kick', zone:'body'|'head'}} info
- * @returns {number} 0 nghĩa là không được công điểm
- */
+/** Điểm của một cú trúng; 0 nghĩa là không được công điểm. */
 export function scoreFor({ kind, zone, spin = false }) {
   if (kind === 'punch') return zone === 'body' ? POINTS.punch_body : POINTS.punch_head;
   if (spin) return zone === 'head' ? POINTS.spin_head : POINTS.spin_body;
   return zone === 'head' ? POINTS.kick_head : POINTS.kick_body;
 }
 
-/** Một hiệp đấu. */
+const both = (f) => ({ chung: f(), hong: f() });
+
+/** Một hiệp đấu. `tech` là điểm theo loại kỹ thuật, dùng để xét ưu thế khi hòa. */
 export function createRound(index) {
   return {
     index,                 // 1..3
     time: RULES.roundDuration,
     running: false,
     finished: false,
-    scores: { chung: 0, hong: 0 },
-    gamjeom: { chung: 0, hong: 0 },
-    golden: false,
+    scores: both(() => 0),
+    gamjeom: both(() => 0),
+    tech: both(() => ({ spin: 0, head: 0, body: 0, punch: 0, hits: 0, attacks: 0 })),
+    winner: null,
+    reason: null,
   };
 }
+
+const createStats = () => ({
+  hits: 0, body: 0, head: 0, punches: 0, spins: 0, blocked: 0,
+  dodges: 0, perfects: 0, counters: 0, combo: 0, maxCombo: 0,
+});
 
 export function createMatch() {
   return {
     round: 1,
-    rounds: [],
+    rounds: [],            // các hiệp đã xong
     current: createRound(1),
-    phase: 'ready',        // ready | fight | rest | golden | over
-    winner: null,          // 'chung' | 'hong' | null (hòa)
+    phase: 'ready',        // ready | fight | rest | over
+    winner: null,
     winReason: null,
-    passive: { chung: 0, hong: 0 },  // giây thụ động tích lũy
-    stats: {
-      chung: { hits: 0, kicks: 0, punches: 0, spinKicks: 0, headHits: 0, maxCombo: 0, combo: 0 },
-      hong: { hits: 0, kicks: 0, punches: 0, spinKicks: 0, headHits: 0, maxCombo: 0, combo: 0 },
-    },
+    passive: both(() => 0),  // giây chưa ra đòn của từng người
+    still: 0,                // giây cả hai cùng không ra đòn
+    stats: both(createStats),
   };
 }
 
 export const opponentOf = (side) => (side === 'chung' ? 'hong' : 'chung');
 
-/** Cộng điểm + kiểm tra thắng sớm. */
-export function awardPoints(match, side, pts) {
-  if (pts <= 0) return match;
-  const s = match.current.scores;
-  s[side] += pts;
-  const st = match.stats[side];
-  st.hits += 1;
-  st.combo += 1;
+/** Số hiệp mỗi bên đã thắng. */
+export function roundsWon(match) {
+  const w = both(() => 0);
+  for (const r of match.rounds) w[r.winner]++;
+  return w;
+}
+
+/** Cộng điểm cho một cú trúng hợp lệ. @param move { kind, zone, spin } */
+export function awardHit(match, side, move) {
+  const pts = scoreFor(move);
+  if (pts <= 0) return 0;
+  const r = match.current, k = r.tech[side], st = match.stats[side];
+  r.scores[side] += pts;
+  k.hits++;
+  if (move.spin) k.spin += pts;
+  k[move.kind === 'punch' ? 'punch' : move.zone] += pts;
+  st.hits++;
+  st.combo++;
   st.maxCombo = Math.max(st.maxCombo, st.combo);
-  checkEarlyWin(match);
-  return match;
+  checkRound(match);
+  return pts;
 }
 
 /**
- * Phạt gam-jeom: người vi phạm NHẬN phạt, đối thủ được +1 điểm (luật WT).
- * `match.current.gamjeom[side]` = số gam-jeom mà `side` đã nhận.
+ * Phạt gam-jeom: đối thủ được 1 điểm. Mọi lỗi trong game (ra sàn, né tránh) đều là
+ * "hành vi bị động" nên trong 10 giây cuối hiệp đối thủ được 2 điểm (Điều 12.3.5.1).
  */
 export function awardGamJeom(match, offender, reason = '') {
-  const other = opponentOf(offender);
-  match.current.gamjeom[offender] += 1;
-  match.current.scores[other] += 1;
+  const other = opponentOf(offender), r = match.current;
+  const points = r.time <= RULES.lastSeconds ? RULES.lastSecondsPoints : 1;
+  r.gamjeom[offender] += 1;
+  r.scores[other] += points;
   match.stats[offender].combo = 0;
-  checkEarlyWin(match);
-  return { match, creditedTo: other, reason };
+  checkRound(match);
+  return { offender, creditedTo: other, points, reason };
 }
 
 export function resetCombo(match, side) {
   match.stats[side].combo = 0;
 }
 
-/** Kiểm tra thắng sớm theo chênh 20 điểm hoặc 10 gam-jeom. */
-export function checkEarlyWin(match) {
-  if (match.phase === 'over') return match;
-  const { chung, hong } = match.current.scores;
-  const gc = match.current.gamjeom.chung;
-  const gh = match.current.gamjeom.hong;
+const NAME = { chung: 'Chung', hong: 'Hong' };
 
-  if (chung - hong >= RULES.earlyWinPoints) return endMatch(match, 'chung', 'chênh 20 điểm');
-  if (hong - chung >= RULES.earlyWinPoints) return endMatch(match, 'hong', 'chênh 20 điểm');
-  // 10 gam-jeom do ĐỐI THỦ gây ra -> võ sĩ nhận gam-jeom thua
-  if (gc >= RULES.maxGamJeom) return endMatch(match, 'hong', 'Chung nhận 10 gam-jeom');
-  if (gh >= RULES.maxGamJeom) return endMatch(match, 'chung', 'Hong nhận 10 gam-jeom');
-  return match;
-}
-
-export function endMatch(match, winner, reason) {
-  match.phase = 'over';
-  match.winner = winner;
-  match.winReason = reason;
-  match.current.running = false;
-  match.current.finished = true;
-  return match;
-}
-
-/**
- * Kết thúc một hiệp.
- * @returns {'continue'|'golden'|'over'}
- */
-export function endRound(match) {
+/** 5 gam-jeom trong hiệp → thua hiệp; chênh 15 điểm → dừng hiệp. */
+export function checkRound(match) {
   const r = match.current;
+  if (r.winner) return r.winner;
+  for (const s of ['chung', 'hong']) if (r.gamjeom[s] >= RULES.maxGamJeom) return decide(r, opponentOf(s), `${NAME[s]} bị ${RULES.maxGamJeom} gam-jeom`);
+  const gap = r.scores.chung - r.scores.hong;
+  if (Math.abs(gap) >= RULES.pointGap) return decide(r, gap > 0 ? 'chung' : 'hong', `Chênh ${RULES.pointGap} điểm`);
+  return null;
+}
+function decide(r, winner, reason) { r.winner = winner; r.reason = reason; return winner; }
+
+/** Hòa điểm trong hiệp → xét ưu thế theo đúng thứ tự Điều 15.5. */
+export function superiority(r, rng = Math.random) {
+  const steps = [
+    ['điểm đòn xoay', (s) => r.tech[s].spin],
+    ['điểm đá mặt', (s) => r.tech[s].head],
+    ['điểm đá giáp', (s) => r.tech[s].body],
+    ['điểm đấm', (s) => r.tech[s].punch],
+    ['điểm từ gam-jeom', (s) => r.gamjeom[opponentOf(s)]],
+    ['số lần trúng', (s) => r.tech[s].hits],
+    ['trọng tài chấm: chủ động hơn', (s) => r.tech[s].attacks],
+  ];
+  for (const [why, f] of steps) {
+    const d = f('chung') - f('hong');
+    if (d) return { winner: d > 0 ? 'chung' : 'hong', why };
+  }
+  return { winner: rng() < 0.5 ? 'chung' : 'hong', why: 'trọng tài chấm' };
+}
+
+/** Kết thúc hiệp (hết giờ hoặc đã phân định). @returns {'continue'|'over'} */
+export function endRound(match, rng) {
+  const r = match.current, { chung, hong } = r.scores;
   r.running = false;
   r.finished = true;
-  match.rounds.push({ ...r, scores: { ...r.scores }, gamjeom: { ...r.gamjeom } });
-
-  if (match.phase === 'over') return 'over';
-
-  if (r.golden) {
-    // hiệp vàng: điểm ghi được quyết định thắng thua
-    if (r.scores.chung > r.scores.hong) endMatch(match, 'chung', 'Hiệp vàng');
-    else if (r.scores.hong > r.scores.chung) endMatch(match, 'hong', 'Hiệp vàng');
-    else endMatch(match, null, 'Hòa');
+  if (!checkRound(match)) {
+    if (chung !== hong) decide(r, chung > hong ? 'chung' : 'hong', 'Hơn điểm');
+    else { const s = superiority(r, rng); decide(r, s.winner, `Hòa điểm, hơn ${s.why}`); }
+  }
+  match.rounds.push(r);
+  const w = roundsWon(match);
+  if (w[r.winner] >= RULES.roundsToWin) {
+    match.phase = 'over';
+    match.winner = r.winner;
+    match.winReason = `Thắng ${w[r.winner]}–${w[opponentOf(r.winner)]} hiệp`;
     return 'over';
   }
-
-  if (match.round >= RULES.rounds) {
-    const total = sumScores(match);
-    if (total.chung > total.hong) return endMatch(match, 'chung', 'Tổng điểm 3 hiệp') && 'over';
-    if (total.hong > total.chung) return endMatch(match, 'hong', 'Tổng điểm 3 hiệp') && 'over';
-    // hòa -> hiệp vàng
-    match.round += 1;
-    match.current = createRound(match.round);
-    match.current.golden = true;
-    match.phase = 'golden';
-    match.passive = { chung: 0, hong: 0 };
-    return 'golden';
-  }
-
   match.round += 1;
   match.current = createRound(match.round);
   match.phase = 'rest';
-  match.passive = { chung: 0, hong: 0 };
+  match.passive = both(() => 0);
+  match.still = 0;
   return 'continue';
 }
 
-/** Tổng điểm lũy kế qua các hiệp đã kết thúc + hiệp hiện tại. */
-export function sumScores(match) {
-  const acc = { chung: 0, hong: 0 };
-  for (const r of match.rounds) {
-    acc.chung += r.scores.chung;
-    acc.hong += r.scores.hong;
-  }
-  acc.chung += match.current.scores.chung;
-  acc.hong += match.current.scores.hong;
-  return acc;
-}
-
-export function sumGamJeom(match) {
-  const acc = { chung: 0, hong: 0 };
-  for (const r of match.rounds) {
-    acc.chung += r.gamjeom.chung;
-    acc.hong += r.gamjeom.hong;
-  }
-  acc.chung += match.current.gamjeom.chung;
-  acc.hong += match.current.gamjeom.hong;
-  return acc;
-}
-
 /**
- * Tích lũy thời gian thụ động; trả về true nếu vừa bị phạt gam-jeom.
- * @param {number} dt giây
+ * Né tránh trận đấu (Điều 14, giải thích iii). Cả hai cùng không ra đòn 3 giây → trọng tài hô
+ * "Gong-gyeok"; thêm 3 giây nữa vẫn vậy thì phạt người lùi, hoặc cả hai nếu không ai lùi.
+ * Một người cứ né mãi (`passiveLimit` giây không ra đòn) cũng bị phạt.
+ * @param x vị trí so với đối thủ: { chung, hong } — số càng nhỏ là càng lùi
+ * @returns {null|'gonggyeok'|{offender,creditedTo,points,reason}[]}
  */
-export function trackPassive(match, side, dt, active = false) {
-  if (match.phase !== 'fight' && match.phase !== 'golden') return false;
-  match.passive[side] = active ? 0 : match.passive[side] + dt;
-  if (match.passive[side] >= RULES.passiveLimit) {
-    match.passive[side] = 0;
-    awardGamJeom(match, side, 'Thụ động quá 10 giây');
-    return true;
+export function trackPassive(match, dt, attacking, x) {
+  if (match.phase !== 'fight') return null;
+  const out = [];
+  for (const s of ['chung', 'hong']) {
+    match.passive[s] = attacking[s] ? 0 : match.passive[s] + dt;
   }
-  return false;
-}
-
-/** Thắng hiệp: tổng điểm cao hơn. Trả về null nếu hòa. */
-export function roundWinner(match) {
-  const t = sumScores(match);
-  if (t.chung > t.hong) return 'chung';
-  if (t.hong > t.chung) return 'hong';
-  return null;
+  const before = match.still;
+  match.still = attacking.chung || attacking.hong ? 0 : before + dt;
+  const warn = RULES.stillWarn, end = warn + RULES.stillLimit;
+  if (before < warn && match.still >= warn) { match.stillX = { ...x }; return 'gonggyeok'; }
+  if (match.still >= end) {
+    const back = ['chung', 'hong'].filter((s) => x[s] < match.stillX[s] - 0.3);
+    match.still = 0;
+    match.passive = both(() => 0);
+    for (const s of back.length === 1 ? back : ['chung', 'hong']) if (!match.current.winner) out.push(awardGamJeom(match, s, 'Né tránh, không ra đòn'));
+  }
+  for (const s of ['chung', 'hong']) {
+    if (match.passive[s] < RULES.passiveLimit || match.current.winner) continue;
+    match.passive[s] = 0;
+    out.push(awardGamJeom(match, s, 'Né tránh, không ra đòn'));
+  }
+  return out.length ? out : null;
 }

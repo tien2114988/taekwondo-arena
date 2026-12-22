@@ -1,152 +1,86 @@
 import { describe, it, expect } from 'vitest';
-import { AIController, AI_PRESETS } from '../src/ai/aiController.js';
-import { MOVES } from '../src/combat/moves.js';
+import { AIController } from '../src/ai/aiController.js';
+import { Training, LESSONS } from '../src/ai/training.js';
+import { bout, DT } from './helpers.js';
+import { NO_INTENT } from '../src/fighters/fighterCore.js';
 
-/** Võ sĩ giả để test AI mà không cần Three.js. */
-function fakeFighter(x) {
-  return {
-    x,
-    z: 0,
-    state: 'idle',
-    attackMove: null,
-    worldAxis: 0,
-    canAct() {
-      return ['idle', 'move', 'block'].includes(this.state);
-    },
-  };
+/** rng cố định để kết quả lặp lại được */
+const seeded = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+
+function fight(dA, dB, seconds, seed) {
+  const b = bout(2.4), r = seeded(seed);
+  const A = new AIController(b.chung, dA, r), B = new AIController(b.hong, dB, r);
+  const total = { chung: 0, hong: 0, st: { chung: {}, hong: {} } };
+  for (let i = 0; i < seconds / DT; i++) {
+    b.combat.update(DT, { chung: A.update(DT, b.hong), hong: B.update(DT, b.chung) });
+    if (b.m.phase !== 'fight') b.m.phase = 'fight', b.m.current.time = 90;
+  }
+  return b;
 }
 
-const INTENT_KEYS = ['worldAxis', 'block', 'step', 'stepDir', 'attack'];
-
-function run(ai, self, opp, frames = 1, dt = 1 / 60) {
-  let last;
-  for (let i = 0; i < frames; i++) last = ai.update(dt, opp);
-  return last;
-}
-
-describe('AI presets', () => {
-  it('có đủ 3 mức khó', () => {
-    expect(Object.keys(AI_PRESETS).sort()).toEqual(['easy', 'hard', 'normal']);
+describe('AI', () => {
+  it('Khó thắng Dễ rõ rệt qua nhiều trận', () => {
+    let hard = 0, easy = 0;
+    for (let s = 1; s <= 8; s++) { const b = fight('hard', 'easy', 60, s); hard += b.m.current.scores.chung; easy += b.m.current.scores.hong; }
+    expect(hard).toBeGreaterThan(easy * 1.5);
   });
 
-  it('khó phản xạ nhanh hơn dễ', () => {
-    expect(AI_PRESETS.hard.react).toBeLessThan(AI_PRESETS.normal.react);
-    expect(AI_PRESETS.normal.react).toBeLessThan(AI_PRESETS.easy.react);
+  it('mức Khó có né, phản đòn, đá liên hoàn; không tự bước ra sàn hay thụ động', () => {
+    let dodges = 0, counters = 0, combo = 0, gj = 0;
+    for (let s = 1; s <= 6; s++) {
+      const b = fight('hard', 'hard', 60, s * 7), st = b.m.stats;
+      dodges += st.chung.dodges + st.hong.dodges; counters += st.chung.counters + st.hong.counters;
+      combo = Math.max(combo, st.chung.maxCombo, st.hong.maxCombo); gj += b.count('gamjeom');
+    }
+    expect(dodges).toBeGreaterThan(5);
+    expect(counters).toBeGreaterThan(5);
+    expect(combo).toBeGreaterThan(1);
+    expect(gj).toBeLessThan(3);
   });
 
-  it('khó đỡ nhiều và ít đánh hụt hơn dễ', () => {
-    expect(AI_PRESETS.hard.blockChance).toBeGreaterThan(AI_PRESETS.easy.blockChance);
-    expect(AI_PRESETS.hard.whiff).toBeLessThan(AI_PRESETS.easy.whiff);
+  it('không phản ứng trước khi hết độ trễ phản xạ', () => {
+    const b = bout(1.6), ai = new AIController(b.hong, 'hard', () => 0); // luôn chọn né
+    ai.nextThink = 99;
+    let reacted = null;
+    for (let i = 0; i < 60 && reacted === null; i++) {
+      const it = ai.update(DT, b.chung);
+      if (it.step || it.block) reacted = i * DT;
+      b.combat.update(DT, { chung: { ...NO_INTENT, attack: i ? null : 'xoay' }, hong: it });
+    }
+    expect(reacted).toBeGreaterThanOrEqual(ai.cfg.react);
   });
 
-  it('setDifficulty bỏ giá trị lạ', () => {
-    const ai = new AIController(fakeFighter(0), 'normal', fakeFighter(3));
-    ai.setDifficulty('hack');
-    expect(ai.difficulty).toBe('normal');
-    ai.setDifficulty('easy');
-    expect(ai.difficulty).toBe('easy');
-    expect(ai.cfg).toBe(AI_PRESETS.easy);
-  });
-});
-
-describe('intent hợp lệ', () => {
-  it('luôn trả về đủ trường intent', () => {
-    const self = fakeFighter(0);
-    const ai = new AIController(self, 'normal', fakeFighter(3));
-    for (let i = 0; i < 30; i++) {
-      const intent = ai.update(1 / 60, fakeFighter(3 + i * 0.01));
-      for (const k of INTENT_KEYS) expect(Object.keys(intent)).toContain(k);
-      expect(intent.worldAxis).toBeGreaterThanOrEqual(-1);
-      expect(intent.worldAxis).toBeLessThanOrEqual(1);
+  it('đứng yên không đánh thì AI vẫn tấn công ở mọi mức', () => {
+    for (const d of ['easy', 'normal', 'hard']) {
+      const b = bout(2.4), ai = new AIController(b.hong, d, seeded(3));
+      for (let i = 0; i < 20 / DT; i++) b.combat.update(DT, { chung: NO_INTENT, hong: ai.update(DT, b.chung) });
+      expect(b.count('hit', 'hong'), d).toBeGreaterThan(1);
     }
   });
-
-  it('không hành động khi đã thắng/thua', () => {
-    const self = fakeFighter(0);
-    self.state = 'win';
-    const ai = new AIController(self, 'hard', fakeFighter(2));
-    const intent = ai.update(1 / 60, fakeFighter(2));
-    expect(intent.attack).toBeNull();
-    expect(intent.worldAxis).toBe(0);
-  });
-
-  it('không hành động khi thiếu đối thủ', () => {
-    const ai = new AIController(fakeFighter(0), 'hard', null);
-    expect(ai.update(1 / 60, null).attack).toBeNull();
-  });
 });
 
-describe('khoảng cách & tấn công', () => {
-  it('quá xa → tiến về phía đối thủ', () => {
-    const self = fakeFighter(0);
-    const ai = new AIController(self, 'normal', fakeFighter(6));
-    const seen = new Set();
-    for (let i = 0; i < 40; i++) seen.add(Math.sign(ai.update(1 / 60, fakeFighter(6)).worldAxis));
-    expect(seen.has(1)).toBe(true); // đối thủ ở +X
-  });
-
-  it('đối thủ ở bên trái thì đi hướng âm', () => {
-    const self = fakeFighter(0);
-    const ai = new AIController(self, 'normal', fakeFighter(-6));
-    let toward = 0;
-    for (let i = 0; i < 40; i++) if (ai.update(1 / 60, fakeFighter(-6)).worldAxis < 0) toward++;
-    expect(toward).toBeGreaterThan(0);
-  });
-
-  it('đòn AI tung ra luôn nằm trong bảng MOVES và không ngoài tầm', () => {
-    const self = fakeFighter(0);
-    const opp = fakeFighter(2);
-    const ai = new AIController(self, 'hard', opp);
-    let attacked = 0;
-    for (let i = 0; i < 400; i++) {
-      const dist = Math.abs(opp.x - self.x);
-      const intent = ai.update(1 / 60, opp);
-      if (intent.attack) {
-        attacked++;
-        expect(MOVES[intent.attack], intent.attack).toBeTruthy();
-        expect(dist).toBeLessThanOrEqual(MOVES[intent.attack].range + 0.15);
+describe('Tập luyện', () => {
+  const hud = new Proxy({}, { get: () => () => {} });
+  /** Học viên: lùi `lead` giây trước khi chân chạm, rồi trả đòn đúng bài sau `lag` giây. */
+  function student(i, lead = 0.1, lag = 0) {
+    const b = bout(2.4), done = [];
+    const t = new Training({ hud, onDone: (n) => done.push(n) });
+    b.combat.training = true;
+    b.combat.onEvent = (e) => t.onEvent(e);
+    t.start(i, b.hong);
+    const L = LESSONS[i], answers = ['tat', 'tat_mat', 'xoay', 'dam', null];
+    let stepped = -1;
+    for (let k = 0; k < 60 / DT && !done.length; k++) {
+      const me = { ...NO_INTENT }, h = b.hong, c = b.chung;
+      if (h.phase === 'startup' && h.startup - h.t < lead && stepped !== h.attackNo) { stepped = h.attackNo; me.step = -1; }
+      else if (L.kicks.length ? t.dodged >= L.kicks.length && t.window > 0 && t.window <= 1.2 - lag && c.state !== 'attack' : c.canAct) {
+        const gap = h.x - c.x, id = answers[i] || (t.ok % 2 ? 'cat_mat' : 'cat');
+        if (!L.kicks.length && gap > 1.2) me.axis = 1; else me.attack = id;
       }
-      // mô phỏng AI di chuyển để không lặp y hệt nhau
-      self.x += intent.worldAxis * 0.05;
+      b.combat.update(DT, { chung: me, hong: t.update(DT, c) });
     }
-    expect(attacked).toBeGreaterThan(0);
-  });
-
-  it('gần biên thì ưu tiên vào giữa sân thay vì tấn công', () => {
-    const self = fakeFighter(3.7);
-    const ai = new AIController(self, 'hard', fakeFighter(3.9));
-    const intent = ai.update(1 / 60, fakeFighter(3.9));
-    expect(intent.attack).toBeNull();
-    expect(Math.sign(intent.worldAxis)).toBe(-1); // đi về tâm (-X)
-  });
-});
-
-describe('phòng thủ', () => {
-  it('đối thủ ra đòn trong tầm → thỉnh thoảng ra lệnh đỡ', () => {
-    const self = fakeFighter(0);
-    const ai = new AIController(self, 'hard', fakeFighter(1.6));
-    let blocked = 0;
-    for (let i = 0; i < 300; i++) {
-      const opp = fakeFighter(1.6);
-      opp.state = 'attack';
-      opp.attackMove = MOVES.roundhouse_body;
-      if (ai.update(1 / 60, opp).block) blocked++;
-    }
-    expect(blocked).toBeGreaterThan(0);
-  });
-
-  it('dễ ít đỡ hơn khó', () => {
-    const count = (diff) => {
-      const ai = new AIController(fakeFighter(0), diff, fakeFighter(1.6));
-      let n = 0;
-      for (let i = 0; i < 400; i++) {
-        const opp = fakeFighter(1.6);
-        opp.state = 'attack';
-        opp.attackMove = MOVES.roundhouse_body;
-        if (ai.update(1 / 60, opp).block) n++;
-      }
-      return n;
-    };
-    expect(count('hard')).toBeGreaterThan(count('easy'));
-  });
+    return done;
+  }
+  LESSONS.forEach((L, i) => it(`bài ${i + 1} (${L.title}) hoàn thành được`, () => expect(student(i)).toEqual([i])));
+  LESSONS.forEach((L, i) => it(`bài ${i + 1} làm được với phản xạ người thường (0,25 giây, né không hoàn hảo)`, () => expect(student(i, 0.2, 0.25)).toEqual([i])));
 });

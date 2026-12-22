@@ -1,6 +1,4 @@
-/* src/input/index.js — nhận diện thiết bị & đăng ký nguồn điều khiển.
-   M3 sẽ thêm bộ điều khiển cảm ứng (joystick + nút) vào đây.
-   Giữ một cửa chung: mọi controller xuất ra `intent` cùng kiểu. */
+/* Nhận diện thiết bị + rung phản hồi. Bàn phím/tay cầm: keyboard.js, cảm ứng: touch.js. */
 
 /** true nếu trình duyệt có cảm ứng (điện thoại/tablet, hoặc laptop cảm ứng). */
 export function isTouchDevice() {
@@ -11,12 +9,6 @@ export function isTouchDevice() {
   } catch {
     return false;
   }
-}
-
-/** true nếu đang chạy trong thiết bị di động (ước lượng). */
-export function isMobileUA() {
-  if (typeof navigator === 'undefined') return false;
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
 
 /** Đang ở chế độ dọc trên thiết bị cảm ứng → cần hiện "Xoay ngang". */

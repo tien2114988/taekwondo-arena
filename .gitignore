@@ -9,3 +9,8 @@ dist
 # M0: ảnh screenshot trận (chỉ xem, không đưa vào game) + PDF luật gốc
 research/shots/
 research/*.pdf
+
+# chỉ giữ trên máy: giấy phép Mixamo không cho phát tán file gốc, luật WT có bản quyền
+raw/mixamo/
+raw/character/
+research/wt2.txt

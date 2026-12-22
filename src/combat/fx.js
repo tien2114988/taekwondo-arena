@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { vibrate } from '../input/index.js';
+import { settings } from '../core/settings.js';
 
 /**
  * Hiệu ứng chiến đấu:
@@ -26,6 +28,7 @@ export class CombatFX {
     this.rig = rig;
     this.hud = hud;
 
+    this.buzzSides = ['chung'];
     this.timeScale = 1;
     this._hitStop = 0;
     this._slow = 0;
@@ -58,6 +61,8 @@ export class CombatFX {
     this._v = new THREE.Vector3();
   }
 
+  reset() { this._hitStop = this._slow = 0; }
+
   /** Đóng băng gameplay trong `d` giây. */
   hitStop(d = 0.07) {
     this._hitStop = Math.max(this._hitStop, d);
@@ -67,6 +72,11 @@ export class CombatFX {
   slowMo(d = 0.4, scale = 0.3) {
     this._slow = Math.max(this._slow, d);
     this._slowScale = scale;
+  }
+
+  /** Rung điện thoại — chỉ khi `side` là người đang cầm máy. */
+  buzz(side, pattern) {
+    if (this.buzzSides.includes(side)) vibrate(pattern, settings.vibrate);
   }
 
   shake(amount = 0.3) {

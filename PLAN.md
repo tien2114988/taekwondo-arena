@@ -8,13 +8,13 @@ https://tien2114988.github.io/taekwondo-arena/ — dùng làm nền tảng, mở
 | M | Nội dung | Trạng thái |
 |---|----------|-----------|
 | M0 | Nghiên cứu WT: luật chính thức + ≥3 trận YouTube + bài phản đòn → `RESEARCH.md` | ✅ |
-| M1 | Scaffold/điều chỉnh: cấu trúc `src/input`, PWA (manifest/SW/icon), ép ngang, camera, sàn | ⬜ |
-| M2 | Nhân vật (Phương án A: HF Spaces → Blender headless → Mixamo Auto-Rigger, DỪNG cho marker; fail ×3 → Phương án B) + animation GLB chung skeleton | ⬜ |
-| M3 | NHỊP, lùi 1 nhịp, đòn, giáp/mặt, điều khiển **cảm ứng + bàn phím** | ⬜ |
-| M4 | Hitbox, luật, hiệp, né theo khoảng cách thật, cửa sổ phản đòn, né hoàn hảo, `config.js` + `COMBAT.md` | ⬜ |
-| M5 | AI dùng cơ chế lùi nhịp–phản đòn, 2 người (mỗi người nửa màn hình) | ⬜ |
-| M6 | UI + chế độ Tập luyện 5 bài + âm thanh + hiệu ứng | ⬜ |
-| M7 | Tối ưu điện thoại, test desktop + giả lập (iPhone 14/Pixel 7), deploy, báo cáo | ⬜ |
+| M1 | Scaffold/điều chỉnh: cấu trúc `src/input`, PWA (manifest/SW/icon), ép ngang, camera, sàn | ✅ |
+| M2 | Nhân vật: người MakeHuman (`scripts/human.mjs`) + võ phục dựng bằng code (`scripts/model.mjs`) → rig tự động lên skeleton Mixamo → GLB | ✅ |
+| M3 | NHỊP, lùi 1 nhịp, đòn, giáp/mặt, điều khiển **cảm ứng + bàn phím** | ✅ |
+| M4 | Hitbox, luật, hiệp, né theo khoảng cách thật, cửa sổ phản đòn, né hoàn hảo, `config.js` + `COMBAT.md` | ✅ |
+| M5 | AI dùng cơ chế lùi nhịp–phản đòn, 2 người (mỗi người nửa màn hình) | ✅ |
+| M6 | UI + chế độ Tập luyện 5 bài + âm thanh + hiệu ứng | ✅ |
+| M7 | Tối ưu điện thoại, test desktop + giả lập (iPhone 14/Pixel 7), deploy, báo cáo | 🟡 còn deploy + thử máy thật |
 
 ## Quy ước kỹ thuật
 - JS ES modules thuần, Three.js, Vite, Vitest; **GLB + Draco/meshopt + GLTFLoader** (chuyển từ FBX).
@@ -36,13 +36,19 @@ https://tien2114988.github.io/taekwondo-arena/ — dùng làm nền tảng, mở
 - [x] Bài kỹ thuật phản đòn (Sang H. Kim, Mat Manual, Sportdify, Frank Murphy, EURJHM 2020)
 - [x] `RESEARCH.md`: bảng đòn Hàn/Việt, nhịp 0,4s, bước lùi, 3 mẫu phản đòn, layout bảng điểm, ứng dụng thiết kế
 
-### M1 — Scaffold + PWA ⬜
-### M2 — Nhân vật + animation GLB ⬜
-### M3 — Nhịp, đòn, cảm ứng + bàn phím ⬜
-### M4 — Hitbox, luật, né/phản đòn, config + COMBAT.md ⬜
-### M5 — AI lùi nhịp–phản đòn, 2 người ⬜
-### M6 — UI, Tập luyện, âm thanh, hiệu ứng ⬜
-### M7 — Tối ưu điện thoại, test, deploy, báo cáo ⬜
+### M1–M6 ✅
+Khác với spec, cần biết:
+- **Rig:** không dùng Mixamo Auto-Rigger; `scripts/build-character.mjs` tự gắn xương nên không phải đặt marker tay.
+- **Đòn và thế đứng:** mocap Mixamo rút vào `src/fighters/motion.json`, chỉnh theo video (tay thấp, đứng cao, chân tới đúng điểm chạm) trong `poses.js`. Chẻ, tống, tống ngang, móc, đạp xoay không có clip riêng nên uốn từ clip gần nhất.
+- **Hitbox:** đặt theo điểm vươn trong `config.js`, IK kéo bàn chân tới đúng điểm đó (không đọc ngược từ xương).
+
+### M7 🟡
+- [x] Unit test, build, offline (tắt server rồi tải lại), giả lập 740×360 và 844×390 có cảm ứng, xoay dọc
+- [x] 22/12: chơi thử Safari trên iPhone giả lập (iOS 27.2): menu, 1 người, 2 người, xoay máy
+- [ ] Thử trên điện thoại thật (iOS Safari, Android)
+- [x] 22/12: thay nhân vật, sân, khán giả, thêm trọng tài; sửa dáng đòn theo video; luật thắng 2/3 hiệp
+- [x] 22/12 (lần 2): người MakeHuman, động tác từ mocap, trọng tài tách khi ôm sát
+- [ ] Deploy
 
 ---
 ## Tham khảo: milestone bản cũ (đã hoàn thành, spec trước)

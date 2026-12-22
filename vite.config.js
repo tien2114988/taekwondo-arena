@@ -3,9 +3,9 @@ import { defineConfig } from 'vite';
 // Tên repo GitHub Pages: https://<user>.github.io/taekwondo-arena/
 const BASE = '/taekwondo-arena/';
 
-export default defineConfig(({ command }) => ({
-  // Khi chạy dev server vẫn giữ '/', khi build mới dùng base của GitHub Pages
-  base: command === 'serve' ? '/' : BASE,
+export default defineConfig(({ command, isPreview }) => ({
+  // Dev server giữ '/'; build và preview dùng base của GitHub Pages
+  base: command === 'serve' && !isPreview ? '/' : BASE,
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1200,

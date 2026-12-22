@@ -1,433 +1,162 @@
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { MOVES, isActiveFrame } from '../combat/moves.js';
-import { defaultHurtboxes, hurtboxWorld, hitboxWorld } from '../combat/hitbox.js';
-import { sfx } from '../audio/sfx.js';
+import { FighterCore } from './fighterCore.js';
+import { Rig } from './rig.js';
+import { CFG, MOVES } from '../combat/config.js';
+import { STANCE, BLOCK, idlePose, hitPose, stepPose, buildKeys, sampleMove, lerpPose, flipPose, turned, strikeIndex } from './poses.js';
 
-/**
- * Một võ sĩ: mô hình Mixamo + AnimationMixer + state machine.
- *
- * Trạng thái:
- *   idle | move | step | block | attack | hit | down | getup | win | lose
- */
+const KEYS = Object.fromEntries(Object.values(MOVES).map((m) => [m.id, buildKeys(m)]));
+const COLOR = { chung: 0x1f5fe0, hong: 0xd8203a };
+const CLIP = { down: ['knocked_down', CFG.downTime], getup: ['getting_up', CFG.getupTime], win: ['victory', 0], lose: ['defeated', 0] };
 
-/** Hướng mặt: rig Mixamo (+Y quay, mũi bàn chân chỉ +Z) nên offset = 0. */
-export const FACING_OFFSET = 0;
-
-const SPEED_WALK = 3.0;      // m/s
-const SPEED_BLOCK = 1.35;    // m/s
-const STEP_TIME = 0.17;      // giây
-const STEP_BOOST = 2.5;      // nhân tốc độ khi nhảy bước
-const FADE = 0.15;
-
-/**
- * Cửa sổ clip "nghĩa" + thời gian phát cho các trạng thái phản ứng.
- * window = [start, end] dạng tiến độ 0..1 của clip;
- * duration = thời gian thật (giây) action được phép chạy → tự tính timeScale.
- */
-const ANIM_TIMING = {
-  head_hit: { window: [0, 0.6], duration: 0.55 },
-  body_hit: { window: [0, 0.6], duration: 0.5 },
-  knocked_down: { window: [0, 1], duration: 1.5 },
-  getting_up: { window: [0, 1], duration: 1.2 },
-  body_block: { window: [0.305, 0.465], duration: 0.545, loop: true },
+/** Nếp nhăn nhỏ của vải: nhiễu tính ngay trên GPU theo toạ độ lúc bind nên dính chặt vào áo. */
+const WRINKLE = {
+  vertex: ['#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;'],
+  noise: `varying vec3 vBind;
+    float hsh(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+      return mix(mix(mix(hsh(i), hsh(i + vec3(1,0,0)), f.x), mix(hsh(i + vec3(0,1,0)), hsh(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(hsh(i + vec3(0,0,1)), hsh(i + vec3(1,0,1)), f.x), mix(hsh(i + vec3(0,1,1)), hsh(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    float fold(vec3 p) { vec3 q = p + .035 * vn(p * 9.); q.xz += q.y * .45; float a = vn(q * vec3(19., 7., 19.)), b = vn(q.zyx * vec3(37., 15., 37.) + 7.); return a * .009 + b * .0028; }`,
+  normal: `#include <normal_fragment_maps>
+    { float h = fold(vBind); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+      float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+      normal = normalize(abs(det) * normal - g * WR); }`,
 };
+/** Gắn vật liệu cho lưới có màu đỉnh; `wrinkle` = độ sâu nếp nhăn (0 = trơn). */
+export function dress(mesh, { wrinkle = 0, ...opt }) {
+  const m = mesh.material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...opt });
+  if (wrinkle) m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace(...WRINKLE.vertex);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WRINKLE.noise).replace('#include <normal_fragment_maps>', WRINKLE.normal.replace('WR', wrinkle.toFixed(2)));
+  };
+  m.customProgramCacheKey = () => 'w' + wrinkle;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+}
 
-export class Fighter {
-  /**
-   * @param {THREE.Scene} scene
-   * @param {import('./assetStore.js').AssetStore} store
-   * @param {'chung'|'hong'} side
-   */
+/** Phần nhìn của võ sĩ: đọc FighterCore → dáng IK (hoặc clip Mixamo khi ngã / ăn mừng). */
+export class Fighter extends FighterCore {
   constructor(scene, store, side) {
-    this.side = side;
-    this.store = store;
-
+    super(side);
     this.root = new THREE.Group();
     this.model = skeletonClone(store.source);
+    this.rig = new Rig(this.model);
+    this.model.getObjectByName('referee').removeFromParent();
+    dress(this.model.getObjectByName('body'), { roughness: 0.88, wrinkle: 1 });
+    dress(this.model.getObjectByName('skin'), { roughness: 0.52 });
+    this.model.getObjectByName('skin').castShadow = false; // bóng của áo, mũ đã đủ
+    dress(this.model.getObjectByName('armor'), { roughness: 0.38, color: COLOR[side] });
     this.root.add(this.model);
     scene.add(this.root);
 
-    // --- khung xương ---
-    this.bones = new Map();
-    this.model.traverse((o) => {
-      if (o.isBone) this.bones.set(o.name, o);
-      if (o.isMesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-        o.frustumCulled = false;
-      }
-    });
-
-    // --- vị trí & hướng ---
-    this.x = 0;
-    this.y = 0;
-    this.z = 0;
-    this.rot = 0;
-    this.facing = 1; // +1 nghĩa là đối thủ đang ở bên +X
-
-    // --- animation ---
     this.mixer = new THREE.AnimationMixer(this.model);
-    this.actions = new Map();
-    for (const [name, clip] of store.clips) {
-      const act = this.mixer.clipAction(clip);
-      const looped = ['fighting_idle', 'step_forward', 'step_backward', 'body_block'].includes(name);
-      act.setLoop(looped ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-      act.clampWhenFinished = true;
-      act.enabled = true;
-      this.actions.set(name, act);
+    this.actions = Object.fromEntries(store.clips.map((c) => [c.name, this.mixer.clipAction(c)]));
+
+    // vòng nhịp dưới chân (chỉ hiện ở mức Dễ / Tập luyện)
+    this.ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.47, 40),
+      new THREE.MeshBasicMaterial({ color: side === 'chung' ? 0x6fb4ff : 0xff8095, transparent: true, depthWrite: false })
+    );
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.visible = false;
+    scene.add(this.ring);
+
+    this.pose = STANCE.slice();
+    this.from = STANCE;
+    this.mirHome = side === 'hong'; // hai bên đều quay ngực về phía khán giả
+    this.mir = this.mirHome;
+    this.clipK = 0;
+    this.beatOff = side === 'hong' ? 0.5 : 0;
+  }
+
+  setMirror(m) { if (m !== this.mir) { this.mir = m; this.pose = flipPose(this.pose); } }
+
+  start(id, combo, opp) {
+    // các cú liên hoàn đổi chân: cú sau dùng thế lật gương
+    if (this.pose) {
+      const m = MOVES[id];
+      const chain = combo > 0 && this.lastLeg !== undefined;
+      if (chain && m.leg === 'back') this.setMirror(this.lastLeg === 'back' ? !this.mir : this.mir);
+      this.lastLeg = m.leg;
+      this.from = this.pose.slice();
     }
-    this.currentName = null;
-    this.current = null;
-
-    // --- state ---
-    this.state = 'idle';
-    this.stateTime = 0;
-    this.moveAxis = 0;     // -1 lùi .. +1 tiến (so với đối thủ)
-    this.worldAxis = 0;    // -1 trái .. +1 phải trên trục X màn hình
-    this.blocking = false;
-    this.stepTime = 0;
-    this.stepDir = 1;
-
-    this.attackMove = null;
-    this.attackHit = false;
-    this.attackProgress = 0;
-
-    this.hurt = null;      // {zone, t}
-    this.downTime = 0;
-    this.stunTime = 0;
-    this.invuln = 0;       // thời gian bất khả xâm sau khi trúng đòn
-
-    // --- hurtbox theo chiều cao thật của mô hình ---
-    const box = new THREE.Box3().setFromObject(this.model);
-    this.height = Math.max(1.2, box.max.y - box.min.y);
-    this.hurtboxes = defaultHurtboxes(this.height);
-
-    this._v = new THREE.Vector3();
-    this.play('fighting_idle', 0);
-    this.state = 'idle';
+    super.start(id, combo, opp);
   }
 
-  /* -------------------------------------------------- animation */
-  play(name, fade = FADE, restart = false) {
-    const next = this.actions.get(name);
-    if (!next) return false;
-    if (this.currentName === name && !restart) return true;
-    const prev = this.current;
-    next.reset();
-    next.enabled = true;
-    next.setEffectiveWeight(1);
-    if (prev && prev !== next && fade > 0) {
-      next.play();
-      prev.crossFadeTo(next, fade, false);
-    } else {
-      if (prev && prev !== next) prev.stop();
-      next.play();
-    }
-    this.current = next;
-    this.currentName = name;
-    this.applyTiming(name);
-    return true;
-  }
-
-  /**
-   * Đặt action vào cửa sổ clip và timeScale để nó chạy đúng `duration` giây.
-   * @param {string} name
-   * @param {[number,number]} [window_] cửa sổ clip (mặc định theo ANIM_TIMING hoặc cả clip)
-   * @param {number} [duration] thời gian phát mong muốn (mặc định theo ANIM_TIMING)
-   */
-  applyTiming(name, window_, duration) {
-    const act = this.actions.get(name);
-    if (!act) return;
-    const clipDur = this.clipDuration(name);
-    const t = ANIM_TIMING[name];
-    const [ws, we] = window_ || (t ? t.window : [0, 1]);
-    const dur = duration || (t ? t.duration : clipDur);
-    act.time = ws * clipDur;
-    act.setEffectiveTimeScale(((we - ws) * clipDur) / dur);
-  }
-
-  /** Thời gian (đơn vị clip) mà một action kết thúc. */
-  animEnd(name) {
-    const t = ANIM_TIMING[name];
-    return (t ? t.window[1] : 1) * this.clipDuration(name);
-  }
-
-  clipDuration(name) {
-    const c = this.store.clips.get(name);
-    return c ? c.duration : 1;
-  }
-
-  /* -------------------------------------------------- điều khiển */
-  /** @param {{worldAxis?:number, block?:boolean, step?:boolean, stepDir?:number}} intent */
-  setIntent(intent = {}) {
-    if (typeof intent.worldAxis === 'number') this.worldAxis = intent.worldAxis;
-    if (typeof intent.block === 'boolean') this.blocking = intent.block;
-    if (intent.step && this.canAct()) {
-      this.state = 'step';
-      this.stepTime = STEP_TIME;
-      this.stepDir = intent.stepDir ?? (this.worldAxis >= 0 ? 1 : -1);
-      // hướng di chuyển tương đối đối thủ để chọn animation cho đúng
-      const toward = this.stepDir * this.facing;
-      const anim = toward >= 0 ? 'step_forward' : 'step_backward';
-      this.play(anim, 0.08, true);
-      this.actions.get(anim)?.setEffectiveTimeScale(1.7);
-    }
-  }
-
-  canAct() {
-    return this.state === 'idle' || this.state === 'move' || this.state === 'block';
-  }
-
-  isBusy() {
-    return this.state === 'attack' || this.state === 'hit' || this.state === 'down' || this.state === 'getup';
-  }
-
-  /** Thử ra đòn. Trả về move nếu thành công. */
-  tryAttack(id) {
-    // cho phép ra đòn ngay trong lúc mới nhảy bước (step còn >0.05s)
-    const cancelStep = this.state === 'step' && this.stepTime > 0.05;
-    if (!this.canAct() && !cancelStep) return null;
-    const move = MOVES[id];
-    if (!move || !this.actions.has(move.anim)) return null;
-    this.state = 'attack';
-    this.attackMove = move;
-    this.attackHit = false;
-    this.attackProgress = 0;
-    this.blocking = false;
-    const act = this.actions.get(move.anim);
-    act.setEffectiveTimeScale(1);
-    this.play(move.anim, 0.07, true);
-    // phát đúng cửa sổ clip nghĩa trong thời gian move.duration
-    this.applyTiming(move.anim, move.animWindow, move.duration);
-    // hô "kiap" — thỉnh thoảng khi tung đòn
-    if (Math.random() < (move.kind === 'kick' ? 0.4 : 0.12)) sfx.kiap();
-    return move;
-  }
-
-  /**
-   * Đổi đích của đòn đang đánh (vd: đá vòng cầu thân → đầu) khi còn ở giai đoạn đầu.
-   * Dùng cho tổ hợp K+W: K ra đòn ngay, W bấm sau đó vài khung → nhắm đầu,
-   * không cần restart animation (tránh giật pose).
-   * @param {string} id
-   * @returns {boolean} true nếu đã đổi đích
-   */
-  retarget(id) {
-    const move = MOVES[id];
-    if (this.state !== 'attack' || !this.attackMove || !move) return false;
-    if (move.anim !== this.attackMove.anim) return false;
-    // tiến độ tương đối trong cửa sổ clip (attackProgress bắt đầu ở đầu animWindow)
-    const [ws, we] = this.attackMove.animWindow || [0, 1];
-    const rel = (this.attackProgress - ws) / Math.max(1e-6, we - ws);
-    if (rel > 0.3) return false;
-    this.attackMove = move;
-    return true;
-  }
-
-  /* -------------------------------------------------- phản ứng trúng đòn */
-  /**
-   * @param {{zone:'head'|'body', move:object, blocked:boolean}} info
-   * @returns {'blocked'|'hit'|'down'}
-   */
-  receiveHit(info) {
-    this.invuln = 0.28;
-    if (info.blocked) {
-      this.state = 'block';
-      this.play('body_block', 0.06, true);
-      this.stateTime = 0;
-      return 'blocked';
-    }
-    // trúng đầu bởi đòn xoay -> ngã
-    const knockdown = info.zone === 'head' && info.move?.spin;
-    if (knockdown) {
-      this.knockDown();
-      return 'down';
-    }
-    this.state = 'hit';
-    this.stateTime = 0;
-    this.hurt = info.zone;
-    this.play(info.zone === 'head' ? 'head_hit' : 'body_hit', 0.05);
-    return 'hit';
-  }
-
-  knockDown() {
-    this.state = 'down';
-    this.stateTime = 0;
-    this.downTime = 0;
-    this.attackMove = null;
-    this.play('knocked_down', 0.06);
-  }
-
-  /** Buộc đứng dậy (dùng khi hết hiệp / bắt đầu hiệp mới). */
-  forceGetUp() {
-    if (this.state === 'down' || this.state === 'hit') {
-      this.state = 'getup';
-      this.stateTime = 0;
-      this.play('getting_up', 0.1);
-    }
-  }
-
-  celebrate(win) {
-    this.state = win ? 'win' : 'lose';
-    this.stateTime = 0;
-    this.attackMove = null;
-    this.play(win ? 'victory' : 'defeated', 0.2);
-  }
-
-  reset(x, z) {
-    this.x = x;
-    this.z = z;
-    this.y = 0;
-    this.state = 'idle';
-    this.attackMove = null;
-    this.blocking = false;
-    this.moveAxis = 0;
-    this.worldAxis = 0;
-    this.hurt = null;
-    this.invuln = 0;
-    this.play('fighting_idle', 0);
-  }
-
-  /* -------------------------------------------------- truy vấn va chạm */
-  getHurtboxes() {
-    const f = { x: this.x, y: this.y, z: this.z, rot: this.rot };
-    return this.hurtboxes.map((hb) => hurtboxWorld(hb, f));
-  }
-
-  /** Vị trí thế giới của một xương. */
-  boneWorld(name, out = new THREE.Vector3()) {
-    const b = this.bones.get(name);
-    if (!b) return out.set(this.x, this.y + this.height * 0.5, this.z);
-    b.getWorldPosition(out);
-    return out;
-  }
-
-  /** Hitbox của đòn đang đánh (null nếu chưa đến khung hoạt động). */
-  currentHitbox() {
-    if (this.state !== 'attack' || !this.attackMove || this.attackHit) return null;
-    const move = this.attackMove;
-    if (!isActiveFrame(move, this.attackProgress)) return null;
-    const p = this.boneWorld(move.bone, this._v);
-    const hb = hitboxWorld(p, this.rot, move.offset, move.radius);
-    hb.y += move.yBias || 0;
-    return hb;
-  }
-
-  /** Đang ở trạng thái có thể bị trúng điểm không. */
-  get canBeHit() {
-    return this.invuln <= 0 && this.state !== 'down' && this.state !== 'getup';
-  }
-
-  /* -------------------------------------------------- cập nhật mỗi frame */
-  update(dt, opponent) {
-    if (dt <= 0) return;
-
-    // hướng mặt về đối thủ
-    const dx = opponent.x - this.x;
-    const dz = opponent.z - this.z;
-    this.rot = Math.atan2(dx, dz) + FACING_OFFSET;
-    this.facing = dx >= 0 ? 1 : -1;
-
-    // --- di chuyển (trục X màn hình) ---
-    const advance = this.worldAxis * this.facing; // >0 = tiến về phía đối thủ
-    this.moveAxis = advance;
-
-    if (this.state === 'step') {
-      this.stepTime -= dt;
-      const speed = SPEED_WALK * STEP_BOOST;
-      this.x += this.stepDir * speed * dt;
-      if (this.stepTime <= 0) {
-        const dir = this.stepDir * this.facing;
-        const a = this.actions.get(dir >= 0 ? 'step_forward' : 'step_backward');
-        if (a) a.setEffectiveTimeScale(1);
-        this.state = 'idle';
-        this.play('fighting_idle', 0.12);
-      }
-    } else if (this.state === 'idle' || this.state === 'move' || this.state === 'block') {
-      if (this.blocking && this.state !== 'block') {
-        this.state = 'block';
-        this.play('body_block', 0.1);
-      } else if (!this.blocking && this.state === 'block') {
-        this.state = 'idle';
-        this.play('fighting_idle', 0.12);
-      }
-
-      if (this.state === 'block') {
-        this.x += this.worldAxis * SPEED_BLOCK * dt;
-      } else if (Math.abs(this.worldAxis) > 0.01) {
-        this.state = 'move';
-        const anim = advance >= 0 ? 'step_forward' : 'step_backward';
-        if (this.currentName !== anim) {
-          this.play(anim, 0.12);
-          this.actions.get(anim)?.setEffectiveTimeScale(1.15);
-        }
-        this.x += this.worldAxis * SPEED_WALK * dt;
-      } else if (this.state === 'move') {
-        this.state = 'idle';
-        this.play('fighting_idle', 0.14);
-      }
-    }
-
-    // --- trạng thái theo thời gian ---
-    this.stateTime += dt;
-    if (this.invuln > 0) this.invuln -= dt;
-
-    if (this.state === 'attack') {
-      const move = this.attackMove;
-      const clipDur = this.clipDuration(move.anim);
-      const endT = (move.animWindow ? move.animWindow[1] : 1) * clipDur;
-      this.attackProgress = clipDur > 0 ? this.current.time / clipDur : 0;
-      if (this.current.time >= endT - 0.001 || this.attackProgress >= 1) {
-        const missed = !this.attackHit;
-        this.attackMove = null;
-        this.state = 'idle';
-        this.play('fighting_idle', 0.14);
-        if (missed) sfx.whoosh(); // gió hụt — đòn không với tới
-      }
-    } else if (this.state === 'hit') {
-      const name = this.hurt === 'head' ? 'head_hit' : 'body_hit';
-      if (this.current.time >= this.animEnd(name) - 0.02) {
-        this.state = 'idle';
-        this.hurt = null;
-        this.play('fighting_idle', 0.16);
-      }
-    } else if (this.state === 'down') {
-      if (this.current.time >= this.animEnd('knocked_down') - 0.03) {
-        this.state = 'getup';
-        this.stateTime = 0;
-        this.play('getting_up', 0.1);
-      }
-    } else if (this.state === 'getup') {
-      if (this.current.time >= this.animEnd('getting_up') - 0.03) {
-        this.state = 'idle';
-        this.play('fighting_idle', 0.16);
-      }
-    } else if (this.state === 'block') {
-      // giữ action trong cửa sổ nghĩa của clip đỡ
-      const t = ANIM_TIMING.body_block;
-      const clipDur = this.clipDuration('body_block');
-      const [ws, we] = t.window;
-      if (this.currentName === 'body_block') {
-        if (this.current.time > we * clipDur || this.current.time < ws * clipDur) {
-          this.current.time = ws * clipDur;
-        }
-      }
-    }
-
-    this.root.position.set(this.x, this.y, this.z);
-    this.root.rotation.y = this.rot;
-    this.mixer.update(dt);
-  }
-
-  dispose(scene) {
-    scene.remove(this.root);
+  reset(x) {
+    super.reset(x);
+    if (!this.pose) return; // đang trong constructor của lớp cha
+    this.mir = this.mirHome;
+    this.pose = STANCE.slice();
+    this.clipK = 0;
+    this.playing = null;
     this.mixer.stopAllAction();
-    this.model.traverse((o) => {
-      if (o.isMesh) {
-        o.geometry?.dispose?.();
-        if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose?.());
-        else o.material?.dispose?.();
-      }
-    });
+  }
+
+  /** Dáng mong muốn + tốc độ bám. */
+  wanted(oppGap) {
+    if (this.state === 'attack') {
+      const m = this.move, ph = this.phase, st = this.startup;
+      const u = ph === 'startup' ? this.t / st : ph === 'active' ? 0 : (this.t - st - m.active) / this.recovery;
+      const p = sampleMove(KEYS[m.id], this.from, ph, Math.min(1, u)).slice();
+      const i = strikeIndex(m) + 2, near = oppGap - CFG.hurt[m.zone].r + 0.04;
+      if (ph !== 'startup' || u > 0.7) p[i] = Math.min(p[i], Math.max(0.35, near)); // bàn chân dừng ở mặt giáp
+      return [p, 60];
+    }
+    if (this.state === 'step') {
+      const u = this.t / this.stepTime;
+      return [stepPose(this.stepBack, Math.min(1, u)), 34];
+    }
+    if (this.state === 'hit') {
+      const u = this.t / this.stun;
+      return [hitPose(this.hurtZone, Math.min(1, u)), 40];
+    }
+    // nhún theo mocap; đi bộ thì hai chân xê dịch cùng nhịp
+    const t = this.clock + this.beatOff * 3.1;
+    if (this.state === 'block') return [lerpPose(BLOCK, idlePose(t), 0.12), 24];
+    const p = idlePose(t), w = this.axis * this.facing * 0.09 * Math.sin((t * Math.PI * 2) / CFG.beat);
+    p[11] += w; p[20] -= w;
+    if (this.axis) { p[10] += Math.max(0, w) * 0.6; p[19] += Math.max(0, -w) * 0.6; }
+    return [p, 22];
+  }
+
+  /** Cập nhật hình ảnh sau khi logic đã chạy. */
+  render(dt, opp) {
+    const [want, rate] = this.wanted(Math.abs(opp.x - this.x));
+    if (this.state !== 'attack') {
+      // sau đòn xoay, trả góc về cùng vòng với thế đứng
+      while (this.pose[3] < -Math.PI * 1.4) this.pose = turned(this.pose, Math.PI * 2);
+      this.setMirror(this.mirHome);
+    }
+    lerpPose(this.pose, want, 1 - Math.exp(-rate * dt), this.pose);
+
+    const clip = CLIP[this.state];
+    if (clip && this.playing !== this.state) {
+      const a = this.actions[clip[0]];
+      const prev = CLIP[this.playing] && this.actions[CLIP[this.playing][0]];
+      a.reset().setLoop(clip[1] ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+      a.clampWhenFinished = true;
+      a.setEffectiveTimeScale(clip[1] ? a.getClip().duration / clip[1] : 1).play();
+      if (prev && this.clipK > 0.5) prev.crossFadeTo(a, 0.15); else if (prev && prev !== a) prev.stop();
+      this.playing = this.state;
+    } else if (!clip) this.playing = null;
+    this.clipK += ((clip ? 1 : 0) - this.clipK) * (1 - Math.exp(-12 * dt));
+    if (!clip && this.clipK < 0.01) this.clipK = 0;
+
+    this.rig.beforeMixer();
+    if (this.clipK > 0) this.mixer.update(dt);
+    this.rig.afterMixer();
+    this.rig.apply(this.pose, this.mir, 1 - this.clipK);
+
+    this.root.position.x = this.x;
+    this.root.rotation.y = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
+    if (this.ring.visible) {
+      const u = (this.clock / CFG.beat) % 1;
+      this.ring.position.set(this.x, 0.03, 0);
+      this.ring.scale.setScalar(1 + u * 0.25);
+      this.ring.material.opacity = 0.75 * (1 - u);
+    }
   }
 }

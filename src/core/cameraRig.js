@@ -11,8 +11,8 @@ export class CameraRig {
     this.desiredPos = new THREE.Vector3(0, 3.0, 11);
     this._shake = 0;
     this._shakeDecay = 4.5;
-    this._baseOffset = new THREE.Vector3(0, 1.75, 6.2);
-    this._lookOffset = new THREE.Vector3(0, 0.1, 0);
+    this._baseOffset = new THREE.Vector3(0, 0.65, 0);
+    this.lookOffset = new THREE.Vector3(0, 1.0, 0);
     this._fovBase = 42;
     this._curFov = 42;
     this.enabled = true;
@@ -38,9 +38,9 @@ export class CameraRig {
     const dist = Math.hypot(dx, dz);
 
     // zoom: càng xa càng lùi, có giới hạn để không thấy hết khán đài
-    const zoom = THREE.MathUtils.clamp(5.9 + dist * 0.62, 5.9, 12.5);
+    const zoom = THREE.MathUtils.clamp(3.7 + dist * 0.75, 4.6, 11);
 
-    this.target.lerp(mid.add(this._lookOffset), 1 - Math.pow(0.0015, dt));
+    this.target.lerp(mid.add(this.lookOffset), 1 - Math.pow(0.0015, dt));
     this.desiredPos.set(
       this.target.x,
       this.target.y + this._baseOffset.y + dist * 0.05,

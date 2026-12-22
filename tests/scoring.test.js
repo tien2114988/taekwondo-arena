@@ -1,21 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import {
-  RULES,
-  POINTS,
-  scoreFor,
-  createRound,
-  createMatch,
-  awardPoints,
-  awardGamJeom,
-  resetCombo,
-  checkEarlyWin,
-  endMatch,
-  endRound,
-  sumScores,
-  sumGamJeom,
-  trackPassive,
-  opponentOf,
-} from '../src/combat/scoring.js';
+import { RULES, POINTS, scoreFor, createRound, createMatch, awardHit, awardGamJeom, resetCombo, endRound, roundsWon, superiority, trackPassive, opponentOf } from '../src/combat/scoring.js';
+
+const HIT = { punch: { kind: 'punch', zone: 'body' }, body: { kind: 'kick', zone: 'body' }, head: { kind: 'kick', zone: 'head' }, spinBody: { kind: 'kick', zone: 'body', spin: true }, spinHead: { kind: 'kick', zone: 'head', spin: true } };
+const hits = (m, side, ...ks) => ks.forEach((k) => awardHit(m, side, HIT[k]));
+const fight = () => Object.assign(createMatch(), { phase: 'fight' });
 
 describe('scoreFor — bảng điểm WT', () => {
   it('đấm thân = 1, đấm đầu = 0 (không hợp lệ)', () => {
@@ -29,187 +17,142 @@ describe('scoreFor — bảng điểm WT', () => {
     expect(scoreFor({ kind: 'kick', zone: 'head' })).toBe(3);
   });
 
-  it('đá xoay thân = 4, đá xoay đầu = 5', () => {
+  it('đá xoay thân = 4, đá xoay đầu = 6 (luật 2026)', () => {
     expect(scoreFor({ kind: 'kick', zone: 'body', spin: true })).toBe(4);
-    expect(scoreFor({ kind: 'kick', zone: 'head', spin: true })).toBe(5);
+    expect(scoreFor({ kind: 'kick', zone: 'head', spin: true })).toBe(6);
   });
 });
 
-describe('awardPoints / combo / thắng sớm', () => {
-  it('cộng điểm + thống kê đòn', () => {
+describe('điểm trong hiệp', () => {
+  it('cộng điểm + thống kê, combo đứt thì giữ maxCombo', () => {
     const m = createMatch();
-    awardPoints(m, 'chung', 2);
-    awardPoints(m, 'chung', 3);
+    hits(m, 'chung', 'body', 'head');
     expect(m.current.scores.chung).toBe(5);
-    expect(m.stats.chung.hits).toBe(2);
-    expect(m.stats.chung.combo).toBe(2);
     expect(m.stats.chung.maxCombo).toBe(2);
+    resetCombo(m, 'chung');
+    hits(m, 'chung', 'punch');
+    expect(m.stats.chung).toMatchObject({ hits: 3, combo: 1, maxCombo: 2 });
   });
-
-  it('resetCombo làm đứt chuỗi nhưng giữ maxCombo', () => {
+  it('đấm vào mặt không được điểm và không tính là trúng', () => {
     const m = createMatch();
-    awardPoints(m, 'hong', 2);
-    awardPoints(m, 'hong', 2);
-    resetCombo(m, 'hong');
-    awardPoints(m, 'hong', 1);
-    expect(m.stats.hong.combo).toBe(1);
-    expect(m.stats.hong.maxCombo).toBe(2);
+    expect(awardHit(m, 'hong', { kind: 'punch', zone: 'head' })).toBe(0);
+    expect(m.current.tech.hong.hits).toBe(0);
   });
-
-  it('chênh 20 điểm → thắng sớm', () => {
+  it('chênh 15 điểm → thắng hiệp ngay, chênh 14 thì chưa', () => {
     const m = createMatch();
-    awardPoints(m, 'chung', 20);
-    expect(m.phase).toBe('over');
-    expect(m.winner).toBe('chung');
-    expect(m.winReason).toBe('chênh 20 điểm');
-  });
-
-  it('điểm bằng nhau thì chưa hết trận', () => {
-    const m = createMatch();
-    awardPoints(m, 'chung', 10);
-    awardPoints(m, 'hong', 10);
-    expect(m.phase).not.toBe('over');
+    hits(m, 'chung', 'spinHead', 'spinHead', 'body');
+    expect(m.current.winner).toBeNull();
+    hits(m, 'chung', 'punch');
+    expect(m.current.winner).toBe('chung');
+    expect(endRound(m)).toBe('continue');
+    expect(m.rounds[0].reason).toBe('Chênh 15 điểm');
   });
 });
 
 describe('gam-jeom', () => {
   it('người vi phạm nhận phạt, đối thủ được +1 điểm', () => {
-    const m = createMatch();
-    const r = awardGamJeom(m, 'chung', 'Ra khỏi sàn');
-    expect(r.creditedTo).toBe('hong');
-    expect(m.current.gamjeom.chung).toBe(1);
-    expect(m.current.gamjeom.hong).toBe(0);
+    const m = createMatch(), r = awardGamJeom(m, 'chung', 'Ra khỏi vạch');
+    expect(r).toMatchObject({ creditedTo: 'hong', points: 1 });
+    expect(m.current.gamjeom).toEqual({ chung: 1, hong: 0 });
     expect(m.current.scores.hong).toBe(1);
   });
-
-  it('10 gam-jeom → người vi phạm thua sớm', () => {
+  it('trong 10 giây cuối hiệp đối thủ được 2 điểm', () => {
     const m = createMatch();
-    for (let i = 0; i < RULES.maxGamJeom; i++) awardGamJeom(m, 'chung');
-    expect(m.phase).toBe('over');
-    expect(m.winner).toBe('hong');
-    expect(m.winReason).toBe('Chung nhận 10 gam-jeom');
+    m.current.time = 8;
+    awardGamJeom(m, 'chung');
+    expect(m.current.scores.hong).toBe(2);
+    expect(m.current.gamjeom.chung).toBe(1);
   });
+  it('5 gam-jeom trong hiệp → thua hiệp dù đang dẫn điểm', () => {
+    const m = createMatch();
+    hits(m, 'chung', 'spinHead', 'spinHead');
+    for (let i = 0; i < 5; i++) awardGamJeom(m, 'chung');
+    endRound(m);
+    expect(m.rounds[0]).toMatchObject({ winner: 'hong', reason: 'Chung bị 5 gam-jeom' });
+  });
+  it('gam-jeom không cộng dồn sang hiệp sau', () => {
+    const m = createMatch();
+    for (let i = 0; i < 4; i++) awardGamJeom(m, 'chung');
+    endRound(m);
+    awardGamJeom(m, 'chung');
+    expect(m.current.winner).toBeNull();
+    expect(m.current.gamjeom.chung).toBe(1);
+  });
+  it('opponentOf đảo chiều', () => expect([opponentOf('chung'), opponentOf('hong')]).toEqual(['hong', 'chung']));
+});
 
-  it('opponentOf đảo chiều', () => {
-    expect(opponentOf('chung')).toBe('hong');
-    expect(opponentOf('hong')).toBe('chung');
+describe('né tránh trận đấu', () => {
+  const none = { chung: false, hong: false }, at = { chung: 0, hong: 0 };
+  /** Chạy `s` giây, trả về mọi sự kiện khác null. */
+  const run = (m, s, att = none, x = at) => { const out = []; for (let i = 0; i < Math.round(s * 10); i++) { const r = trackPassive(m, 0.1, att, x); if (r) out.push(r); } return out; };
+  it('đứng im 3 giây → hô Gong-gyeok, 3 giây nữa → phạt cả hai', () => {
+    const m = fight();
+    expect(run(m, 3.1)).toEqual(['gonggyeok']);
+    expect(run(m, 3)[0]).toHaveLength(2);
+    expect(m.current.gamjeom).toEqual({ chung: 1, hong: 1 });
+  });
+  it('sau Gong-gyeok ai lùi thì chỉ người đó bị phạt', () => {
+    const m = fight();
+    run(m, 3.1);
+    expect(run(m, 3, none, { chung: 0, hong: -1 })[0]).toMatchObject([{ offender: 'hong' }]);
+  });
+  it('có người ra đòn thì đếm lại từ đầu', () => {
+    const m = fight();
+    run(m, 5);
+    run(m, 0.1, { chung: true, hong: false });
+    expect(run(m, 2.8)).toEqual([]);
+  });
+  it('một người né mãi 10 giây thì bị phạt dù đối thủ vẫn đánh', () => {
+    const m = fight();
+    run(m, 10.1, { chung: true, hong: false });
+    expect(m.current.gamjeom).toEqual({ chung: 0, hong: 1 });
+  });
+  it('không phạt khi chưa vào hiệp', () => { const m = createMatch(); expect(run(m, 20)).toEqual([]); });
+});
+
+describe('thắng 2/3 hiệp', () => {
+  it('hết hiệp 1 → nghỉ, điểm hiệp sau tính lại từ 0', () => {
+    const m = createMatch();
+    hits(m, 'chung', 'body');
+    expect(endRound(m)).toBe('continue');
+    expect(m).toMatchObject({ phase: 'rest', round: 2 });
+    expect(m.current).toMatchObject({ scores: { chung: 0, hong: 0 }, time: RULES.roundDuration });
+    expect(roundsWon(m)).toEqual({ chung: 1, hong: 0 });
+  });
+  it('thắng 2 hiệp là thắng trận, không cần tổng điểm cao hơn', () => {
+    const m = createMatch();
+    hits(m, 'hong', 'spinHead', 'spinHead'); endRound(m);
+    hits(m, 'chung', 'punch'); endRound(m);
+    hits(m, 'chung', 'punch');
+    expect(endRound(m)).toBe('over');
+    expect(m).toMatchObject({ winner: 'chung', phase: 'over', winReason: 'Thắng 2–1 hiệp' });
+  });
+  it('thắng 2–0 thì không đấu hiệp 3', () => {
+    const m = createMatch();
+    hits(m, 'hong', 'body'); endRound(m);
+    hits(m, 'hong', 'body');
+    expect(endRound(m)).toBe('over');
+    expect(m.rounds).toHaveLength(2);
   });
 });
 
-describe('thụ động quá 10 giây', () => {
-  it('tích lũy khi không hoạt động và reset khi có hoạt động', () => {
+describe('hòa điểm → xét ưu thế (Điều 15.5)', () => {
+  const tie = (chung, hong, rng) => { const m = createMatch(); hits(m, 'chung', ...chung); hits(m, 'hong', ...hong); expect(m.current.scores.chung).toBe(m.current.scores.hong); return superiority(m.current, rng).winner; };
+  it('điểm đòn xoay xét trước', () => expect(tie(['spinBody'], ['head', 'punch'])).toBe('chung'));
+  it('rồi tới đá mặt', () => expect(tie(['body', 'punch'], ['head'])).toBe('hong'));
+  it('rồi tới đá giáp', () => expect(tie(['body'], ['punch', 'punch'])).toBe('chung'));
+  it('điểm đấm hơn điểm từ gam-jeom', () => {
     const m = createMatch();
-    m.phase = 'fight';
-    for (let i = 0; i < 9; i++) trackPassive(m, 'chung', 1, false);
-    expect(m.passive.chung).toBeCloseTo(9, 5);
-    trackPassive(m, 'chung', 1, true);
-    expect(m.passive.chung).toBe(0);
-  });
-
-  it('quá 10 giây → phạt người thụ động, đối thủ được điểm', () => {
-    const m = createMatch();
-    m.phase = 'fight';
-    let fired = false;
-    for (let i = 0; i < 11 && !fired; i++) fired = trackPassive(m, 'hong', 1, false);
-    expect(fired).toBe(true);
-    expect(m.current.gamjeom.hong).toBe(1);
-    expect(m.current.scores.chung).toBe(1);
-    expect(m.passive.hong).toBe(0);
-  });
-
-  it('không phạt khi chưa vào hiệp', () => {
-    const m = createMatch();
-    m.phase = 'ready';
-    for (let i = 0; i < 20; i++) trackPassive(m, 'chung', 1, false);
-    expect(m.current.gamjeom.hong).toBe(0);
-  });
-});
-
-describe('kết thúc hiệp & dòng trận', () => {
-  it('hiệp 1 hết → nghỉ, sang hiệp 2', () => {
-    const m = createMatch();
-    const res = endRound(m);
-    expect(res).toBe('continue');
-    expect(m.phase).toBe('rest');
-    expect(m.round).toBe(2);
-    expect(m.current.index).toBe(2);
-    expect(m.current.time).toBe(RULES.roundDuration);
-  });
-
-  it('hết 3 hiệp mà hơn điểm → thắng, không hiệp vàng', () => {
-    const m = createMatch();
-    awardPoints(m, 'hong', 2);
-    endRound(m); // hiệp 1
-    endRound(m); // hiệp 2
-    endRound(m); // hiệp 3
-    expect(m.phase).toBe('over');
-    expect(m.winner).toBe('hong');
-    expect(m.winReason).toBe('Tổng điểm 3 hiệp');
-  });
-
-  it('hết 3 hiệp hòa → hiệp vàng (golden point)', () => {
-    const m = createMatch();
+    hits(m, 'hong', 'punch');
+    awardGamJeom(m, 'hong');
     endRound(m);
-    endRound(m);
-    const res = endRound(m);
-    expect(res).toBe('golden');
-    expect(m.round).toBe(4);
-    expect(m.current.golden).toBe(true);
-    expect(m.phase).toBe('golden');
+    expect(m.rounds[0].winner).toBe('hong');
   });
-
-  it('hiệp vàng: điểm đầu tiên quyết định', () => {
-    const m = createMatch();
-    m.round = 4;
-    m.current = createRound(4);
-    m.current.golden = true;
-    m.phase = 'golden';
-    awardPoints(m, 'chung', 2);
-    const res = endRound(m);
-    expect(res).toBe('over');
-    expect(m.winner).toBe('chung');
-    expect(m.winReason).toBe('Hiệp vàng');
-  });
-
-  it('hiệp vàng không điểm → hòa', () => {
-    const m = createMatch();
-    m.round = 4;
-    m.current = createRound(4);
-    m.current.golden = true;
-    m.phase = 'golden';
-    endRound(m);
-    expect(m.phase).toBe('over');
-    expect(m.winner).toBeNull();
-  });
-});
-
-describe('tổng hợp', () => {
-  it('sumScores / sumGamJeom cộng cả hiệp đã xong và hiệp hiện tại', () => {
-    const m = createMatch();
-    awardPoints(m, 'chung', 2);
-    awardGamJeom(m, 'hong'); // hong phạt → chung +1 điểm
-    endRound(m);
-    awardPoints(m, 'chung', 3);
-    awardPoints(m, 'hong', 4);
-    awardGamJeom(m, 'chung'); // chung phạt → hong +1 điểm
-    expect(sumScores(m)).toEqual({ chung: 6, hong: 5 });
-    expect(sumGamJeom(m)).toEqual({ chung: 1, hong: 1 });
-  });
-
-  it('endMatch ghi lý do và đóng hiệp hiện tại', () => {
-    const m = createMatch();
-    endMatch(m, 'hong', 'test');
-    expect(m.phase).toBe('over');
-    expect(m.winReason).toBe('test');
-    expect(m.current.finished).toBe(true);
-    expect(m.current.running).toBe(false);
-  });
-
-  it('checkEarlyWin không ghi đè trận đã xong', () => {
-    const m = createMatch();
-    endMatch(m, 'hong', 'x');
-    checkEarlyWin(m);
-    expect(m.winner).toBe('hong');
-    expect(m.winReason).toBe('x');
+  it('bằng hết thì người chủ động hơn', () => {
+    const r = createRound(1);
+    r.tech.hong.attacks = 3;
+    expect(superiority(r).winner).toBe('hong');
+    r.tech.chung.attacks = 3;
+    expect(superiority(r, () => 0.1).winner).toBe('chung');
   });
 });

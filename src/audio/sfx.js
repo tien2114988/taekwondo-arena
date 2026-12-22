@@ -20,7 +20,9 @@ export class Sfx {
 
   /** Tạo/resume AudioContext (gọi từ gesture người dùng). */
   ensure() {
+    if (this.muted) return null;
     if (!this.ctx) {
+      if (typeof window === 'undefined') return null; // chạy test ngoài trình duyệt
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       this.ctx = new AC();

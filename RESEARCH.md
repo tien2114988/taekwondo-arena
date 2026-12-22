@@ -44,6 +44,21 @@ Ra khỏi biên · ngã · **tránh né / trì hoãn trận đấu** · đẩy/�
 
 ---
 
+### 1.6 Đính chính 22/12/2026 — thể thức đang dùng trong game
+Đọc lại đủ Điều 11–17 của `research/wt2.txt`: luật có thể thức **thắng 2 trong 3 hiệp** và Paris 2024 (các trận đã xem) đấu theo thể thức này.
+Game chuyển sang nó, nên các dòng "tổng 3 hiệp", "hiệp vàng", "20 điểm", "10 gam-jeom" ở trên chỉ đúng cho thể thức cộng dồn.
+Văn bản tự mâu thuẫn về mức chênh điểm dừng hiệp: Điều 16 giải thích #3 ghi 15, giải thích #8 ghi 12. Game chọn **15**.
+
+Hai video xem thêm (chỉ xem): [tổng hợp đá mặt](https://www.youtube.com/watch?v=oti8K8uWOYg), [hướng dẫn dwit chagi](https://www.youtube.com/watch?v=EDgDyGmmYCw).
+Đính chính thế đứng (§2.1): khi không ra đòn tay để **thấp và lỏng**, hai chân rộng khoảng 0,75 m; khi đá tạt thân ngả sau 30–40°, chân trụ gần thẳng.
+
+Hai trận xem thêm (chỉ xem): [chung kết nam −54kg VĐTG 2025](https://www.youtube.com/watch?v=JoR3i4MeXpQ), [Park Tae-joon, Muju 2025](https://www.youtube.com/watch?v=nrrncYEOHi8).
+- Thế chờ: người đứng **cao**, gối gần thẳng, chân rộng; tay trước buông cạnh hông, tay sau gập trước bụng.
+- Sau mỗi pha đổi đòn hai người hay ôm sát, trọng tài chen vào tách ra ngay → game: `clinchTime`.
+- Trọng tài mặc áo trắng, cà vạt đỏ sẫm, quần và giày trắng.
+
+---
+
 ## 2. Quan sát 3 trận WT thật (YouTube — chỉ xem)
 
 | # | Trận | Link | Thời lượng | Frame phân tích |
