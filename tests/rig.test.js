@@ -73,7 +73,7 @@ describe('bàn chân bám sàn', () => {
     for (let i = 0; i < 300; i++) {
       a += (i < 200 ? 1.7 : 0) * dt;
       const p = P.idlePose(i * dt);
-      feet.update(p, a, false, dt);
+      feet.update(p, { x: 0, z: a, yaw: 0 }, false, dt);
       const now = [9, 18].map((k, j) => ({ x: p[k + 2] + a, mode: feet.f[j].mode }));
       if (prev) now.forEach((n, j) => { if (n.mode === 'plant' && prev[j].mode === 'plant') slide = Math.max(slide, Math.abs(n.x - prev[j].x)); if (n.mode === 'swing' && prev[j].mode === 'plant') steps++; });
       prev = now;

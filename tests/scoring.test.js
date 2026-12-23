@@ -88,13 +88,12 @@ describe('né tránh trận đấu', () => {
   it('đứng im 3 giây → hô Gong-gyeok, 3 giây nữa → phạt cả hai', () => {
     const m = fight();
     expect(run(m, 3.1)).toEqual(['gonggyeok']);
-    expect(run(m, 3)[0]).toHaveLength(2);
-    expect(m.current.gamjeom).toEqual({ chung: 1, hong: 1 });
+    expect(run(m, 3)[0].map((o) => o.side)).toEqual(['chung', 'hong']);
   });
   it('sau Gong-gyeok ai lùi thì chỉ người đó bị phạt', () => {
     const m = fight();
     run(m, 3.1);
-    expect(run(m, 3, none, { chung: 0, hong: -1 })[0]).toMatchObject([{ offender: 'hong' }]);
+    expect(run(m, 3, none, { chung: 0, hong: -1 })[0]).toMatchObject([{ side: 'hong' }]);
   });
   it('có người ra đòn thì đếm lại từ đầu', () => {
     const m = fight();
@@ -104,8 +103,7 @@ describe('né tránh trận đấu', () => {
   });
   it('một người né mãi 10 giây thì bị phạt dù đối thủ vẫn đánh', () => {
     const m = fight();
-    run(m, 10.1, { chung: true, hong: false });
-    expect(m.current.gamjeom).toEqual({ chung: 0, hong: 1 });
+    expect(run(m, 10.1, { chung: true, hong: false })).toMatchObject([[{ side: 'hong' }]]);
   });
   it('không phạt khi chưa vào hiệp', () => { const m = createMatch(); expect(run(m, 20)).toEqual([]); });
 });

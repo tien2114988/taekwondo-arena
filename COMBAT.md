@@ -54,17 +54,26 @@ vươn tới theo `ext` và `y`; IK kéo chân tay của nhân vật tới đún
 
 Trong bài tập, đối thủ ra đòn chậm hơn (×1,3) và hồi đòn lâu thêm 0,2 giây (`src/ai/training.js`).
 
+## Hai người cùng đá
+
+- Đang tung đòn mà trúng một cú đá thì đòn vẫn đi tiếp, hai bên cùng ghi điểm nếu cùng chạm.
+- Ngoại lệ: trúng đá cắt thì đòn bị chặn (đang xoay thì ngã); trúng đòn xoay vào mặt thì ngã.
+
+## Di chuyển
+
+Vị trí là hai chiều `(x, z)`; hai người luôn quay mặt vào nhau cho tới khi đòn đã khoá hướng (`commit`). CHUNG luôn ở bên trái màn hình
+vì máy quay đứng vuông góc với đường nối hai người. Đi vòng `walkSide` 1,45 m/giây; lùi không bị chặn ở mép sân.
+
 ## Cân bằng AI
 
-Trung bình 16 trận máy đấu máy, chỉ để so các mức với nhau. Điểm mỗi hiệp; hiệp ngắn là do dừng vì chênh 15 điểm:
+Trung bình 12 trận máy đấu máy mỗi cặp (23/12/2026), chỉ để so các mức với nhau. Người chơi thật đỡ và né nhiều hơn nên điểm thấp hơn.
 
-| Cặp | Điểm mỗi hiệp | Độ dài hiệp |
-|---|---|---|
-| Khó – Trung bình | 17,8 – 4,6 | 39 giây |
-| Trung bình – Dễ | 18,3 – 5,9 | 47 giây |
-| Dễ – Dễ | 18,8 – 20,6 | 82 giây |
-| Trung bình – Trung bình | 19,8 – 18,3 | 78 giây |
-| Khó – Khó | 22,8 – 21,5 | 74 giây |
+| Cặp | Điểm mỗi hiệp | Tỉ lệ trúng | Cùng ghi điểm mỗi hiệp |
+|---|---|---|---|
+| Khó – Trung bình | 27,2 – 17,6 | 35% | 4,5 |
+| Dễ – Dễ | 20,3 – 21,4 | 50% | 4,9 |
+| Trung bình – Trung bình (130 trận) | 20,9 – 21,3 | 37% | 4,3 |
+| Khó – Khó | 24,8 – 26,5 | 34% | 5,1 |
 
 ## Luật trong game
 
@@ -75,7 +84,12 @@ Theo thể thức thắng 2 trong 3 hiệp của luật WT 06/2026; thông số 
 | Điểm | Đấm giáp 1, đá giáp 2, đá mặt 3, xoay giáp 4, xoay mặt 6. Về 0 khi sang hiệp mới |
 | Chênh 15 điểm | Dừng hiệp, người dẫn thắng hiệp |
 | Gam-jeom | Đối thủ +1; trong 10 giây cuối +2. Đủ 5 lần trong hiệp thì thua hiệp |
-| Bị phạt khi | Ra khỏi vạch; cả hai không đánh 3 giây thì "Gong-gyeok", thêm 3 giây thì phạt; một bên 10 giây không tấn công |
+| Trình tự phạt | "Kal-yeo" → dừng giờ (`kalyeoTime` 0,7 giây) → trọng tài chỉ người phạm lỗi, bảng điểm mới đổi (`signalTime` 1,6 giây) → về vạch → "Kye-sok" |
+| Ra vạch | Chân chạm ra ngoài hình bát giác (cạnh cách tâm 4 m), kể cả khi bị đá văng ra |
+| Ngã | Tự ngã vì bị đá cắt lúc đang xoay: gam-jeom. Ngã vì trúng đòn vào đầu: đếm, không phạt |
+| Lùi né | Lùi quá `evadeLimit` 2,7 m (nhịp thứ 3) mà không ra đòn. Bước lùi né trúng một cú đá thật thì không tính; đứng lại thì quên dần 0,3 m mỗi giây |
+| Nhấc chân doạ | 4 lần liền (`feintLimit`) không đá thật |
+| Thụ động | Cả hai không đánh 3 giây thì "Gong-gyeok", thêm 3 giây thì phạt người lùi hoặc cả hai; một bên 10 giây không tấn công |
 | Hoà điểm hiệp | Xét lần lượt: điểm đá xoay, đá mặt, đá giáp, đấm, gam-jeom, số lần trúng, rồi trọng tài chọn |
 | Áp sát 1,2 giây không ai ra đòn | "Kal-yeo", tách hai người, không phạt |
 | Ngã vì trúng đòn | "Kal-yeo", dừng giờ, đếm tới 8, "Kye-sok" |

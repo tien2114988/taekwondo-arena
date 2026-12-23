@@ -1,29 +1,39 @@
 /**
  * Lõi võ sĩ — logic thuần, không đụng Three.js nên test được trực tiếp.
- * Võ sĩ đứng trên trục X, luôn quay mặt về đối thủ. Né đòn là né THẬT:
+ * Võ sĩ đi tự do trên sàn (x, z), luôn quay mặt về đối thủ theo hướng (fx, fz). Né đòn là né THẬT:
  * bước lùi đưa thân ra ngoài tầm bàn chân, không có khung bất tử.
+ * `facing` chỉ là phía trên màn hình (CHUNG luôn bên trái): máy quay xoay theo hai người.
  *
- * state: idle | step | attack | block | hit | down | getup | win | lose
+ * state: idle | step | attack | block | hit | down | getup | win | lose | act (dáng nghi thức, xem `act`)
  */
-import { CFG, MOVES, moveFor, reachOf } from '../combat/config.js';
+import { CFG, MOVES, RULES, moveFor, reachOf } from '../combat/config.js';
+import { roomTo, outBy } from '../combat/geometry.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-const push = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u); // đạp sàn: tăng tốc nhanh nhưng không tức thì, rồi hãm dần
+const spring = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u); // đạp sàn: tăng tốc nhanh nhưng không tức thì, rồi hãm dần
 
-export const NO_INTENT = Object.freeze({ axis: 0, step: 0, block: false, attack: null, head: false });
+export const NO_INTENT = Object.freeze({ axis: 0, side: 0, step: 0, block: false, attack: null, head: false });
 
 export class FighterCore {
   constructor(side) {
     this.side = side;
+    this.facing = side === 'chung' ? 1 : -1;
     this.tempo = 1; // >1: khởi động chậm hơn (AI mức Dễ)
     this.reset(side === 'chung' ? -CFG.startGap / 2 : CFG.startGap / 2);
   }
 
-  reset(x) {
+  reset(x, z = 0) {
     this.x = x;
-    this.facing = this.side === 'chung' ? 1 : -1;
+    this.z = z;
+    this.fx = this.facing;
+    this.fz = 0;
     this.axis = 0;        // hướng đi trên màn hình
+    this.lat = 0;         // đi vòng: +1 vào sâu trong màn hình, -1 ra phía máy quay
+    this.act = null;      // dáng nghi thức khi state = 'act'
+    this.mark = null;     // trọng tài dừng trận: vị trí phải đi về
+    this.evade = 0;       // mét đã tự lùi liền mà chưa ra đòn
+    this.feints = 0;      // số lần nhấc chân doạ liên tiếp
     this.blockHeld = false;
     this.move = null;     // đòn đang đánh
     this.struck = false;  // đòn này đã chạm (trúng/bị đỡ)
@@ -35,9 +45,9 @@ export class FighterCore {
     this.extraRec = 0;
     this.invuln = 0;
     this.stun = 0;
-    this.pushV = 0;
+    this.push = 0;        // còn bị đẩy bao nhiêu mét, theo hướng (px, pz)
     this.stepDir = 0;
-    this.lastBackStep = { t: -99, from: x };
+    this.lastBackStep = { t: -99, x, z };
     this.hurtZone = null;
     this.clock = 0;
     this.hits = 0;
@@ -61,25 +71,33 @@ export class FighterCore {
   get exposed() { return this.phase === 'recovery' && !this.struck; }
   get canAct() { return this.state === 'idle' || this.state === 'block'; }
   get canBeHit() { return this.invuln <= 0 && !['down', 'getup', 'win', 'lose'].includes(this.state); }
-  /** Lùi thêm được bao xa trước khi chạm mép sàn. */
-  get roomBehind() { return this.facing > 0 ? this.x + CFG.edge : CFG.edge - this.x; }
+  /** Lùi thêm được bao xa trước khi gót chân chạm vạch. */
+  get roomBehind() { return Math.max(0, roomTo(this.x, this.z, -this.fx, -this.fz) - CFG.foot); }
+  /** Có bàn chân nào chạm ra ngoài vạch không. */
+  get outside() { const k = CFG.foot; return Math.max(outBy(this.x + this.fx * k, this.z + this.fz * k), outBy(this.x - this.fx * k, this.z - this.fz * k)) > 0; }
+  gapTo(o) { return Math.hypot(o.x - this.x, o.z - this.z); }
+  /** Tiến d mét về phía trước (âm = lùi), l mét sang ngang (dương = vào sâu trong màn hình). */
+  go(d, l = 0) { const k = l * this.facing; this.x += this.fx * d + this.fz * k; this.z += this.fz * d - this.fx * k; }
+  face(o) { const d = this.gapTo(o); if (d > 1e-3) { this.fx = (o.x - this.x) / d; this.fz = (o.z - this.z) / d; } }
 
   /** Quả cầu va chạm ở bàn chân/nắm tay (null ngoài khung va chạm). Rig IK đưa xương tới đúng điểm này. */
   hitbox() {
     if (this.phase !== 'active' || this.struck) return null;
-    return { x: this.x + this.facing * this.move.ext, y: this.move.y, r: CFG.strikeR };
+    return { x: this.x + this.fx * this.move.ext, y: this.move.y, z: this.z + this.fz * this.move.ext, r: CFG.strikeR };
   }
 
   /* ---------------------------------------------- ý định người chơi / AI */
   /** @param {{axis:number, step:number, block:boolean, attack:string|null, head:boolean}} it step = -1 trái / +1 phải; attack = nút (da|cat|xoay) hoặc id đòn */
   intend(it, opp) {
     this.axis = it.axis || 0;
+    this.lat = it.side || 0;
     this.blockHeld = !!it.block;
     if (it.attack) this.buffer({ attack: it.attack, head: it.head, block: it.block });
     else if (it.step) this.buffer({ step: Math.sign(it.step) });
 
     // nhấc chân rồi rút về (giả đòn): bấm ĐỠ khi đòn mới khởi động
     if (this.state === 'attack' && it.block && this.move.id !== 'dam' && !this.combo && this.t < this.startup * 0.5) {
+      if (this.move.kind === 'kick') this.feints++;
       this.move = null; this.queued = null; this.buffered = null;
       this.to('idle');
     }
@@ -89,7 +107,7 @@ export class FighterCore {
   buffer(b) { this.buffered = b; this.bufT = CFG.buffer; }
   /** Nút trong bộ đệm → đòn cụ thể, chọn theo cự ly đúng lúc ra đòn. Id đòn (máy, bài tập) giữ nguyên. */
   resolve(b, opp, combo) {
-    return moveFor(b.attack, b.head, opp ? Math.abs(opp.x - this.x) : 9, b.block, combo) || b.attack;
+    return moveFor(b.attack, b.head, opp ? this.gapTo(opp) : 9, b.block, combo) || b.attack;
   }
 
   flush(opp) {
@@ -115,13 +133,12 @@ export class FighterCore {
     this.move = MOVES[id];
     this.attackNo++;
     this.combo = combo;
+    this.evade = 0;
     this.struck = false;
     this.checkedDodge = false;
     this.extraRec = 0;
     this.moved = 0;
     this.lunge = 0;
-    this.x0 = this.x;
-    this.contactGap = opp ? Math.abs(opp.x - this.x) : 9;
     this.to('attack');
   }
 
@@ -131,10 +148,9 @@ export class FighterCore {
     this.stepDir = dir;
     this.stepBack = back;
     this.stepTime = s.time;
-    this.stepFrom = this.x;
-    // tới mép sàn thì hết chỗ lùi
-    this.stepDist = back ? Math.min(s.dist, Math.max(0, this.roomBehind)) : s.dist;
-    if (back) this.lastBackStep = { t: this.clock, from: this.x };
+    this.stepDist = back ? -s.dist : s.dist;
+    this.stepped = 0;
+    if (back) this.lastBackStep = { t: this.clock, x: this.x, z: this.z };
     this.to('step');
   }
 
@@ -145,14 +161,16 @@ export class FighterCore {
     this.t += dt;
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.buffered && (this.bufT -= dt) <= 0) this.buffered = null;
-    this.facing = opp.x >= this.x ? 1 : -1;
+    // đòn đã tung thì bay thẳng theo hướng đã nhắm, không bẻ theo đối thủ nữa
+    if (this.phase !== 'active' && !(this.phase === 'startup' && this.t > this.startup * CFG.commit)) this.face(opp);
 
-    if (this.pushV) { // bị đẩy lùi, không văng khỏi sàn
-      const d = this.pushV * dt * 9;
-      this.x = clamp(this.x + d, -Math.max(CFG.edge, Math.abs(this.x)), Math.max(CFG.edge, Math.abs(this.x)));
-      this.pushV -= d;
-      if (Math.abs(this.pushV) < 0.005) this.pushV = 0;
+    if (this.push) {
+      const d = this.push * dt * 9;
+      this.x += this.px * d;
+      this.z += this.pz * d;
+      this.push = this.push - d < 0.005 ? 0 : this.push - d;
     }
+    if (this.state !== 'step' && this.axis !== -this.facing) this.evade = Math.max(0, this.evade - RULES.evadeFade * dt);
 
     switch (this.state) {
       case 'idle':
@@ -161,12 +179,19 @@ export class FighterCore {
         if (want !== this.state) this.to(want);
         const adv = this.axis * this.facing;
         const sp = this.blockHeld ? CFG.walkBlock : adv >= 0 ? CFG.walk : CFG.walkBack;
-        this.x += this.axis * sp * dt;
+        if (this.mark) this.toMark(dt);
+        else {
+          const k = this.axis && this.lat ? Math.SQRT1_2 : 1; // đi chéo không nhanh hơn đi thẳng
+          this.go(adv * sp * k * dt, this.lat * Math.min(sp, CFG.walkSide) * k * dt);
+          this.retreat(-adv * sp * k * dt);
+        }
         break;
       }
       case 'step': {
-        const u = Math.min(1, this.t / this.stepTime);
-        this.x = this.stepFrom + this.stepDir * this.stepDist * push(u);
+        const u = Math.min(1, this.t / this.stepTime), d = this.stepDist * spring(u) - this.stepped;
+        this.stepped += d;
+        this.go(d);
+        this.retreat(-d);
         if (u >= 1) this.to('idle');
         break;
       }
@@ -185,16 +210,17 @@ export class FighterCore {
       // lướt tới, bám mục tiêu cho tới lúc "commit" → lùi sớm quá sẽ bị đuổi kịp
       // (chỉ "lùi 1 nhịp" mới thoát; đi bộ lùi thì vẫn bị bám tới cùng)
       if (this.t <= st * CFG.commit || opp.state !== 'step') {
-        const want = Math.abs(opp.x - this.x0) - Math.max(CFG.minGap, reachOf(m) - CFG.overshoot);
-        this.lunge = clamp(want, m.leg === 'hand' ? 0 : -Math.min(CFG.hopBack, Math.max(0, this.roomBehind)), m.lunge);
+        const want = this.gapTo(opp) + this.moved - Math.max(CFG.minGap, reachOf(m) - CFG.overshoot);
+        this.lunge = clamp(want, m.leg === 'hand' ? 0 : -Math.min(CFG.hopBack, this.roomBehind), m.lunge);
       }
       const d = this.lunge * ease(this.t / st) - this.moved;
       this.moved += d;
-      this.x += this.facing * d;
+      this.go(d);
     }
+    if (this.t >= st) this.feints = 0; // đá thật rồi thì không còn là doạ
     if (!this.struck) {
-      const u = (t) => ease((t - st - m.active * 0.5) / 0.16), room = Math.abs(opp.x - this.x) - CFG.minGap;
-      this.x += this.facing * Math.min(Math.max(0, room), CFG.carry * (u(this.t) - u(this.t - dt)));
+      const u = (t) => ease((t - st - m.active * 0.5) / 0.16), room = this.gapTo(opp) - CFG.minGap;
+      this.go(Math.min(Math.max(0, room), CFG.carry * (u(this.t) - u(this.t - dt))));
     }
     if (this.queued && this.t >= st + m.active + CFG.comboGap) {
       const id = this.queued;
@@ -208,27 +234,47 @@ export class FighterCore {
   }
 
   /* ---------------------------------------------- bị trúng */
-  /** @returns {'blocked'|'hit'|'down'} */
-  receiveHit(move, fromDir) {
-    this.buffered = null;
-    this.queued = null;
+  /**
+   * Đang đá mà bị trúng thì chân vẫn đi tiếp: hai người cùng ghi điểm được, như thi đấu thật.
+   * Chỉ đá cắt (đạp chặn) và cú làm ngã mới dừng được đòn của đối thủ.
+   * @returns {'blocked'|'hit'|'trade'|'down'|'fall'} fall = đang xoay thì bị đạp ngã
+   */
+  receiveHit(move, from) {
+    this.px = from.fx; this.pz = from.fz;
     if (this.state === 'block') {
-      this.pushV = fromDir * CFG.push.block;
+      this.buffered = null;
+      this.push = CFG.push.block;
       this.invuln = CFG.stun.block;
       this.t = 0; // rung lại tư thế đỡ
       return 'blocked';
     }
-    this.move = null;
-    this.combo = 0;
+    const kicking = this.state === 'attack' && this.phase !== 'recovery', knock = move.spin && move.zone === 'head';
+    const fall = kicking && this.move.spin && move.id === 'cat';
     this.hits++;
     this.hurtZone = move.zone;
-    this.pushV = fromDir * CFG.push[move.zone];
     this.invuln = CFG.invuln;
-    if (move.spin && move.zone === 'head') { this.to('down'); return 'down'; }
+    if (kicking && !knock && move.id !== 'cat') { this.push = CFG.push.trade; return 'trade'; }
+    this.push = CFG.push[move.zone];
+    this.buffered = null;
+    this.queued = null;
+    this.move = null;
+    this.combo = 0;
+    if (knock || fall) { this.to('down'); return knock ? 'down' : 'fall'; }
     this.stun = CFG.stun[move.zone];
     this.to('hit');
     return 'hit';
   }
+
+  /** Tự lùi mà không ra đòn thì bị tính là né tránh. */
+  retreat(d) { this.evade = Math.max(0, this.evade + d); }
+
+  /** Trọng tài dừng trận: bỏ đòn đang bấm, đi về vị trí. */
+  toMark(dt) {
+    const dx = this.mark.x - this.x, dz = this.mark.z - this.z, d = Math.hypot(dx, dz), k = Math.min(1, (CFG.markSpeed * dt) / (d || 1));
+    this.x += dx * k;
+    this.z += dz * k;
+  }
+  get onMark() { return !this.mark || (this.canAct && Math.hypot(this.mark.x - this.x, this.mark.z - this.z) < 0.02); }
 
   celebrate(win) { this.move = null; this.queued = null; this.to(win ? 'win' : 'lose'); }
 }

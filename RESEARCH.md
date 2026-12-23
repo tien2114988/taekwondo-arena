@@ -187,3 +187,14 @@ Tần suất đòn trong các nghiên cứu đã đọc:
 - Giải Grand Prix Muju 2025: đá tạt nhiều nhất, sau đó là đá cắt.
 
 → ĐÁ là nút lớn nhất và tự chọn chân; CẮT và XOAY mỗi thứ một nút; đấm, chẻ, móc gộp vào tổ hợp vì ít dùng.
+
+## 7. Bổ sung 23/12/2026 (lần 2) — luật phạt, màn vào sân, đồ hoạ truyền hình
+Luật:
+- Luật WT hiệu lực 01/06/2026 (Điều 14) **không ghi** "lùi 3 bước là phạt". Luật phạt việc lùi để tránh đánh hoặc câu giờ, quay lưng, ra vạch, ngã, nhấc chân cản từ 4 lần, và cả hai đứng im sau lệnh "Gong-gyeok".
+- Một trang câu lạc bộ (nbtkda.com/olympic-rules, theo luật 2020) ghi "lùi hoặc đi ngang 3 lần mà không tấn công" là lỗi. Game lấy con số này làm ngưỡng lùi né cho dễ hiểu.
+
+Truyền hình, chung kết nam −68 kg Paris 2024 (youtube.com/watch?v=J32nYNVltWs, chỉ xem):
+- Vào sân: ôm mũ, vẫy tay, có bảng tên phía dưới; chào nhau rồi mới đội mũ.
+- Máy quay thấp ngang thảm, ống kính dài nên khán đài nhoè; hai người đi vòng và đổi bên liên tục.
+- Bảng điểm nhỏ ở góc trên trái: tên giải, hai dòng màu, cột điểm từng hiệp, thẻ tên đòn vừa ghi điểm, đồng hồ có số lẻ khi dưới 10 giây.
+- Thảm tím nhạt, dải vạch trắng rộng, viền tím đậm.

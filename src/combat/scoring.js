@@ -25,7 +25,7 @@ export function createRound(index) {
     finished: false,
     scores: both(() => 0),
     gamjeom: both(() => 0),
-    tech: both(() => ({ spin: 0, head: 0, body: 0, punch: 0, hits: 0, attacks: 0 })),
+    tech: both(() => ({ spin: 0, head: 0, body: 0, punch: 0, hits: 0, attacks: 0, n: { spin: 0, head: 0, body: 0, punch: 0 } })),
     winner: null,
     reason: null,
   };
@@ -66,8 +66,10 @@ export function awardHit(match, side, move) {
   const r = match.current, k = r.tech[side], st = match.stats[side];
   r.scores[side] += pts;
   k.hits++;
-  if (move.spin) k.spin += pts;
-  k[move.kind === 'punch' ? 'punch' : move.zone] += pts;
+  const how = move.kind === 'punch' ? 'punch' : move.zone;
+  if (move.spin) { k.spin += pts; k.n.spin++; }
+  k[how] += pts;
+  k.n[how]++;
   st.hits++;
   st.combo++;
   st.maxCombo = Math.max(st.maxCombo, st.combo);
@@ -76,7 +78,7 @@ export function awardHit(match, side, move) {
 }
 
 /**
- * Phạt gam-jeom: đối thủ được 1 điểm. Mọi lỗi trong game (ra sàn, né tránh) đều là
+ * Phạt gam-jeom: đối thủ được 1 điểm. Mọi lỗi trong game (ra vạch, ngã, né tránh) đều là
  * "hành vi bị động" nên trong 10 giây cuối hiệp đối thủ được 2 điểm (Điều 12.3.5.1).
  */
 export function awardGamJeom(match, offender, reason = '') {
@@ -153,8 +155,9 @@ export function endRound(match, rng) {
  * Né tránh trận đấu (Điều 14, giải thích iii). Cả hai cùng không ra đòn 3 giây → trọng tài hô
  * "Gong-gyeok"; thêm 3 giây nữa vẫn vậy thì phạt người lùi, hoặc cả hai nếu không ai lùi.
  * Một người cứ né mãi (`passiveLimit` giây không ra đòn) cũng bị phạt.
+ * Chỉ báo lỗi; trọng tài (combat.js) dừng trận rồi mới phạt.
  * @param x vị trí so với đối thủ: { chung, hong } — số càng nhỏ là càng lùi
- * @returns {null|'gonggyeok'|{offender,creditedTo,points,reason}[]}
+ * @returns {null|'gonggyeok'|{side:string, reason:string}[]}
  */
 export function trackPassive(match, dt, attacking, x) {
   if (match.phase !== 'fight') return null;
@@ -170,12 +173,12 @@ export function trackPassive(match, dt, attacking, x) {
     const back = ['chung', 'hong'].filter((s) => x[s] < match.stillX[s] - 0.3);
     match.still = 0;
     match.passive = both(() => 0);
-    for (const s of back.length === 1 ? back : ['chung', 'hong']) if (!match.current.winner) out.push(awardGamJeom(match, s, 'Né tránh, không ra đòn'));
+    for (const s of back.length === 1 ? back : ['chung', 'hong']) out.push({ side: s, reason: 'Né tránh, không ra đòn' });
   }
   for (const s of ['chung', 'hong']) {
-    if (match.passive[s] < RULES.passiveLimit || match.current.winner) continue;
+    if (match.passive[s] < RULES.passiveLimit) continue;
     match.passive[s] = 0;
-    out.push(awardGamJeom(match, s, 'Né tránh, không ra đòn'));
+    out.push({ side: s, reason: `${RULES.passiveLimit} giây không ra đòn` });
   }
   return out.length ? out : null;
 }

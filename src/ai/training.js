@@ -38,13 +38,15 @@ export class Training {
     if (this.done) return it;
     if (this.window > 0 && (this.window -= dt) <= 0) this.fail('Chậm quá. Đá ngay khi đối thủ còn đang hạ chân');
     if (this.kick < 0 && me.canAct && d.canAct) { // trôi cả hai về giữa sân để luôn còn chỗ lùi
-      const mid = (me.x + d.x) / 2, k = Math.sign(-mid) * Math.min(Math.abs(mid), 2.2 * dt);
-      me.x += k;
-      d.x += k;
+      for (const a of ['x', 'z']) {
+        const mid = (me[a] + d[a]) / 2, k = Math.sign(-mid) * Math.min(Math.abs(mid), 2.2 * dt);
+        me[a] += k;
+        d[a] += k;
+      }
     }
     if (!l.kicks.length) return it;
 
-    const gap = Math.abs(me.x - d.x);
+    const gap = me.gapTo(d);
     if (this.kick < 0) { // về đúng cự ly rồi mới ra đòn
       if (Math.abs(gap - l.gap) > 0.12) it.axis = (gap > l.gap ? 1 : -1) * d.facing;
       else this.wait -= dt;

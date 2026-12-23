@@ -1,10 +1,17 @@
-/** HUD kiểu bảng điểm truyền hình + thông báo, chữ nổi, khung bài tập. */
+/** HUD kiểu đồ hoạ truyền hình: bảng điểm góc trái, bảng tên, thống kê giữa hiệp; thêm thông báo, chữ nổi, khung bài tập. */
 import { roundsWon } from '../combat/scoring.js';
 import { RULES } from '../combat/config.js';
 
 const SIDES = ['chung', 'hong'];
-const side = (s, name) => `
-  <div class="sb-side ${s}"><span class="sb-name" data-name="${s}">${name}</span><span class="sb-info"><span class="sb-won" data-won="${s}" aria-label="Hiệp thắng">${'<i></i>'.repeat(RULES.roundsToWin)}</span><span class="sb-gj" data-gj="${s}"></span></span><b class="sb-pts" data-pts="${s}">0</b></div>`;
+const row = (s) => `<div class="sb-row ${s}"><span class="sb-name" data-name="${s}"></span><span class="sb-rounds" data-rounds="${s}"></span><b class="sb-pts" data-pts="${s}">0</b><span class="sb-gj" data-gj="${s}"></span><span class="sb-tag" data-tag="${s}"></span></div>`;
+/** Dòng thống kê hai bên, thanh dài theo tỉ lệ. */
+const bar = (label, a, b, text = (v) => v) => { const t = a + b || 1; return `<div class="st"><b>${text(a)}</b><span>${label}<i><u style="width:${(a / t) * 100}%"></u><u style="width:${(b / t) * 100}%"></u></i></span><b>${text(b)}</b></div>`; };
+/** Thông số một hiệp hoặc cả trận từ `tech` (xem createRound). */
+export function techRows(k, gj) {
+  const c = k.chung, h = k.hong, pct = (x) => Math.round((x.hits / Math.max(1, x.attacks)) * 100);
+  return bar('Ra đòn', c.attacks, h.attacks) + bar('Trúng đích', pct(c), pct(h), (v) => v + '%') + bar('Đá giáp', c.n.body, h.n.body) + bar('Đá mặt', c.n.head, h.n.head)
+    + bar('Đòn xoay', c.n.spin, h.n.spin) + bar('Đấm', c.n.punch, h.n.punch) + bar('Gam-jeom', gj.chung, gj.hong);
+}
 
 export class Hud {
   /** @param {HTMLElement} root  @param {{onPause:()=>void, onSkip:()=>void}} cb */
@@ -12,7 +19,9 @@ export class Hud {
     this.root = root;
     root.insertAdjacentHTML('beforeend', `
       <div id="hud" class="hidden">
-        <div class="scoreboard">${side('chung', 'CHUNG')}<div class="sb-clock"><b data-time>1:30</b><span data-round>HIỆP 1</span></div>${side('hong', 'HONG')}</div>
+        <div class="scoreboard"><div class="sb-title"></div>${row('chung')}${row('hong')}<div class="sb-foot"><b data-time>1:30</b><span data-round>HIỆP 1</span></div></div>
+        <div class="versus" hidden></div><div class="athlete" hidden></div><div class="rstats" hidden></div>
+        <button class="skip" hidden>Bỏ qua</button>
         <div class="warn chung" data-warn="chung"></div><div class="warn hong" data-warn="hong"></div>
         <div class="lesson" hidden></div>
         <button class="pause" aria-label="Tạm dừng"><i></i><i></i></button>
@@ -21,27 +30,30 @@ export class Hud {
         <div id="announce" role="status"></div>
       </div>`);
     const $ = (s) => root.querySelector(s), pair = (a) => Object.fromEntries(SIDES.map((s) => [s, $(`[data-${a}="${s}"]`)]));
-    this.el = { hud: $('#hud'), board: $('.scoreboard'), announce: $('#announce'), lesson: $('.lesson'), cue: $('.cue'), toast: $('.toast'), time: $('[data-time]'), round: $('[data-round]'), pts: pair('pts'), gj: pair('gj'), won: pair('won'), warn: pair('warn'), call: pair('call'), name: pair('name') };
+    this.el = { hud: $('#hud'), board: $('.scoreboard'), title: $('.sb-title'), versus: $('.versus'), athlete: $('.athlete'), rstats: $('.rstats'), skip: $('.skip'), announce: $('#announce'), lesson: $('.lesson'), cue: $('.cue'), toast: $('.toast'), time: $('[data-time]'), round: $('[data-round]'), pts: pair('pts'), gj: pair('gj'), rounds: pair('rounds'), tag: pair('tag'), warn: pair('warn'), call: pair('call'), name: pair('name') };
     $('.pause').addEventListener('click', () => cb.onPause());
-    this.el.announce.addEventListener('click', () => cb.onSkip());
+    this.el.skip.addEventListener('click', () => cb.onSkip());
     this.timers = {};
   }
 
   set(el, text) { if (el.textContent !== text) el.textContent = text; }
 
   sync(match) {
-    const r = match.phase === 'over' ? match.rounds.at(-1) : match.current, s = r.scores, g = r.gamjeom, w = roundsWon(match);
+    const over = match.phase === 'over' || match.phase === 'rest', r = over ? match.rounds.at(-1) : match.current, s = r.scores, g = r.gamjeom;
+    const past = match.rounds.filter((x) => x !== r);
     for (const k of SIDES) {
       if (this.el.pts[k].textContent !== String(s[k])) {
         this.el.pts[k].textContent = s[k];
         this.replay(this.el.pts[k], 'bump');
       }
       this.set(this.el.gj[k], g[k] ? `GJ ${g[k]}` : '');
-      this.el.won[k].childNodes.forEach((e, i) => e.classList.toggle('on', i < w[k]));
+      const html = past.map((x) => `<i class="${x.winner === k ? 'won' : ''}">${x.scores[k]}</i>`).join('');
+      if (this.el.rounds[k].innerHTML !== html) this.el.rounds[k].innerHTML = html;
     }
-    const t = Math.ceil(r.time);
-    this.set(this.el.time, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
+    const t = r.time, last = t > 0 && t < 10;
+    this.set(this.el.time, last ? (Math.floor(t * 10) / 10).toFixed(1) : `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`);
     this.el.time.classList.toggle('last', t <= 10);
+    this.el.time.classList.toggle('stopped', match.phase === 'fight' && !r.running); // giờ đang dừng
     this.set(this.el.round, `HIỆP ${r.index}`);
   }
 
@@ -58,12 +70,45 @@ export class Hud {
     for (const k in this.timers) clearTimeout(this.timers[k]);
     this.el.hud.querySelectorAll('.show').forEach((e) => e.classList.remove('show'));
     for (const s of SIDES) this.set(this.el.warn[s], '');
+    this.root.querySelectorAll('.pop').forEach((e) => e.remove());
+    this.versus(null); this.athlete(null); this.roundStats(null);
   }
 
   callout(text, s) { this.el.call[s].textContent = text; this.replay(this.el.call[s], 'go'); }
   toast(text) { this.el.toast.textContent = text; this.flash('toast', this.el.toast, 2200); }
-  /** Nhắc ra đòn khi sắp bị phạt thụ động. */
-  passive(s, left) { this.set(this.el.warn[s], left <= 4 && left > 0 ? `RA ĐÒN! ${Math.ceil(left)}` : ''); }
+  /** Thẻ cạnh điểm: vừa ăn điểm bằng đòn gì. */
+  tag(s, text, pts) { this.el.tag[s].textContent = `${text} +${pts}`; this.flash('tag' + s, this.el.tag[s], 1800); }
+  /** Nhắc khi sắp bị phạt né tránh. */
+  passive(s, left, evading = false) { this.set(this.el.warn[s], evading ? 'ĐỪNG LÙI NỮA!' : left <= 4 && left > 0 ? `RA ĐÒN! ${Math.ceil(left)}` : ''); }
+
+  /** Bảng giới thiệu cặp đấu lúc toàn cảnh. @param {null|{title:string, chung:string[], hong:string[]}} n */
+  versus(n) {
+    this.el.versus.hidden = !n;
+    this.el.board.classList.toggle('off', !!n);
+    this.el.skip.hidden = !n;
+    if (n) this.el.versus.innerHTML = `<h3>${n.title}</h3>${SIDES.map((s) => `<div class="${s}"><b>${n[s][0]}</b><span>${n[s][1]}</span></div>`).join('')}`;
+  }
+  athlete(n, s) {
+    this.el.athlete.hidden = !n;
+    if (!n) return;
+    this.el.versus.hidden = true;
+    this.el.athlete.className = 'athlete ' + s;
+    this.el.athlete.innerHTML = `<b>${n[s][0]}</b><span>${n[s][1]}</span>`;
+  }
+  /** Thống kê lúc nghỉ giữa hiệp. */
+  roundStats(r, w, secs) {
+    const el = this.el.rstats;
+    el.hidden = !r;
+    this.el.board.classList.toggle('off', !!r);
+    this.el.skip.hidden = !r;
+    clearInterval(this.timers.rest);
+    if (!r) return;
+    let left = secs;
+    el.innerHTML = `<h3>Hết hiệp ${r.index} · ${this.el.name[r.winner].textContent} thắng hiệp<small>${r.reason}</small></h3><div class="rs-score"><b class="chung">${r.scores.chung}</b><span>Tỉ số hiệp ${w.chung}–${w.hong}<em></em></span><b class="hong">${r.scores.hong}</b></div>${techRows(r.tech, r.gamjeom)}`;
+    const tick = () => { el.querySelector('em').textContent = `Hiệp ${r.index + 1} sau ${Math.max(0, left--)} giây`; };
+    tick();
+    this.timers.rest = setInterval(tick, 1000);
+  }
 
   lesson(l) {
     this.el.lesson.hidden = !l;
@@ -85,6 +130,6 @@ export class Hud {
     this.root.appendChild(d);
   }
 
-  names(a, b) { this.el.name.chung.textContent = a; this.el.name.hong.textContent = b; }
+  names(title, a, b) { this.el.title.textContent = title; this.el.name.chung.textContent = a; this.el.name.hong.textContent = b; }
   show(b) { this.el.hud.classList.toggle('hidden', !b); if (!b) this.clear(); }
 }

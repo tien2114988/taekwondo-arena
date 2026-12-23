@@ -30,3 +30,14 @@ export function spheresOverlap(a, b) {
   return dx * dx + dy * dy + dz * dz <= rr * rr;
 }
 
+
+/* ---------------- Vạch sàn ---------------- */
+const D = Math.SQRT1_2, SIDES = [[1, 0], [D, D], [0, 1], [-D, D], [-1, 0], [-D, -D], [0, -1], [D, -D]];
+/** Khoảng cách tới vạch ngoài: âm = còn trong sân, dương = đã ra ngoài. */
+export const outBy = (x, z) => Math.max(...SIDES.map(([a, b]) => a * x + b * z)) - OCTAGON.half;
+/** Đi từ (x, z) theo hướng đơn vị (dx, dz) thì bao xa sẽ chạm vạch (0 nếu đã ở ngoài). */
+export function roomTo(x, z, dx, dz) {
+  let t = Infinity;
+  for (const [a, b] of SIDES) { const v = a * dx + b * dz; if (v > 1e-6) t = Math.min(t, (OCTAGON.half - a * x - b * z) / v); }
+  return Math.max(0, t);
+}

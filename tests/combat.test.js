@@ -81,26 +81,6 @@ describe('lùi nhịp', () => {
     expect(early.events.find((e) => e.type === 'dodge')?.perfect).toBe(false);
     expect(late.hong.recovery - early.hong.recovery).toBeCloseTo(CFG.perfectExtra, 5);
   });
-  it('tới mép sàn thì không lùi tiếp được', () => {
-    const b = bout(1.6);
-    b.chung.x = -CFG.edge + 0.3; b.hong.x = b.chung.x + 1.6;
-    b.run(0.4, BACK).run(0.4, BACK);
-    expect(b.chung.x).toBeCloseTo(-CFG.edge, 5);
-    expect(b.m.current.gamjeom.chung).toBe(0);
-  });
-  it('bị dồn sát mép thì lùi không né được nữa', () => {
-    const b = bout(1.6);
-    b.chung.x = -CFG.edge; b.hong.x = b.chung.x + 1.6;
-    b.run(atContact('tat', 0.12), {}, { attack: 'tat' }).run(0.5, BACK);
-    expect(b.count('hit', 'hong')).toBe(1);
-  });
-  it('đi bộ ra khỏi sàn thì bị gam-jeom, đối thủ +1', () => {
-    const b = bout(1.6);
-    b.chung.x = -CFG.edge + 0.1;
-    b.run(0.4, { axis: -1 });
-    expect(b.m.current.gamjeom.chung).toBe(1);
-    expect(b.m.current.scores.hong).toBe(1);
-  });
 });
 
 describe('đá liên hoàn N cú cần N nhịp lùi', () => {
@@ -166,12 +146,12 @@ describe('khác', () => {
     expect(b.m.current.scores.chung).toBe(6);
     expect(b.hong.state).toBe('down');
   });
-  it('hai người không chồng lên nhau, kể cả ở mép sàn', () => {
+  it('hai người không chồng lên nhau, và không ủi được đối thủ ra vạch', () => {
     const b = bout(1.2);
-    b.hong.x = CFG.edge; b.chung.x = CFG.edge - 1;
-    b.run(1.5, { axis: 1 });
-    expect(b.hong.x - b.chung.x).toBeGreaterThanOrEqual(CFG.minGap - 1e-6);
-    expect(b.hong.x).toBeLessThanOrEqual(CFG.edge + 1e-6);
+    b.hong.x = 4 - CFG.foot - 0.01; b.chung.x = b.hong.x - 1;
+    b.run(1, { axis: 1 });
+    expect(b.chung.gapTo(b.hong)).toBeGreaterThanOrEqual(CFG.minGap - 1e-6);
+    expect(b.m.current.gamjeom.hong).toBe(0);
   });
   it('tầm với không vượt quá bước lùi: lùi 1 nhịp luôn đủ né', () => {
     for (const m of Object.values(MOVES)) expect(reachOf(m) - CFG.minGap, m.id).toBeLessThan(CFG.backStep.dist);
@@ -183,7 +163,8 @@ describe('ôm sát', () => {
     const b = bout(CFG.minGap).run(1.5);
     expect(b.events.filter((e) => e.type === 'kalyeo').length).toBe(1);
     expect(b.m.current.gamjeom).toEqual({ chung: 0, hong: 0 });
-    b.run(0.8);
-    expect(b.hong.x - b.chung.x).toBeCloseTo(CFG.startGap, 1);
+    b.run(1.2);
+    expect(b.chung.gapTo(b.hong)).toBeCloseTo(CFG.startGap, 1);
+    expect(b.count('kyesok')).toBe(1);
   });
 });

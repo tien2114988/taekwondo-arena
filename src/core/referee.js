@@ -2,17 +2,8 @@ import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Rig } from '../fighters/rig.js';
 import { dress } from '../fighters/fighter.js';
-import { STANCE, lerpPose } from '../fighters/poses.js';
+import { stand, lerpPose } from '../fighters/poses.js';
 
-/** Dáng trọng tài: hệ pose của võ sĩ, đứng thẳng nhìn ra khán giả (+Z). hF = tay trái, hB = tay phải. */
-const stand = (hF, hB, yaw = 0, lean = 0.03, w = 0.17) => {
-  const p = STANCE.slice();
-  p.splice(0, 9, 0, 0.955, 0, yaw * 0.4, lean, 0, yaw, lean * 2, 0);
-  p.splice(9, 18, w, 0.09, 0.03, 0.3, -0.5, 1, 0.2, 0, 1, -w, 0.09, -0.03, -0.3, -0.5, 1, -0.2, 0, 1);
-  p.splice(27, 6, ...hF, ...hB);
-  p.splice(36, 6, 0.45, -1, -0.35, -0.45, -1, -0.35);
-  return p;
-};
 const L = [0.33, -0.33, 0.1], R = [-0.33, -0.33, 0.1];
 const POSE = {
   idle: stand([0.3, -0.16, 0.2], [-0.3, -0.16, 0.2], 0, 0.08, 0.24),
@@ -28,37 +19,49 @@ const POSE = {
 export class Referee {
   constructor(scene, store) {
     const model = skeletonClone(store.source);
-    for (const n of ['body', 'armor', 'skin']) model.getObjectByName(n).removeFromParent();
+    for (const n of ['body', 'armor', 'skin', 'helmet', 'hair']) model.getObjectByName(n).removeFromParent();
     dress(model.getObjectByName('referee'), { roughness: 0.72, wrinkle: 0.6 });
     this.rig = new Rig(model);
     this.root = new THREE.Group();
     this.root.add(model);
-    this.root.position.z = -1.9;
     scene.add(this.root);
     this.pose = POSE.idle.slice();
-    this.queue = [];
     this.t = 0;
+    this.reset();
   }
 
-  /** @param {string} g shijak | kalyeo | chung | hong | winchung | winhong */
+  /** @param {string} g shijak | kalyeo | gonggyeok | chung | hong | both | winchung | winhong */
   signal(g) {
-    this.queue = { shijak: [['open', 0.35], ['close', 0.45]], kalyeo: [['break', 0.8]], chung: [['right', 1.3]], hong: [['left', 1.3]], winchung: [['winR', 1e9]], winhong: [['winL', 1e9]] }[g].map((q) => [...q]);
+    this.queue = {
+      shijak: [['open', 0.35], ['close', 0.45]], kalyeo: [['break', 0.8]], gonggyeok: [['open', 0.3], ['close', 0.5]],
+      chung: [['right', 1.5]], hong: [['left', 1.5]], both: [['right', 0.8], ['left', 0.8]], winchung: [['winR', 1e9]], winhong: [['winL', 1e9]],
+    }[g].map((q) => [...q]);
+    this.near = /^(kalyeo|chung|hong|both|win)/.test(g); // dừng trận thì bước vào gần
   }
-  reset() { this.queue = []; }
+  reset() { this.queue = []; this.near = false; this.at = null; }
 
+  /** Luôn đứng phía đối diện máy quay, nhìn được cả hai người. */
   update(dt, a, b, counting) {
     this.t += dt;
     let want = POSE.idle;
     if (counting) want = Math.sin((counting.t / 0.38) * Math.PI * 2) > 0 ? POSE.count : POSE.idle;
     else if (this.queue.length) { want = POSE[this.queue[0][0]]; if ((this.queue[0][1] -= dt) <= 0) this.queue.shift(); }
-    const p = lerpPose(this.pose, want, 1 - Math.exp(-14 * dt), this.pose), x = this.root.position.x;
-    const goal = Math.max(-2.6, Math.min(2.6, (a.x + b.x) / 2)), v = Math.max(-1.6, Math.min(1.6, (goal - x) * 2));
-    this.root.position.x += v * dt;
-    // bước ngang theo trận đấu
-    const q = p.slice(), s = Math.min(1, Math.abs(v)), w = Math.sin(this.t * 9);
+    else this.near = false;
+    const p = lerpPose(this.pose, want, 1 - Math.exp(-14 * dt), this.pose);
+    const ax = b.x - a.x, az = b.z - a.z, d = Math.hypot(ax, az) || 1, r = counting || this.near ? 1.25 : 1.95;
+    const gx = (a.x + b.x) / 2 + (az / d) * r, gz = (a.z + b.z) / 2 - (ax / d) * r;
+    this.at ??= { x: gx, z: gz, yaw: 0 };
+    const at = this.at, dx = gx - at.x, dz = gz - at.z, far = Math.hypot(dx, dz), v = far < 0.12 ? 0 : Math.min(2.8, far * 2.4);
+    if (v) { at.x += (dx / far) * v * dt; at.z += (dz / far) * v * dt; }
+    const face = Math.atan2((a.x + b.x) / 2 - at.x, (a.z + b.z) / 2 - at.z) - at.yaw;
+    at.yaw += Math.atan2(Math.sin(face), Math.cos(face)) * (1 - Math.exp(-6 * dt));
+    this.root.position.set(at.x, 0, at.z);
+    this.root.rotation.y = at.yaw;
+    // bước chân theo hướng đang đi
+    const q = p.slice(), s = Math.min(1, v), w = Math.sin(this.t * 9), sn = Math.sin(at.yaw), cs = Math.cos(at.yaw);
+    const side = far ? (dx * cs - dz * sn) / far : 0, fwd = far ? (dx * sn + dz * cs) / far : 0;
     q[1] += Math.sin(this.t * 2.2) * 0.004;
-    q[10] += Math.max(0, w) * 0.07 * s; q[19] += Math.max(0, -w) * 0.07 * s;
-    q[9] += w * 0.05 * s; q[18] += w * 0.05 * s;
+    for (const [i, k] of [[9, 1], [18, -1]]) { q[i + 1] += Math.max(0, w * k) * 0.07 * s; const o = Math.cos(this.t * 9) * -k * 0.13 * s; q[i] += o * side; q[i + 2] += o * fwd; }
     this.rig.apply(q, false, 1);
   }
 }

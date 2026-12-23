@@ -143,17 +143,15 @@ const hairShell = (() => { // tóc trọng tài: lớp tóc phồng trên da đ�
   return normals({ v, f });
 })();
 
-/** Phần đầu mũ che kín, không bao giờ nhìn thấy. */
-const underHelmet = (p) => { const y = p[1] - E0[1], z = p[2] - E0[2]; return y > 0.062 || (z < -0.075 && y > -0.015); };
-
 /** Mảnh lưới sẵn: { v, n, f, col(i), w(p), mat }. */
 export const HUMAN = {
   fighter: [
-    { ...headM, f: headM.f.filter((t) => !t.every((i) => underHelmet(headM.v[i]))), col: colBy(headM, (p, n) => skinCol(p, n, hairZone(p))), w: headW, mat: 'skin' },
+    { ...headM, col: colBy(headM, (p, n) => skinCol(p, n, hairZone(p))), w: headW, mat: 'skin' },
     { ...eyeball([0.09, 0.045, 0.02]), mat: 'skin' },
     { ...hands, col: colBy(hands, (p) => { const h = handAt(p); return h < 0.098 ? GLOVE : tint(SKIN, [0.68, 0.4, 0.32], smooth(0.1, 0.13, h) * 0.3); }), w: (p) => ({ [S(p) + 'Hand']: 1 }), mat: 'skin' },
     { ...feet, col: colBy(feet, (p) => tint(SOCK, tint(SKIN, [0.68, 0.4, 0.32], 0.25), smooth(0.1, 0.107, p[2] - K.LeftFoot[2]))), w: footW, mat: 'skin' },
   ],
+  hair: [{ ...hairShell, col: () => HAIR, w: headW }],
   referee: [
     { ...headLow, col: colBy(headLow, (p, n) => skinCol(p, n, hairZone(p))), w: headW },
     { ...eyeball([0.06, 0.03, 0.015]) },

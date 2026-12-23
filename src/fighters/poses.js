@@ -178,3 +178,40 @@ export function sampleMove(keys, t) {
   const f = clamp(t / keys.T) * keys.n, i = Math.min(keys.n - 1, Math.floor(f));
   return lerpPose(keys.list[i], keys.list[i + 1], f - i);
 }
+
+/* ------------------------------------------------------------------ nghi thức */
+/** Dáng đứng thẳng (trọng tài, chào, đi vào sân). hF = tay trái, hB = tay phải; w = nửa bề rộng hai chân. */
+export const stand = (hF, hB, yaw = 0, lean = 0.03, w = 0.17) => {
+  const p = STANCE.slice();
+  p.splice(0, 9, 0, 0.955, 0, yaw * 0.4, lean, 0, yaw, lean * 2, 0);
+  p.splice(9, 18, w, G, 0.03, 0.3, -0.5, 1, 0.2, 0, 1, -w, G, -0.03, -0.3, -0.5, 1, -0.2, 0, 1);
+  p.splice(27, 6, ...hF, ...hB);
+  p.splice(36, 6, 0.45, -1, -0.35, -0.45, -1, -0.35);
+  return p;
+};
+const HOLD = [0.36, -0.22, 0.2], SIDE = [-0.31, -0.4, 0.03]; // tay trái ôm mũ, tay phải buông
+const STRIDE = 1.36;
+/** Dáng nghi thức. Đi bộ: chu kỳ tính theo quãng đường nên bàn chân không trượt. */
+export function actPose(name, f) {
+  const t = Math.min(1, f.t / 0.5), helmetOn = f.helmetOn, left = helmetOn ? [0.31, -0.4, 0.03] : HOLD;
+  if (name === 'walk') {
+    const ph = ((f.walked / STRIDE) % 1 + 1) % 1, moving = Math.min(1, Math.hypot(f.ux, f.uz) / 0.8), p = stand(left, SIDE.slice(), 0, 0.03, 0.09);
+    for (const [i, o] of [[9, 0], [18, 0.5]]) {
+      const u = (ph + o) % 1, h = STRIDE / 4, k = u < 0.5 ? 1 - u * 4 : -1 + 2 * ease((u - 0.5) * 2), up = u < 0.5 ? 0 : Math.sin((u - 0.5) * TURN);
+      p[i + 2] = k * h * moving; p[i + 1] = G + (0.09 * up + (u > 0.38 && u < 0.5 ? (u - 0.38) * 0.4 : 0)) * moving;
+      p[i + 4] = mix(-0.5, up > 0 ? mix(-1.3, 0.15, (u - 0.5) * 2) : -0.5 - Math.max(0, u - 0.36) * 4, moving);
+    }
+    const c = Math.cos(ph * TURN) * moving;
+    p[1] = 0.94 + 0.014 * Math.cos(ph * TURN * 2) * moving; p[3] = -0.1 * c; p[6] = 0.12 * c;
+    p[32] += 0.24 * c; p[31] += 0.05 * Math.abs(c); if (helmetOn) p[29] -= 0.24 * c;
+    return p;
+  }
+  if (name === 'bow') { // cúi hơn 30 độ, đầu cúi theo (Điều 10, 4.2)
+    const p = stand(left, SIDE, 0, 0.02, 0.07), k = ease(t);
+    p[2] -= 0.13 * k; p[1] -= 0.012 * k; p[4] = 0.5 * k; p[7] = 0.85 * k;
+    return p;
+  }
+  if (name === 'wave') return stand(left, [-0.3, 0.62 + 0.03 * Math.sin(f.t * 9), 0.1 + 0.06 * Math.sin(f.t * 9)], 0, -0.02, 0.12);
+  if (name === 'helmet') return stand([0.13, 0.5, 0.16], [-0.13, 0.5, 0.16], 0, 0.1, 0.13);
+  return stand(left, SIDE, 0, 0.02, 0.07); // nghiêm
+}

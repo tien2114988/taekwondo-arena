@@ -1,6 +1,7 @@
 /**
  * Điều khiển cảm ứng: joystick ảo + nút (hoặc vuốt). Xuất cùng kiểu ý định với bàn phím.
- * Joystick: gạt nhanh ra sau = lùi 1 nhịp, gạt nhanh tới = nhảy bước, kéo lên = nhắm MẶT.
+ * Joystick: gạt nhanh ra sau = lùi 1 nhịp, gạt nhanh tới = nhảy bước, giữ lên/xuống = đi vòng quanh đối thủ.
+ * Đang kéo lên mà bấm nút đá = đá MẶT.
  */
 import { settings, onSettings } from '../core/settings.js';
 import { vibrate } from './index.js';
@@ -34,7 +35,7 @@ export class TouchPad {
 
   show(b) { this.el.classList.toggle('hidden', !b); this.reset(); }
   reset() {
-    this.x = 0; this.head = false; this.step = 0; this.attack = null; this.high = false; this.blocks = new Set(); this.sid = null;
+    this.x = 0; this.y = 0; this.head = false; this.step = 0; this.attack = null; this.high = false; this.blocks = new Set(); this.sid = null;
     this.stick.classList.remove('on', 'head');
     this.knob.style.transform = '';
   }
@@ -68,6 +69,7 @@ export class TouchPad {
       this.head = dy / R < -0.5;
       this.stick.classList.toggle('head', this.head);
       this.x = Math.abs(nx) > 0.3 ? Math.sign(nx) : 0;
+      this.y = Math.abs(dy / R) > 0.45 ? -Math.sign(dy) : 0;
       if (Math.abs(nx) < 0.3) { this.restAt = e.timeStamp; this.flicked = false; }
       else if (Math.abs(nx) > 0.55 && !this.flicked) {
         this.flicked = true;
@@ -76,7 +78,7 @@ export class TouchPad {
     });
     const end = (e) => {
       if (e.pointerId !== this.sid) return;
-      this.sid = null; this.x = 0; this.head = false;
+      this.sid = null; this.x = this.y = 0; this.head = false;
       this.stick.classList.remove('on', 'head');
       this.knob.style.transform = '';
     };
@@ -123,7 +125,7 @@ export class TouchPad {
   buzz(p) { vibrate(p, settings.vibrate); }
 
   read() {
-    const it = { axis: this.x, step: this.step, block: this.blocks.size > 0, attack: this.attack, head: this.head || this.high };
+    const it = { axis: this.x, side: this.y, step: this.step, block: this.blocks.size > 0, attack: this.attack, head: this.head || this.high };
     this.step = 0; this.attack = null; this.high = false;
     return it;
   }

@@ -12,10 +12,12 @@ export const CFG = {
   walk: 1.7,              // đi tới (m/s)
   walkBack: 1.2,          // đi lùi — chậm, không đủ để né đòn
   walkBlock: 0.6,
+  walkSide: 1.45,         // đi vòng quanh đối thủ
   stepCancel: 0.55,       // sau bao nhiêu phần bước lùi thì được ra đòn
   minGap: 0.75,           // hai người không áp sát hơn mức này
   startGap: 2.4,          // khoảng cách khi vào hiệp
-  edge: 3.82,             // mép sàn (|x|)
+  foot: 0.3,              // mỗi bàn chân cách tâm người bao xa theo hướng nhìn → xét chạm vạch
+  markSpeed: 2.2,         // đi về vị trí khi trọng tài dừng trận (m/s)
 
   // --- né & phản đòn ---
   perfectWindow: 0.16,    // bắt đầu lùi trong khoảng này trước khi đòn chạm = NÉ HOÀN HẢO
@@ -35,7 +37,7 @@ export const CFG = {
 
   // --- trúng đòn ---
   stun: { body: 0.3, head: 0.42, block: 0.18 },
-  push: { body: 0.5, head: 0.6, block: 0.3 },
+  push: { body: 0.5, head: 0.6, block: 0.3, trade: 0.14 }, // trade: trúng đòn khi chính mình cũng đang đá
   invuln: 0.22,
   downTime: 1.6,
   getupTime: 1.2,
@@ -51,11 +53,17 @@ export const RULES = {
   stillWarn: 3,           // cả hai đứng im 3 giây → "Gong-gyeok"
   stillLimit: 3,          // thêm 3 giây nữa → gam-jeom
   passiveLimit: 10,       // một người né mãi không ra đòn
+  evadeWarn: 1.7,         // tự lùi bấy nhiêu mét liền không ra đòn → nhắc…
+  evadeLimit: 2.7,        // …lùi tới nhịp thứ 3 → gam-jeom "né tránh"; nhịp né trúng một cú đá thật thì không tính
+  evadeFade: 0.3,         // m/s: đứng lại thì khoảng đã lùi được quên dần
+  feintLimit: 4,          // nhấc chân doạ liên tiếp tới lần thứ 4 → gam-jeom (Điều 14, 4.1.5 d)
   clinchTime: 1.2,        // áp sát mà không ai ra đòn → "Kal-yeo", tách ra (RESEARCH §1.6)
   lastSeconds: 10,        // hành vi bị động trong 10 giây cuối hiệp…
   lastSecondsPoints: 2,   // …đối thủ được 2 điểm
   countTo: 8,             // ngã vì trúng đòn: trọng tài đếm tới "yeo-dul"
   countTime: 0.38,        // mỗi nhịp đếm (luật là 1 giây)
+  kalyeoTime: 0.7,        // hô "Kal-yeo" rồi mới ra hiệu phạt
+  signalTime: 1.6,        // trọng tài chỉ người phạm lỗi, điểm đổi trên bảng
 };
 
 export const POINTS = { punch_body: 1, punch_head: 0, kick_body: 2, kick_head: 3, spin_body: 4, spin_head: 6 };

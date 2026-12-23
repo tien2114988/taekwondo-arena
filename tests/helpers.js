@@ -19,7 +19,7 @@ export function bout(gap = 1.6, center = 0) {
     /** Chạy `s` giây; ý định đầu vào là một cú bấm ở frame đầu. */
     run(s, chungIt = {}, hongIt = {}) {
       for (let i = 0; i < Math.round(s / DT); i++) {
-        const hold = (it) => ({ ...NO_INTENT, axis: it.axis || 0, block: !!it.block, ...(i ? {} : it) });
+        const hold = (it) => ({ ...NO_INTENT, axis: it.axis || 0, side: it.side || 0, block: !!it.block, ...(i ? {} : it) });
         combat.update(DT, { chung: hold(chungIt), hong: hold(hongIt) });
         time += DT;
       }

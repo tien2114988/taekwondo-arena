@@ -50,6 +50,7 @@ Khác với spec, cần biết:
 - [x] 22/12 (lần 2): người MakeHuman, động tác từ mocap, trọng tài tách khi ôm sát
 - [x] 22/12: deploy GitHub Pages
 - [x] 23/12: đòn lấy từ mocap võ sĩ (B0367, CC0), chuyển động tác không gãy vận tốc, bàn chân ghim sàn (`feet.js`), vạt áo và đai đung đưa; 11 đòn/7 nút → 10 đòn/4 nút (ĐÁ, CẮT, XOAY, ĐỠ)
+- [x] 23/12 (lần 2): đi lại hai chiều và đi vòng, ra vạch bị phạt, cùng đá cùng ghi điểm, trọng tài dừng trận để phạt, màn vào sân, bảng điểm và thống kê kiểu truyền hình, thảm tím, xoá phông khán đài
 
 ---
 ## Tham khảo: milestone bản cũ (đã hoàn thành, spec trước)

@@ -1,7 +1,6 @@
-import { CFG, RULES } from './config.js';
+import { CFG, RULES, reachOf } from './config.js';
 import { createMatch, awardHit, awardGamJeom, endRound, trackPassive, scoreFor, resetCombo, roundsWon, opponentOf } from './scoring.js';
 import { spheresOverlap } from './geometry.js';
-import { reachOf } from './config.js';
 import { NO_INTENT } from '../fighters/fighterCore.js';
 import { sfx } from '../audio/sfx.js';
 
@@ -11,7 +10,8 @@ const COUNT = ['HANA', 'DUL', 'SET', 'NET', 'DASEOT', 'YEOSEOT', 'ILGOP', 'YEODE
 /**
  * Trọng tài: chạy hai võ sĩ, xét va chạm / né / phản đòn, tính điểm, quản hiệp đấu.
  *
- * match.phase: ready → fight → rest → ready → … → over
+ * match.phase: (intro →) ready → fight → rest → ready → … → over
+ * Trong lúc fight, trận có thể tạm dừng: `halted` (Kal-yeo, phạt) hoặc `count` (đếm khi ngã).
  * Chế độ tập (`training`): không đồng hồ, không điểm, chỉ phát sự kiện.
  */
 export class Combat {
@@ -24,17 +24,21 @@ export class Combat {
     this.phaseT = 0;
   }
 
-  /** Trận mới. */
-  reset(fighters, { training = false } = {}) {
+  /** Trận mới. `intro`: chờ màn vào sân xong mới gọi enterReady(). */
+  reset(fighters, { training = false, intro = false } = {}) {
     this.training = training;
     this.match = createMatch();
     this.f = fighters;
-    this.breakT = 0;
+    this.halted = null;
     this.clinchT = 0;
+    this.clock = 0;
     this.count = null;
     this.overDone = false;
+    this.overT = 0;
+    this.lastHit = { side: null, at: -9 };
     this.place();
     if (training) this.match.phase = 'fight';
+    else if (intro) this.match.phase = 'intro';
     else this.enterReady();
   }
 
@@ -43,13 +47,15 @@ export class Combat {
     this.f.hong.reset(CFG.startGap / 2);
   }
 
-  enterReady() {
+  /** @param {boolean} placed hai người đã đứng sẵn ở vạch (vừa chào xong) */
+  enterReady(placed = false) {
     const m = this.match;
-    this.place();
+    m.phase = 'ready';
+    if (!placed) this.place();
     m.current.running = false;
     this.phaseT = 1.5;
-    this.count = null;
-    this.hud.announce('HIỆP ' + m.round, 'Sẵn sàng', 1400);
+    this.count = this.halted = null;
+    this.hud.announce('JOON-BI', `Hiệp ${m.round} · Sẵn sàng`, 1400);
     this.onEvent({ type: 'ready' });
   }
 
@@ -60,41 +66,37 @@ export class Combat {
   update(dt, intents) {
     if (dt <= 0) return;
     const m = this.match, { chung, hong } = this.f;
-    const live = m.phase === 'fight' && this.breakT <= 0 && !this.count;
+    const live = m.phase === 'fight' && !this.halted && !this.count;
+    this.clock += dt;
 
-    if (live) {
-      chung.intend(intents.chung, hong);
-      hong.intend(intents.hong, chung);
-    } else {
-      chung.intend(NO_INTENT, hong);
-      hong.intend(NO_INTENT, chung);
-    }
+    chung.intend(live ? intents.chung : NO_INTENT, hong);
+    hong.intend(live ? intents.hong : NO_INTENT, chung);
     chung.update(dt, hong);
     hong.update(dt, chung);
     this.separate(chung, hong);
 
     if (live) this.fight(dt);
     else if (this.count) this.countDown(dt);
-    else if (this.breakT > 0) { if ((this.breakT -= dt) <= 0 && m.phase !== 'over') this.place(); }
+    else if (this.halted) this.stopped(dt);
     else if (m.phase === 'ready') {
       if ((this.phaseT -= dt) <= 0) {
         m.phase = 'fight';
         m.current.running = true;
-        this.hud.announce('SHIJAK!', '', 550);
+        this.hud.announce('SHI-JAK!', '', 550);
         this.onEvent({ type: 'shijak' });
         sfx.whistle();
       }
-    } else if (m.phase === 'rest' && (this.phaseT -= dt) <= 0) { m.phase = 'ready'; this.enterReady(); }
-    if (m.phase === 'over') this.finish();
+    } else if (m.phase === 'rest' && (this.phaseT -= dt) <= 0) this.enterReady();
+    if (m.phase === 'over' && (this.overT += dt) > 1.6) this.finish();
   }
 
-  /** Không cho chồng người; người sát mép không bị đẩy ra ngoài. */
+  /** Không cho chồng người; người đứng sát vạch không bị ủi ra ngoài. */
   separate(a, b) {
-    const need = CFG.minGap - (b.x - a.x);
+    const need = CFG.minGap - a.gapTo(b);
     if (need <= 0) return;
-    const la = Math.min(need / 2, Math.max(0, a.x + CFG.edge)), rb = Math.min(need - la, Math.max(0, CFG.edge - b.x));
-    a.x -= need - rb;
-    b.x += rb;
+    const la = Math.min(need / 2, a.roomBehind), lb = Math.min(need - la, b.roomBehind);
+    a.go(-(need - lb));
+    b.go(-lb);
   }
 
   fight(dt) {
@@ -106,28 +108,85 @@ export class Combat {
     if (h2) this.land(hong, chung, h2);
     this.checkWhiff(chung, hong);
     this.checkWhiff(hong, chung);
-    this.bounds(chung);
-    this.bounds(hong);
-    if (this.training) return;
+    if (this.count || m.current.winner) { if (m.current.winner) this.endRound(); return; }
+    if (!this.halted) this.fouls();
+    if (this.training || this.halted) return;
     this.clinch(dt, chung, hong);
 
-    const p = trackPassive(m, dt, { chung: chung.state === 'attack', hong: hong.state === 'attack' }, { chung: chung.x, hong: -hong.x });
-    if (p === 'gonggyeok') { this.hud.announce('GONG-GYEOK!', 'Tấn công đi, sắp bị phạt', 1100); sfx.whistle(); }
-    else if (p) this.penalty(p);
-    for (const f of [chung, hong]) this.hud.passive(f.side, RULES.passiveLimit - m.passive[f.side]);
+    const p = trackPassive(m, dt, { chung: chung.state === 'attack', hong: hong.state === 'attack' }, { chung: -chung.evade, hong: -hong.evade });
+    if (p === 'gonggyeok') { this.hud.announce('GONG-GYEOK!', 'Tấn công đi, sắp bị phạt', 1100); this.onEvent({ type: 'gonggyeok' }); sfx.whistle(); }
+    else if (p) this.halt(p);
+    for (const f of [chung, hong]) this.hud.passive(f.side, RULES.passiveLimit - m.passive[f.side], f.evade > RULES.evadeWarn);
     m.current.time = Math.max(0, m.current.time - dt);
-    if (m.current.winner || m.current.time <= 0) this.endRound();
+    if (m.current.time <= 0) this.endRound();
+  }
+
+  /** Lỗi thấy ngay trên sàn: ra vạch, lùi né, nhấc chân doạ. */
+  fouls() {
+    const bad = [];
+    for (const f of [this.f.chung, this.f.hong]) {
+      const reason = f.outside && f.canBeHit ? 'Ra khỏi vạch'
+        : this.training ? null : f.evade >= RULES.evadeLimit ? 'Lùi né 3 nhịp, không ra đòn'
+          : f.feints >= RULES.feintLimit ? `Nhấc chân doạ ${RULES.feintLimit} lần` : null;
+      if (reason) bad.push({ side: f.side, reason });
+    }
+    if (bad.length) this.halt(bad);
   }
 
   /** Ôm sát không đánh: trọng tài tách hai người, không phạt ai. */
   clinch(dt, a, b) {
-    const tied = b.x - a.x < CFG.minGap + 0.12 && a.state !== 'attack' && b.state !== 'attack';
+    const tied = a.gapTo(b) < CFG.minGap + 0.12 && a.state !== 'attack' && b.state !== 'attack';
     this.clinchT = tied ? this.clinchT + dt : 0;
-    if (this.clinchT < RULES.clinchTime || this.breakT > 0) return;
+    if (this.clinchT >= RULES.clinchTime) this.halt([], 'Tách ra');
+  }
+
+  /* ---------------------------------------------- trọng tài dừng trận */
+  /**
+   * Kal-yeo: dừng giờ, hai người về vị trí → (nếu có lỗi) trọng tài chỉ người phạm, hô gam-jeom → Kye-sok.
+   * @param {{side:string, reason:string}[]} offences
+   */
+  halt(offences, sub = 'Dừng giờ') {
+    const { chung, hong } = this.f, mid = [(chung.x + hong.x) / 2, (chung.z + hong.z) / 2];
+    const k = offences.length ? 0 : Math.min(1, 2 / (Math.hypot(...mid) || 1)); // chỉ tách ra thì đấu tiếp gần chỗ cũ
+    this.match.current.running = false;
+    this.halted = { t: 0, offences, said: !offences.length };
     this.clinchT = 0;
-    this.breakT = 0.9;
-    this.hud.announce('KAL-YEO', 'Tách ra', 800);
+    this.toMarks(mid[0] * k, mid[1] * k);
+    this.hud.announce('KAL-YEO', sub, 700);
     this.onEvent({ type: 'kalyeo' });
+    sfx.whistle();
+  }
+
+  toMarks(x, z) {
+    const { chung, hong } = this.f, g = CFG.startGap / 2;
+    for (const f of [chung, hong]) {
+      f.buffered = f.queued = null;
+      f.evade = f.feints = 0;
+      f.mark = { x: x - f.fx * g, z: z - f.fz * g };
+    }
+  }
+
+  stopped(dt) {
+    const h = this.halted, m = this.match;
+    h.t += dt;
+    if (!h.said && h.t >= RULES.kalyeoTime) {
+      h.said = true;
+      if (!this.training) this.penalty(h.offences.filter(() => !m.current.winner).map((o) => awardGamJeom(m, o.side, o.reason)));
+    }
+    if (h.t < RULES.kalyeoTime + (h.offences.length && !this.training ? RULES.signalTime : 0.2)) return;
+    if (m.current.winner) { this.halted = null; this.endRound(); } else this.resume(h.t);
+  }
+
+  /** Cả hai đã về vị trí thì cho đấu tiếp. */
+  resume(waited) {
+    const { chung, hong } = this.f;
+    if ((!chung.onMark || !hong.onMark) && waited < 7) return;
+    chung.mark = hong.mark = null;
+    this.halted = this.count = null;
+    this.match.current.running = true;
+    this.match.still = 0;
+    this.hud.announce('KYE-SOK!', '', 600);
+    this.onEvent({ type: 'kyesok' });
     sfx.whistle();
   }
 
@@ -137,11 +196,7 @@ export class Combat {
     c.t += dt;
     const n = Math.min(RULES.countTo, Math.floor(c.t / RULES.countTime));
     if (n > c.n) { c.n = n; this.hud.announce(COUNT[n - 1], `Đếm ${n}`, 600); }
-    if (c.t < RULES.countTime * (RULES.countTo + 0.8)) return;
-    this.count = null;
-    this.place();
-    this.hud.announce('KYE-SOK!', 'Tiếp tục', 600);
-    this.onEvent({ type: 'kyesok' });
+    if (c.t >= RULES.countTime * (RULES.countTo + 0.8)) this.resume(c.t);
   }
 
   /* ---------------------------------------------- va chạm */
@@ -149,20 +204,19 @@ export class Combat {
     const hb = att.hitbox();
     if (!hb || !def.canBeHit) return null;
     const z = CFG.hurt[att.move.zone];
-    const target = { x: def.x, y: z.y, r: z.r };
-    return spheresOverlap(hb, target) ? { x: def.x - att.facing * z.r, y: hb.y, counter: def.exposed } : null;
+    const target = { x: def.x, y: z.y, z: def.z, r: z.r };
+    return spheresOverlap(hb, target) ? { move: att.move, x: def.x - att.fx * z.r, z: def.z - att.fz * z.r, y: hb.y, counter: def.exposed } : null;
   }
 
   land(att, def, hit) {
-    const m = this.match, move = att.move, fx = this.fx;
-    if (!move) return; // vừa bị trúng cùng lúc
+    const m = this.match, move = hit.move, fx = this.fx;
     att.struck = true;
-    const st = m.stats[att.side], out = def.receiveHit(move, att.facing);
+    const st = m.stats[att.side], out = def.receiveHit(move, att);
 
     if (out === 'blocked') {
       m.stats[def.side].blocked++;
       resetCombo(m, att.side);
-      fx.sparks(hit.x, hit.y, 0.1, 0x9fd0ff, 6);
+      fx.sparks(hit.x, hit.y, hit.z, 0x9fd0ff, 6);
       fx.shake(0.12);
       fx.buzz(def.side, 12);
       sfx.block();
@@ -178,17 +232,33 @@ export class Combat {
     const head = move.zone === 'head';
     if (head) sfx.headHit(); else if (move.kind === 'kick') sfx.kick(); else sfx.punch();
     if (hit.counter || move.spin || head) sfx.kiap();
-    const power = out === 'down' ? 3 : hit.counter ? 2 : head ? 1.5 : 1;
+    const down = out === 'down' || out === 'fall';
+    const power = down ? 3 : hit.counter ? 2 : head ? 1.5 : 1;
     fx.hitStop(0.045 + power * 0.025);
     fx.shake(0.15 + power * 0.18);
     if (power > 1) fx.slowMo(0.12 + power * 0.12, 0.35);
-    fx.sparks(hit.x, hit.y, 0.1, head ? 0xffd166 : 0xffffff, Math.round(8 * power));
-    fx.floatScore(hit.x, hit.y + 0.3, 0, '+' + pts, head ? '#ffd166' : '#eaf2ff');
+    fx.sparks(hit.x, hit.y, hit.z, head ? 0xffd166 : 0xffffff, Math.round(8 * power));
+    fx.floatScore(hit.x, hit.y + 0.3, hit.z, '+' + pts, head ? '#ffd166' : '#eaf2ff');
+    this.hud.tag(att.side, move.spin ? (head ? 'XOAY MẶT' : 'XOAY GIÁP') : head ? 'MẶT' : move.kind === 'punch' ? 'ĐẤM' : 'GIÁP', pts);
+    const both = this.lastHit.side === def.side && this.clock - this.lastHit.at < 0.45;
+    this.lastHit = { side: att.side, at: this.clock };
     if (hit.counter) this.hud.callout('PHẢN ĐÒN!', att.side);
+    else if (both) { this.hud.callout('CÙNG GHI ĐIỂM', 'chung'); this.hud.callout('CÙNG GHI ĐIỂM', 'hong'); this.onEvent({ type: 'both' }); }
     fx.buzz(att.side, 25);
     fx.buzz(def.side, power > 1 ? [40, 30, 60] : 40);
-    if (out === 'down' && !this.training && !m.current.winner) { this.count = { t: 0, n: 0 }; this.hud.announce('KAL-YEO', 'Dừng giờ, trọng tài đếm', 600); this.onEvent({ type: 'kalyeo' }); sfx.whistle(); }
+    if (down && !this.training && !m.current.winner) this.knockdown(out, def);
     this.onEvent({ type: 'hit', side: att.side, move, counter: hit.counter, points: pts });
+  }
+
+  /** Ngã vì cú đá mạnh thì đếm; đang xoay mà bị đạp ngã thì là lỗi ngã (gam-jeom), không phải đếm. */
+  knockdown(out, def) {
+    if (out === 'fall') { this.halt([{ side: def.side, reason: 'Ngã xuống sàn' }]); return; }
+    this.count = { t: 0, n: 0 };
+    this.match.current.running = false;
+    this.toMarks(0, 0);
+    this.hud.announce('KAL-YEO', 'Dừng giờ, trọng tài đếm', 600);
+    this.onEvent({ type: 'kalyeo' });
+    sfx.whistle();
   }
 
   /** Đòn vừa đi hết khung va chạm mà không chạm ai → hụt; xét xem đối thủ có né không. */
@@ -198,11 +268,12 @@ export class Combat {
     att.extraRec = CFG.whiffExtra;
     sfx.whoosh();
     const contactAt = att.clock - att.move.active, lead = contactAt - def.lastBackStep.t;
-    const wouldHit = Math.abs(def.lastBackStep.from - att.x) <= reachOf(att.move) + 0.05;
+    const wouldHit = Math.hypot(def.lastBackStep.x - att.x, def.lastBackStep.z - att.z) <= reachOf(att.move) + 0.05;
     const dodged = lead > -0.03 && lead < 0.5 && wouldHit;
     if (dodged) {
       const perfect = lead <= CFG.perfectWindow, st = this.match.stats[def.side];
       st.dodges++;
+      def.evade = Math.max(0, def.evade - CFG.backStep.dist); // lùi để né đòn thật không phải là né tránh trận đấu
       if (perfect) {
         st.perfects++;
         att.extraRec += CFG.perfectExtra;
@@ -216,34 +287,28 @@ export class Combat {
     this.onEvent({ type: 'whiff', side: att.side, move: att.move, dodged });
   }
 
-  /* ---------------------------------------------- luật sân & hiệp */
-  bounds(f) {
-    if (Math.abs(f.x) <= CFG.edge + 0.12 || this.breakT > 0 || this.match.current.winner) return;
-    this.breakT = 0.9;
-    if (this.training) return;
-    this.penalty([awardGamJeom(this.match, f.side, 'Ra khỏi vạch')]);
-  }
-
+  /* ---------------------------------------------- phạt & hiệp */
   /** @param {{offender:string, creditedTo:string, points:number, reason:string}[]} list */
   penalty(list) {
+    if (!list.length) return;
     const p = list[0], who = list.length > 1 ? 'Cả hai' : NAME[p.offender];
-    this.hud.announce('GAM-JEOM', `${who}: ${p.reason} · ${list.length > 1 ? 'mỗi bên' : NAME[p.creditedTo]} +${p.points}`, 1500);
-    this.fx.shake(0.2);
+    this.hud.announce('GAM-JEOM', `${who}: ${p.reason} · ${list.length > 1 ? 'mỗi bên' : NAME[p.creditedTo]} +${p.points}`, RULES.signalTime * 1000);
     sfx.whistle();
-    for (const q of list) this.onEvent({ type: 'gamjeom', side: q.offender });
+    this.onEvent({ type: 'gamjeom', side: list.length > 1 ? 'both' : p.offender, reason: list[0].reason });
   }
 
   endRound() {
     const m = this.match, n = m.round, res = endRound(m), r = m.rounds[n - 1], w = roundsWon(m);
-    this.count = null;
-    this.breakT = 0;
+    this.count = this.halted = null;
+    this.toMarks(0, 0);
     sfx.whistle();
     this.hud.passive('chung', 99);
     this.hud.passive('hong', 99);
+    this.hud.announce('KEU-MAN', `${NAME[r.winner]} thắng hiệp ${n}`, 1500);
     this.onEvent({ type: 'round', side: r.winner });
     if (res === 'over') return;
     this.phaseT = RULES.restDuration;
-    this.hud.announce(`${NAME[r.winner]} THẮNG HIỆP ${n}`, `${r.scores.chung}–${r.scores.hong} · ${r.reason} · Tỉ số hiệp ${w.chung}–${w.hong} · Chạm để vào hiệp tiếp`, RULES.restDuration * 1000);
+    this.hud.roundStats(r, w, RULES.restDuration);
   }
 
   finish() {

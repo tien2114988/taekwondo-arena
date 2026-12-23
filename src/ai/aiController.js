@@ -4,12 +4,13 @@
  * Công bằng: AI chỉ thấy đòn của người chơi qua "ảnh chụp" trễ `react` giây —
  * không đọc nút bấm, và đòn khởi động nhanh hơn phản xạ thì nó không kịp né.
  */
-import { CFG, MOVES, PICK, rangeOf } from '../combat/config.js';
+import { MOVES, PICK, rangeOf } from '../combat/config.js';
+import { outBy } from '../combat/geometry.js';
 
 export const AI_PRESETS = {
-  easy:   { label: 'Dễ', tempo: 1.35, react: 0.38, dodge: 0.22, block: 0.38, counter: 0.2, attack: 0.5, combo: [0.15, 2], head: 0.12, spin: 0.05, feint: 0, think: [2.0, 3.4], sloppy: 0.2 },
-  normal: { label: 'Trung bình', tempo: 1.12, react: 0.26, dodge: 0.4, block: 0.42, counter: 0.45, attack: 0.6, combo: [0.3, 2], head: 0.25, spin: 0.12, feint: 0.05, think: [1.5, 2.7], sloppy: 0.12 },
-  hard:   { label: 'Khó', tempo: 1, react: 0.17, dodge: 0.5, block: 0.42, counter: 0.7, attack: 0.7, combo: [0.4, 3], head: 0.35, spin: 0.18, feint: 0.16, think: [1.0, 1.9], sloppy: 0.05 },
+  easy:   { label: 'Dễ', tempo: 1.35, react: 0.33, dodge: 0.25, block: 0.6, counter: 0.2, attack: 0.45, combo: [0.15, 2], head: 0.12, spin: 0.05, feint: 0, think: [2.6, 4.2], sloppy: 0.2 },
+  normal: { label: 'Trung bình', tempo: 1.12, react: 0.23, dodge: 0.38, block: 0.57, counter: 0.35, attack: 0.5, combo: [0.3, 2], head: 0.25, spin: 0.12, feint: 0.05, think: [2.2, 3.6], sloppy: 0.12 },
+  hard:   { label: 'Khó', tempo: 1, react: 0.17, dodge: 0.5, block: 0.45, counter: 0.5, attack: 0.55, combo: [0.4, 3], head: 0.35, spin: 0.18, feint: 0.16, think: [1.6, 2.8], sloppy: 0.05 },
 };
 
 export class AIController {
@@ -36,8 +37,11 @@ export class AIController {
     this.blockTo = 0;
     this.axisTo = 0;
     this.axis = 0;
-    this.nextThink = 0.5;
+    this.lat = 0;
+    this.latTo = 0;
+    this.nextThink = 1;
     this.lastAttack = 0;
+    this.limit = this.rand(1.5, 4);
     this.chain = 0;
     this.chainNo = -1;
     this.feinting = false;
@@ -53,10 +57,10 @@ export class AIController {
 
   /** @returns intent cùng kiểu với người chơi */
   update(dt, opp) {
-    const me = this.self, c = this.cfg, it = { axis: 0, step: 0, block: false, attack: null };
+    const me = this.self, c = this.cfg, it = { axis: 0, side: 0, step: 0, block: false, attack: null };
     this.time += dt;
     const now = this.time, dir = me.facing;
-    const gap = Math.abs(opp.x - me.x);
+    const gap = me.gapTo(opp), tired = me.evade > 1; // lùi hai nhịp rồi thì không lùi nữa kẻo bị phạt
 
     // --- mắt nhìn: trễ `react` giây ---
     this.seen.push({ at: now, no: opp.attackNo, move: opp.move, phase: opp.phase, exposed: opp.exposed, t: opp.t, startup: opp.startup });
@@ -67,7 +71,7 @@ export class AIController {
     if (me.state === 'hit' || (me.struck && this.lastLanded !== me.attackNo)) { // vừa có điểm → tách ra lấy lại nhịp
       this.lastLanded = me.attackNo;
       if (now - this.lastAttack < 4) this.nextThink = Math.max(this.nextThink, now + this.rand(...c.think) * 0.8);
-      if (me.roomBehind > 1.8) this.move(-dir, now + this.rand(0.2, 0.5));
+      if (me.roomBehind > 1.8 && !tired) this.move(-dir, now + this.rand(0.2, 0.5));
     }
 
     // --- 1. thấy đối thủ ra đòn → né nhịp / đỡ / liều ---
@@ -76,8 +80,8 @@ export class AIController {
       if (gap < rangeOf(s.move) + 0.2) {
         const contact = s.at + s.startup - s.t; // ước lượng lúc đòn chạm
         const r = this.rng();
-        if (r < c.dodge && me.roomBehind > 0.7) this.stepAt = Math.max(now + 0.001, contact - 0.16 + this.rand(-c.sloppy, 0.06));
-        else if (r < c.dodge + c.block || (r < c.dodge && me.roomBehind <= 0.7)) this.blockTo = contact + 0.28;
+        if (r < c.dodge && me.roomBehind > 1.15) this.stepAt = Math.max(now + 0.001, contact - 0.16 + this.rand(-c.sloppy, 0.06));
+        else if (r < c.dodge + c.block || r < c.dodge) this.blockTo = contact + 0.28;
       }
     }
     if (this.stepAt && now >= this.stepAt) {
@@ -99,31 +103,41 @@ export class AIController {
 
     // --- 3. chủ động ---
     if (now >= this.nextThink && me.canAct) {
-      this.nextThink = now + this.rand(...c.think);
+      const must = now - this.lastAttack >= this.limit; // không để bị phạt thụ động
+      this.nextThink = now + (must ? this.rand(0.3, 0.8) : Math.min(this.rand(...c.think), Math.max(0.3, this.lastAttack + this.limit - now)));
       const cornered = me.roomBehind < 1.1, pressing = opp.roomBehind < 1.4;
-      const must = now - this.lastAttack > 4.5; // không để bị phạt thụ động
       const id = this.chooseAttack(gap);
-      if (id && (must || this.chance(c.attack + (cornered || pressing ? 0.15 : 0)))) return this.attack(it, id, now);
+      if (id && this.chance(must ? 0.6 : c.attack + (cornered || pressing ? 0.15 : 0))) return this.attack(it, id, now);
       if (gap > 2.3 || must) { // áp sát
         if (this.chance(0.35)) it.step = dir;
         this.move(dir, now + this.rand(0.25, 0.55));
-      } else if (cornered) this.move(dir, now + 0.4);
+      } else if (cornered) this.circle(now + 0.7, this.openSide()); // lưng sát vạch: đi vòng ra
       else { // thăm dò: ra vào nhịp chân
         const r = this.rng();
-        if (r < 0.2 && me.roomBehind > 1.6) it.step = -dir;
-        else this.move(r < 0.6 ? dir : r < 0.85 && me.roomBehind > 1.5 ? -dir : 0, now + this.rand(0.15, 0.4));
+        if (r < 0.15 && me.roomBehind > 1.9 && !tired) it.step = -dir;
+        else if (r < 0.5) this.circle(now + this.rand(0.4, 1.1), this.chance(0.5) ? 1 : -1);
+        else this.move(r < 0.75 ? dir : r < 0.9 && me.roomBehind > 1.5 && !tired ? -dir : 0, now + this.rand(0.15, 0.4));
       }
     }
     if (now < this.axisTo) it.axis = this.axis;
+    if (now < this.latTo) it.side = this.lat;
+    if (me.roomBehind < 0.35) { it.side = this.openSide(); if (it.axis === -dir) it.axis = 0; }
     if (it.axis === dir && gap < 1.15) it.axis = 0;
     return it;
   }
 
   move(axis, until) { this.axis = axis; this.axisTo = until; }
+  circle(until, side) { this.lat = side; this.latTo = until; }
+  /** Đi vòng phía nào thì lưng cách vạch xa hơn. */
+  openSide() {
+    const f = this.self, k = f.facing * 0.8, room = (s) => -outBy(f.x + f.fz * k * s, f.z - f.fx * k * s);
+    return room(1) > room(-1) ? 1 : -1;
+  }
 
   attack(it, id, now) {
     it.attack = id;
     this.lastAttack = now;
+    this.limit = this.rand(2.8, 5.5);
     this.axisTo = 0;
     this.nextThink = now + this.rand(...this.cfg.think) + 0.3;
     this.feinting = this.chance(this.cfg.feint);

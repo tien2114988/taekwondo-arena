@@ -1,0 +1,167 @@
+import { describe, it, expect } from 'vitest';
+import { bout, DT } from './helpers.js';
+import { CFG, MOVES, RULES, rangeOf } from '../src/combat/config.js';
+import { outBy, roomTo } from '../src/combat/geometry.js';
+
+const BACK = { step: -1 }, IDS = Object.keys(MOVES);
+/** Đặt hai người cách nhau `gap` theo hướng `ang` quanh điểm (x, z). */
+function place(b, gap, ang, x = 0, z = 0) {
+  const c = Math.cos(ang) * gap / 2, s = Math.sin(ang) * gap / 2;
+  Object.assign(b.chung, { x: x - c, z: z - s }); Object.assign(b.hong, { x: x + c, z: z + s });
+  b.chung.face(b.hong); b.hong.face(b.chung);
+  return b;
+}
+const order = (b) => b.events.map((e) => e.type).filter((t) => ['kalyeo', 'gamjeom', 'kyesok'].includes(t));
+
+describe('sàn đấu bát giác', () => {
+  it('vạch ngoài đúng 8 cạnh, mỗi cạnh cách tâm 4 m', () => {
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4, c = Math.cos(a), s = Math.sin(a);
+      expect(outBy(c * 3.99, s * 3.99)).toBeLessThan(0);
+      expect(outBy(c * 4.01, s * 4.01)).toBeGreaterThan(0);
+      expect(roomTo(0, 0, c, s)).toBeCloseTo(4, 5);
+    }
+  });
+});
+
+describe('di chuyển hai chiều', () => {
+  it('đi vòng: giữ nguyên cự ly, luôn quay mặt vào nhau, đi hết một vòng sân không bị phạt', () => {
+    const b = place(bout(2.4), 2.4, 0);
+    let turned = 0, last = Math.atan2(b.chung.fz, b.chung.fx);
+    for (let i = 0; i < 9 / DT; i++) {
+      b.m.still = b.m.passive.chung = b.m.passive.hong = 0;
+      b.run(DT, { side: 1 }, { side: -1 });
+      const a = Math.atan2(b.chung.fz, b.chung.fx); turned += Math.atan2(Math.sin(a - last), Math.cos(a - last)); last = a;
+    }
+    expect(Math.abs(turned)).toBeGreaterThan(Math.PI * 2);
+    expect(b.chung.gapTo(b.hong)).toBeGreaterThan(2.2);
+    expect(b.chung.gapTo(b.hong)).toBeLessThan(2.8);
+    expect(b.chung.fx * b.hong.fx + b.chung.fz * b.hong.fz).toBeCloseTo(-1, 3);
+    expect(b.count('gamjeom')).toBe(0);
+  });
+  it('mọi đòn đều trúng trong tầm và hụt ngoài tầm, theo cả 8 hướng, cho cả hai bên', () => {
+    for (const id of IDS) for (let i = 0; i < 8; i++) for (const side of ['chung', 'hong']) {
+      const go = (gap) => { const b = place(bout(1.6), gap, (i * Math.PI) / 4 + 0.2); return b.run(1.4, side === 'chung' ? { attack: id } : {}, side === 'hong' ? { attack: id } : {}).count('hit', side); };
+      const r = rangeOf(MOVES[id]);
+      expect(go(r - 0.06), `${id} ${i} ${side} trong tầm`).toBe(1);
+      expect(go(CFG.minGap + 0.02), `${id} ${i} ${side} sát người`).toBe(1);
+      expect(go(r + 0.12), `${id} ${i} ${side} ngoài tầm`).toBe(0);
+    }
+  });
+});
+
+describe('hai người cùng đá', () => {
+  it('đá cùng lúc bằng mọi đòn: cả hai cùng trúng, cùng có điểm', () => {
+    for (const id of IDS) {
+      const b = bout(1.5).run(1.3, { attack: id }, { attack: id });
+      expect([b.count('hit', 'chung'), b.count('hit', 'hong')], id).toEqual([1, 1]);
+    }
+  });
+  it('người này trúng trước thì cú đá đang tung của người kia vẫn đi tiếp', () => {
+    const b = bout(1.5).run(0.1, { attack: 'nhanh' }).run(1.2, {}, { attack: 'nhanh' });
+    expect([b.count('hit', 'chung'), b.count('hit', 'hong')]).toEqual([1, 1]);
+    expect(b.count('both')).toBe(1);
+  });
+  it('mọi cặp đòn đá: tung cùng lúc thì không bên nào mất đòn, trừ khi bị đá cắt chặn hoặc bị đá ngã', () => {
+    const stop = (m) => m.id === 'cat' || (m.spin && m.zone === 'head');
+    const kicks = IDS.filter((id) => id !== 'dam'); // đấm thì hụt được: đối thủ vừa đá vừa nhảy lùi
+    for (const p of kicks) for (const q of kicks) {
+      const b = bout(1.4).run(1.5, { attack: p }, { attack: q }), n = [b.count('hit', 'chung'), b.count('hit', 'hong')], P = MOVES[p], Q = MOVES[q];
+      const [fast, slow] = P.startup <= Q.startup ? [P, Q] : [Q, P];
+      if (!stop(fast) || fast.startup === slow.startup) expect(n, `${p} – ${q}`).toEqual([1, 1]);
+      else expect(n[0] + n[1], `${p} – ${q}`).toBe(1);
+    }
+  });
+  it('đá cắt chặn đứng cú đá tới của đối thủ', () => {
+    const b = bout(1.8).run(1.3, { attack: 'cat' }, { attack: 'tat' });
+    expect([b.count('hit', 'chung'), b.count('hit', 'hong')]).toEqual([1, 0]);
+  });
+  it('đang đá xoay mà bị đá cắt trúng: ngã, bị gam-jeom, không đếm', () => {
+    const b = bout(1.5).run(1.5, { attack: 'cat' }, { attack: 'xoay' });
+    expect(b.m.current.gamjeom.hong).toBe(1);
+    expect(b.m.current.scores.chung).toBe(2 + 1);
+    expect(b.combat.count).toBeNull();
+  });
+});
+
+describe('trọng tài dừng trận', () => {
+  it('lùi chân chạm qua vạch → Kal-yeo, dừng giờ, gam-jeom, về vị trí, Kye-sok', () => {
+    const b = bout(1.6);
+    b.chung.x = -3.2; b.hong.x = -1.4;
+    b.run(0.3, BACK);
+    expect(order(b)).toEqual(['kalyeo']);
+    expect(b.m.current.scores.hong).toBe(0); // chưa ra hiệu phạt thì bảng điểm chưa đổi
+    const t = b.m.current.time;
+    b.run(1);
+    expect(b.m.current).toMatchObject({ gamjeom: { chung: 1, hong: 0 }, scores: { chung: 0, hong: 1 }, time: t, running: false });
+    b.run(3);
+    expect(order(b)).toEqual(['kalyeo', 'gamjeom', 'kyesok']);
+    expect(b.m.current.running).toBe(true);
+    expect(b.m.current.time).toBeLessThan(t);
+    expect(b.chung.outside).toBe(false);
+  });
+  it('đi vòng ra khỏi vạch bên hông cũng bị phạt', () => {
+    const b = place(bout(1.6), 1.6, 0, 0, -3.8).run(0.4, { side: 1 }).run(1);
+    expect(b.m.current.gamjeom.chung).toBe(1);
+  });
+  it('bị đá văng ra vạch vẫn bị phạt; đang dừng trận thì bấm đòn không có tác dụng', () => {
+    const b = bout(1.4);
+    b.hong.x = 3.5; b.chung.x = 2.1;
+    b.run(1, { attack: 'tat' }).run(0.5, { attack: 'tat' }).run(0.5);
+    expect(b.m.current.gamjeom.hong).toBe(1);
+    expect(b.count('hit', 'chung')).toBe(1);
+  });
+  it('10 giây cuối hiệp: ra vạch cho đối thủ 2 điểm', () => {
+    const b = bout(1.6);
+    b.m.current.time = 8;
+    b.chung.x = -3.2; b.hong.x = -1.4;
+    b.run(0.3, BACK).run(1);
+    expect(b.m.current.scores.hong).toBe(2);
+  });
+  it('gam-jeom thứ 5 trong hiệp → thua hiệp sau khi trọng tài ra hiệu', () => {
+    const b = bout(1.6);
+    b.m.current.gamjeom.chung = 4;
+    b.chung.x = -3.2; b.hong.x = -1.4;
+    b.run(0.3, BACK).run(3);
+    expect(b.m.rounds[0]).toMatchObject({ winner: 'hong', reason: 'Chung bị 5 gam-jeom' });
+  });
+  it('đá móc xoay trúng mặt → ngã, dừng giờ, đếm tới 8, không gam-jeom', () => {
+    const b = bout(1.5).run(0.75, { attack: 'xoay_mat' }), t = b.m.current.time;
+    b.run(2.5);
+    expect(b.combat.count.n).toBeGreaterThan(5);
+    expect(b.m.current.time).toBe(t);
+    b.run(3);
+    expect(b.count('kyesok')).toBe(1);
+    expect(b.m.current.gamjeom.hong).toBe(0);
+  });
+});
+
+describe('né tránh trận đấu', () => {
+  const steps = (b, n) => { for (let i = 0; i < n; i++) b.run(0.3, BACK); return b; };
+  it('lùi 2 nhịp thì chưa, nhịp thứ 3 không ra đòn → gam-jeom', () => {
+    expect(steps(bout(1.6, 1.8), 2).count('kalyeo')).toBe(0);
+    const b = steps(bout(1.6, 1.8), 3).run(1);
+    expect(b.m.current.gamjeom.chung).toBe(1);
+  });
+  it('lùi 2 nhịp, đá, rồi lùi tiếp thì không bị phạt', () => {
+    const b = steps(bout(1.6, 2.2), 2).run(0.9, { attack: 'nhanh' });
+    expect(steps(b, 1).count('kalyeo')).toBe(0);
+  });
+  it('đi bộ lùi mãi cũng tính', () => {
+    const b = bout(1.6, 2).run(2.8, { axis: -1 }, { axis: -1 }).run(1);
+    expect(b.count('gamjeom', 'chung')).toBe(1);
+  });
+  it('nhấc chân doạ 4 lần liền → gam-jeom; có đá thật xen vào thì không', () => {
+    const feint = (b) => b.run(0.05, { attack: 'tat' }).run(0.15, { block: true });
+    let b = bout(2.4); for (let i = 0; i < 4; i++) feint(b);
+    expect(b.run(1).m.current.gamjeom.chung).toBe(1);
+    b = bout(2.4); feint(b); feint(b); feint(b); b.run(1, { attack: 'nhanh' }); feint(b);
+    expect(b.count('kalyeo')).toBe(0);
+  });
+  it('cả hai đứng im: Gong-gyeok sau 3 giây, thêm 3 giây thì dừng trận phạt cả hai', () => {
+    const b = bout(2.4).run(3.05);
+    expect(b.count('gonggyeok')).toBe(1);
+    b.run(4);
+    expect(b.m.current.gamjeom).toEqual({ chung: 1, hong: 1 });
+  });
+});

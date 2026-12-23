@@ -48,7 +48,7 @@ const skeleton = new THREE.Skeleton(names.map((n) => bones[n]), names.map((n) =>
 
 /* ---------- 2. lưới ---------- */
 const inBox = (p, [a, b]) => p.every((v, i) => v > a[i] && v < b[i]);
-function build(parts, name, mat, meshes = []) {
+function build(parts, name, mat, meshes = [], cover = parts) { // cover: các mảnh che lên lưới người (da dưới mũ vẫn giữ vì có lúc bỏ mũ)
   const out = { p: [], n: [], c: [], si: [], sw: [], f: [] };
   const weigh = (w0) => {
     const w = Object.entries(w0).filter(([, v]) => v > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((a, [, v]) => a + v, 0);
@@ -58,8 +58,8 @@ function build(parts, name, mat, meshes = []) {
   };
   const near = (p, list) => { let d = 1; for (const o of list) if (inBox(p, o.box)) d = Math.min(d, o.sdf(p)); return d; };
   for (const m of meshes) { // lưới người có sẵn: bỏ phần chìm trong quần áo, tối dần ở mép vải
-    const id0 = out.p.length / 3, hid = m.v.map((p) => near(p, parts) < -0.004);
-    m.v.forEach((p, i) => { const ao = 1 - 0.45 * clamp((0.03 - near(add(p, m.n[i], 0.02), parts)) / 0.03); out.p.push(...p); out.n.push(...m.n[i]); out.c.push(...m.col(i).map((v) => Math.round(clamp(v * ao) * 255))); weigh(m.w(p)); });
+    const id0 = out.p.length / 3, hid = m.v.map((p) => near(p, cover) < -0.004);
+    m.v.forEach((p, i) => { const ao = 1 - 0.45 * clamp((0.03 - near(add(p, m.n[i], 0.02), cover)) / 0.03); out.p.push(...p); out.n.push(...m.n[i]); out.c.push(...m.col(i).map((v) => Math.round(clamp(v * ao) * 255))); weigh(m.w(p)); });
     for (const t of m.f) if (!t.every((i) => hid[i])) out.f.push(...t.map((i) => i + id0));
   }
   parts.forEach((part, pi) => {
@@ -90,7 +90,7 @@ function build(parts, name, mat, meshes = []) {
   return mesh;
 }
 const root = new THREE.Group(); root.name = 'fighter'; root.add(bones.Hips);
-root.add(build(FIGHTER, 'body', 'body'), build(FIGHTER, 'armor', 'armor'), build(FIGHTER, 'skin', 'skin', HUMAN.fighter), build(REFEREE, 'referee', undefined, HUMAN.referee));
+root.add(build(FIGHTER, 'body', 'body'), build(FIGHTER, 'armor', 'armor'), build(FIGHTER, 'helmet', 'helmet'), build(FIGHTER, 'hair', 'hair', HUMAN.hair, []), build(FIGHTER, 'skin', 'skin', HUMAN.fighter, FIGHTER.filter((p) => p.mat !== 'helmet')), build(REFEREE, 'referee', undefined, HUMAN.referee));
 
 /* ---------- 3. clip Mixamo: chỉ giữ xoay + độ cao hông, 20 fps ---------- */
 const clips = [], hipScale = J.Hips[1] / 99.8;
