@@ -1,12 +1,16 @@
-/** Năm bài tập lùi nhịp – phản đòn. Đối thủ (HONG) chạy theo kịch bản. */
+/** Các bài tập: ba bài phản đòn (đối thủ HONG chạy theo kịch bản), rồi từng đòn một. Số trong bài = số trên nút. */
 const NEED = 3; // số lần làm đúng để Đạt
+const both = (id) => (m, n) => m.id === id + (n % 2 ? '_mat' : ''), odd = (n) => n % 2 === 1;
 
 export const LESSONS = [
-  { title: 'Lùi 1 nhịp, đá trả', text: 'Đối thủ đá 1 cú. Lùi 1 nhịp cho hụt rồi bấm ĐÁ ngay.', kicks: ['tat'], gap: 1.6, answer: (m) => /^(tat|nhanh)$/.test(m.id), btn: 'da' },
-  { title: 'Lùi 2 nhịp, đá mặt', text: 'Đối thủ đá liên hoàn 2 cú. Lùi 2 nhịp, kéo cần lên rồi ĐÁ vào MẶT.', kicks: ['tat', 'tat'], gap: 1.6, answer: (m) => m.zone === 'head' && !m.spin, btn: 'da', head: () => true },
-  { title: 'Lùi rồi đá xoay', text: 'Đối thủ lao vào đá mặt. Lùi 1 nhịp rồi XOAY vào giáp.', kicks: ['tat_mat'], gap: 2.0, answer: (m) => m.id === 'xoay', btn: 'xoay' },
-  { title: 'Áp sát, đỡ rồi đấm', text: 'Bước vào thật gần, giữ ĐỠ rồi bấm ĐÁ để ĐẤM vào giáp.', kicks: [], answer: (m) => m.id === 'dam', btn: 'da', hold: 'do' },
-  { title: 'Chân trước: cắt và móc', text: 'CẮT vào giáp, rồi kéo cần lên và CẮT để MÓC vào mặt. Luân phiên.', kicks: [], answer: (m, n) => m.id === (n % 2 ? 'moc' : 'cat'), btn: 'cat', need: 4, head: (n) => n % 2 === 1 },
+  { title: 'Lùi 1 nhịp, đá trả', text: 'Đối thủ đá 1 cú. Lùi 1 nhịp cho hụt rồi đá vòng cầu ngay (nút 1 hoặc 2).', kicks: ['tat'], gap: 1.6, answer: (m) => /^(tat|nhanh)$/.test(m.id), btn: 'sau' },
+  { title: 'Lùi 2 nhịp, đá mặt', text: 'Đối thủ đá liên hoàn 2 cú. Lùi 2 nhịp, giữ LÊN rồi bấm 2 để đá vào MẶT.', kicks: ['tat', 'tat'], gap: 1.6, answer: (m) => m.zone === 'head' && !m.spin, btn: 'sau', head: () => true },
+  { title: 'Lùi rồi đá lái', text: 'Đối thủ lao vào đá mặt. Lùi 1 nhịp rồi bấm 7 (lái) vào bụng.', kicks: ['tat_mat'], gap: 2.0, answer: (m) => m.id === 'lai', btn: 'lai' },
+  { title: 'Áp sát, đẩy rồi đá', text: 'Bấm 6 để lao vào, bấm 6 lần nữa để đẩy, rồi đá ngay bằng nút 1 hoặc 2.', kicks: [], answer: (m, n, pushed) => pushed && m.kind === 'kick', btn: 'day', why: 'Đẩy ra trước rồi mới đá' },
+  { title: 'Áp sát: đấm và tạt', text: 'Bấm 6 để lao vào sát. Bấm 5 đấm bụng, lần sau giữ LÊN bấm 1 để tạt mặt. Luân phiên.', kicks: [], answer: (m, n) => m.id === (n % 2 ? 'ap_mat' : 'dam'), btn: (n) => (n % 2 ? 'truoc' : 'dam'), need: 4, head: odd },
+  { title: 'Đạp và chẻ', text: 'Bấm 3 để đạp vào bụng, giữ LÊN rồi bấm 3 để chẻ xuống mặt. Luân phiên.', kicks: [], answer: (m, n) => (n % 2 ? /^che/ : /^dap/).test(m.id), btn: 'che', need: 4, head: odd },
+  { title: 'Tuýt', text: 'Bấm 4 để tuýt bụng, giữ LÊN rồi bấm 4 để tuýt mặt. Luân phiên.', kicks: [], answer: both('tuyt'), btn: 'tuyt', need: 4, head: odd },
+  { title: 'Xoay 360', text: 'Đứng xa một chút. Bấm 8 để xoay 360 vào bụng, giữ LÊN rồi bấm 8 để đá mặt.', kicks: [], answer: both('xoay'), btn: 'xoay', need: 4, head: odd },
 ];
 
 export class Training {
@@ -25,11 +29,11 @@ export class Training {
     this.show();
   }
 
-  rest(t) { this.wait = t; this.kick = -1; this.dodged = 0; this.perfect = false; this.window = 0; }
+  rest(t) { this.wait = t; this.kick = -1; this.dodged = 0; this.perfect = false; this.window = 0; this.pushed = false; }
 
   show(cue = '') {
     const l = this.lesson;
-    this.hud.lesson({ n: this.i + 1, title: l.title, text: l.text, ok: this.ok, need: this.need, cue, btn: this.done ? null : l.btn, head: !!l.head?.(this.ok), hold: this.done ? null : l.hold });
+    this.hud.lesson({ n: this.i + 1, title: l.title, text: l.text, ok: this.ok, need: this.need, cue, btn: this.done ? null : l.btn.call ? l.btn(this.ok) : l.btn, head: !!l.head?.(this.ok) });
   }
 
   /** Ý định của đối thủ kịch bản. */
@@ -61,6 +65,7 @@ export class Training {
   onEvent(e) {
     if (this.done) return;
     const l = this.lesson, need = l.kicks.length;
+    if (e.type === 'push' && e.side === 'chung') this.pushed = true;
     if (e.type === 'dodge' && e.side === 'chung') {
       this.dodged++;
       this.perfect ||= e.perfect;
@@ -69,7 +74,7 @@ export class Training {
     else if (e.type === 'whiff' && e.side === 'hong' && !e.dodged) this.fail('Lùi sớm hoặc đứng quá xa. Đợi đối thủ đá rồi mới lùi');
     else if (e.type === 'hit' && e.side === 'chung') {
       if (this.dodged < need) return this.fail('Né đủ nhịp rồi hãy đá');
-      if (!l.answer(e.move, this.ok)) return this.fail('Chưa đúng đòn của bài này');
+      if (!l.answer(e.move, this.ok, this.pushed)) return this.fail(l.why || 'Chưa đúng đòn của bài này');
       if (need && !e.counter) return this.fail('Chậm quá. Đá ngay khi đối thủ còn đang hạ chân');
       this.ok++;
       this.hud.callout(this.perfect || !need ? 'CHUẨN!' : 'ĐẠT!', 'chung');

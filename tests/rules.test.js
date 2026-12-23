@@ -3,7 +3,7 @@ import { bout, DT } from './helpers.js';
 import { CFG, MOVES, RULES, rangeOf } from '../src/combat/config.js';
 import { outBy, roomTo } from '../src/combat/geometry.js';
 
-const BACK = { step: -1 }, IDS = Object.keys(MOVES);
+const BACK = { step: -1 }, IDS = Object.keys(MOVES).filter((id) => id !== 'day'); // đẩy có test riêng
 /** Đặt hai người cách nhau `gap` theo hướng `ang` quanh điểm (x, z). */
 function place(b, gap, ang, x = 0, z = 0) {
   const c = Math.cos(ang) * gap / 2, s = Math.sin(ang) * gap / 2;
@@ -53,7 +53,7 @@ describe('di chuyển hai chiều', () => {
 describe('hai người cùng đá', () => {
   it('đá cùng lúc bằng mọi đòn: cả hai cùng trúng, cùng có điểm', () => {
     for (const id of IDS) {
-      const b = bout(1.5).run(1.3, { attack: id }, { attack: id });
+      const b = bout(Math.min(1.5, rangeOf(MOVES[id]) - 0.1)).run(1.3, { attack: id }, { attack: id });
       expect([b.count('hit', 'chung'), b.count('hit', 'hong')], id).toEqual([1, 1]);
     }
   });
@@ -62,22 +62,22 @@ describe('hai người cùng đá', () => {
     expect([b.count('hit', 'chung'), b.count('hit', 'hong')]).toEqual([1, 1]);
     expect(b.count('both')).toBe(1);
   });
-  it('mọi cặp đòn đá: tung cùng lúc thì không bên nào mất đòn, trừ khi bị đá cắt chặn hoặc bị đá ngã', () => {
-    const stop = (m) => m.id === 'cat' || (m.spin && m.zone === 'head');
-    const kicks = IDS.filter((id) => id !== 'dam'); // đấm thì hụt được: đối thủ vừa đá vừa nhảy lùi
+  it('mọi cặp đòn đá: tung cùng lúc thì không bên nào mất đòn, trừ khi bị đạp chặn hoặc bị đá ngã', () => {
+    const stop = (m) => /^dap/.test(m.id) || (m.spin && m.zone === 'head');
+    const kicks = IDS.filter((id) => !/^(dam|ap)/.test(id)); // đấm và tạt áp sát thì hụt được: đối thủ vừa đá vừa nhảy lùi
     for (const p of kicks) for (const q of kicks) {
-      const b = bout(1.4).run(1.5, { attack: p }, { attack: q }), n = [b.count('hit', 'chung'), b.count('hit', 'hong')], P = MOVES[p], Q = MOVES[q];
+      const b = bout(Math.min(1.4, rangeOf(MOVES[p]) - 0.1, rangeOf(MOVES[q]) - 0.1)).run(1.5, { attack: p }, { attack: q }), n = [b.count('hit', 'chung'), b.count('hit', 'hong')], P = MOVES[p], Q = MOVES[q];
       const [fast, slow] = P.startup <= Q.startup ? [P, Q] : [Q, P];
       if (!stop(fast) || fast.startup === slow.startup) expect(n, `${p} – ${q}`).toEqual([1, 1]);
       else expect(n[0] + n[1], `${p} – ${q}`).toBe(1);
     }
   });
-  it('đá cắt chặn đứng cú đá tới của đối thủ', () => {
-    const b = bout(1.8).run(1.3, { attack: 'cat' }, { attack: 'tat' });
+  it('cú đạp chặn đứng cú đá tới của đối thủ', () => {
+    const b = bout(1.8).run(1.3, { attack: 'dap' }, { attack: 'tat' });
     expect([b.count('hit', 'chung'), b.count('hit', 'hong')]).toEqual([1, 0]);
   });
-  it('đang đá xoay mà bị đá cắt trúng: ngã, bị gam-jeom, không đếm', () => {
-    const b = bout(1.5).run(1.5, { attack: 'cat' }, { attack: 'xoay' });
+  it('đang xoay mà bị đạp trúng: ngã, bị gam-jeom, không đếm', () => {
+    const b = bout(1.5).run(1.5, { attack: 'dap' }, { attack: 'xoay' });
     expect(b.m.current.gamjeom.hong).toBe(1);
     expect(b.m.current.scores.chung).toBe(2 + 1);
     expect(b.combat.count).toBeNull();
@@ -125,8 +125,8 @@ describe('trọng tài dừng trận', () => {
     b.run(0.3, BACK).run(3);
     expect(b.m.rounds[0]).toMatchObject({ winner: 'hong', reason: 'Chung bị 5 gam-jeom' });
   });
-  it('đá móc xoay trúng mặt → ngã, dừng giờ, đếm tới 8, không gam-jeom', () => {
-    const b = bout(1.5).run(0.75, { attack: 'xoay_mat' }), t = b.m.current.time;
+  it('xoay 360 trúng mặt → ngã, dừng giờ, đếm tới 8, không gam-jeom', () => {
+    const b = bout(1.5).run(0.85, { attack: 'xoay_mat' }), t = b.m.current.time;
     b.run(2.5);
     expect(b.combat.count.n).toBeGreaterThan(5);
     expect(b.m.current.time).toBe(t);
@@ -158,10 +158,46 @@ describe('né tránh trận đấu', () => {
     b = bout(2.4); feint(b); feint(b); feint(b); b.run(1, { attack: 'nhanh' }); feint(b);
     expect(b.count('kalyeo')).toBe(0);
   });
-  it('cả hai đứng im: Gong-gyeok sau 3 giây, thêm 3 giây thì dừng trận phạt cả hai', () => {
+  it('cả hai đứng im: Gong-gyeok sau 3 giây, đủ 5 giây thì dừng trận phạt cả hai', () => {
     const b = bout(2.4).run(3.05);
     expect(b.count('gonggyeok')).toBe(1);
     b.run(4);
     expect(b.m.current.gamjeom).toEqual({ chung: 1, hong: 1 });
+  });
+});
+
+describe('luật 5 giây', () => {
+  it('5 giây không ra đòn thì bị trừ điểm dù đối thủ vẫn đánh; ra đòn thì đếm lại', () => {
+    const go = (hongIt) => { const b = bout(2.4); for (let i = 0; i < 11; i++) { b.m.current.time = 60; b.run(0.5, i % 4 ? {} : { attack: 'nhanh' }, hongIt(i)); if (b.count('kalyeo')) break; } return b.run(1); };
+    const lazy = go(() => ({ block: true }));
+    expect(lazy.m.current.gamjeom).toEqual({ chung: 0, hong: 1 });
+    expect(lazy.events.find((e) => e.type === 'gamjeom').side).toBe('hong');
+    expect(go((i) => (i % 4 === 2 ? { attack: 'nhanh' } : { block: true })).m.current.gamjeom.hong).toBe(0);
+  });
+  it('đẩy không tính là ra đòn', () => {
+    const b = bout(0.9).run(0.4, { attack: 'day' });
+    expect(b.m.passive.chung).toBeGreaterThan(0.35);
+  });
+});
+
+describe('lỗi khi đẩy', () => {
+  it('đẩy đối thủ ra vạch → người đẩy bị phạt', () => {
+    const b = bout(0.9); b.hong.x = 3.4; b.chung.x = 2.5;
+    b.run(0.6, { attack: 'day' }).run(1);
+    expect(b.m.current.gamjeom).toEqual({ chung: 1, hong: 0 });
+  });
+  it('đẩy lúc đối thủ đang đá → người đẩy bị phạt', () => {
+    const b = bout(0.9).run(0.02, {}, { attack: 'tat' }).run(0.3, { attack: 'day' }).run(1.2);
+    expect(b.m.current.gamjeom).toEqual({ chung: 1, hong: 0 });
+  });
+  it('đẩy hai lần liền → bị phạt', () => {
+    const b = bout(0.9).run(0.8, { attack: 'day' }); b.hong.x = b.chung.x + 0.9; b.hong.z = b.chung.z;
+    b.run(0.4, { attack: 'day' }).run(1.2);
+    expect(b.m.current.gamjeom.chung).toBe(1);
+  });
+  it('10 giây cuối: lỗi đẩy chỉ cho đối thủ 1 điểm, khác với lỗi ra vạch', () => {
+    const b = bout(0.9).run(0.02, {}, { attack: 'tat' }); b.m.current.time = 8;
+    b.run(0.3, { attack: 'day' }).run(1.2);
+    expect(b.m.current.scores.hong).toBe(1);
   });
 });

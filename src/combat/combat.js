@@ -113,7 +113,7 @@ export class Combat {
     if (this.training || this.halted) return;
     this.clinch(dt, chung, hong);
 
-    const p = trackPassive(m, dt, { chung: chung.state === 'attack', hong: hong.state === 'attack' }, { chung: -chung.evade, hong: -hong.evade });
+    const p = trackPassive(m, dt, { chung: this.active(chung), hong: this.active(hong) }, { chung: -chung.evade, hong: -hong.evade });
     if (p === 'gonggyeok') { this.hud.announce('GONG-GYEOK!', 'Tấn công đi, sắp bị phạt', 1100); this.onEvent({ type: 'gonggyeok' }); sfx.whistle(); }
     else if (p) this.halt(p);
     for (const f of [chung, hong]) this.hud.passive(f.side, RULES.passiveLimit - m.passive[f.side], f.evade > RULES.evadeWarn);
@@ -121,21 +121,24 @@ export class Combat {
     if (m.current.time <= 0) this.endRound();
   }
 
+  /** Đẩy không phải là ra đòn. */
+  active(f) { return f.state === 'attack' && f.move.kind !== 'push'; }
+
   /** Lỗi thấy ngay trên sàn: ra vạch, lùi né, nhấc chân doạ. */
   fouls() {
-    const bad = [];
-    for (const f of [this.f.chung, this.f.hong]) {
-      const reason = f.outside && f.canBeHit ? 'Ra khỏi vạch'
-        : this.training ? null : f.evade >= RULES.evadeLimit ? 'Lùi né 3 nhịp, không ra đòn'
-          : f.feints >= RULES.feintLimit ? `Nhấc chân doạ ${RULES.feintLimit} lần` : null;
-      if (reason) bad.push({ side: f.side, reason });
+    const bad = [], { chung, hong } = this.f;
+    for (const [f, o] of [[chung, hong], [hong, chung]]) {
+      if (f.outside && f.canBeHit) bad.push(f.clock - f.shovedAt < RULES.pushOut ? { side: o.side, reason: 'Đẩy đối thủ ra vạch', minor: true } : { side: f.side, reason: 'Ra khỏi vạch' });
+      else if (this.training) continue;
+      else if (f.evade >= RULES.evadeLimit) bad.push({ side: f.side, reason: 'Lùi né 3 nhịp, không ra đòn' });
+      else if (f.feints >= RULES.feintLimit) bad.push({ side: f.side, reason: `Nhấc chân doạ ${RULES.feintLimit} lần`, minor: true });
     }
     if (bad.length) this.halt(bad);
   }
 
   /** Ôm sát không đánh: trọng tài tách hai người, không phạt ai. */
   clinch(dt, a, b) {
-    const tied = a.gapTo(b) < CFG.minGap + 0.12 && a.state !== 'attack' && b.state !== 'attack';
+    const tied = a.gapTo(b) < CFG.clinch && a.state !== 'attack' && b.state !== 'attack';
     this.clinchT = tied ? this.clinchT + dt : 0;
     if (this.clinchT >= RULES.clinchTime) this.halt([], 'Tách ra');
   }
@@ -143,7 +146,7 @@ export class Combat {
   /* ---------------------------------------------- trọng tài dừng trận */
   /**
    * Kal-yeo: dừng giờ, hai người về vị trí → (nếu có lỗi) trọng tài chỉ người phạm, hô gam-jeom → Kye-sok.
-   * @param {{side:string, reason:string}[]} offences
+   * @param {{side:string, reason:string, minor?:boolean}[]} offences minor = không nhân đôi điểm ở 10 giây cuối
    */
   halt(offences, sub = 'Dừng giờ') {
     const { chung, hong } = this.f, mid = [(chung.x + hong.x) / 2, (chung.z + hong.z) / 2];
@@ -162,6 +165,7 @@ export class Combat {
     for (const f of [chung, hong]) {
       f.buffered = f.queued = null;
       f.evade = f.feints = 0;
+      f.shoves = [];
       f.mark = { x: x - f.fx * g, z: z - f.fz * g };
     }
   }
@@ -171,7 +175,7 @@ export class Combat {
     h.t += dt;
     if (!h.said && h.t >= RULES.kalyeoTime) {
       h.said = true;
-      if (!this.training) this.penalty(h.offences.filter(() => !m.current.winner).map((o) => awardGamJeom(m, o.side, o.reason)));
+      if (!this.training) this.penalty(h.offences.filter(() => !m.current.winner).map((o) => awardGamJeom(m, o.side, o.reason, !o.minor)));
     }
     if (h.t < RULES.kalyeoTime + (h.offences.length && !this.training ? RULES.signalTime : 0.2)) return;
     if (m.current.winner) { this.halted = null; this.endRound(); } else this.resume(h.t);
@@ -184,7 +188,7 @@ export class Combat {
     chung.mark = hong.mark = null;
     this.halted = this.count = null;
     this.match.current.running = true;
-    this.match.still = 0;
+    this.match.still = this.match.passive.chung = this.match.passive.hong = 0;
     this.hud.announce('KYE-SOK!', '', 600);
     this.onEvent({ type: 'kyesok' });
     sfx.whistle();
@@ -211,7 +215,9 @@ export class Combat {
   land(att, def, hit) {
     const m = this.match, move = hit.move, fx = this.fx;
     att.struck = true;
+    const attacking = def.phase === 'active' || (def.phase === 'startup' && def.t > def.startup * 0.35 && def.move.kind === 'kick');
     const st = m.stats[att.side], out = def.receiveHit(move, att);
+    if (out === 'shoved') return this.shove(att, def, hit, attacking);
 
     if (out === 'blocked') {
       m.stats[def.side].blocked++;
@@ -250,8 +256,23 @@ export class Combat {
     this.onEvent({ type: 'hit', side: att.side, move, counter: hit.counter, points: pts });
   }
 
+  /** Đẩy ở thế áp sát: được đẩy một cái rồi tách ra. Đẩy lúc đối thủ đang đá, hoặc đẩy liên tục, là lỗi. */
+  shove(att, def, hit, attacking) {
+    def.shovedAt = def.clock;
+    att.shoves = [...att.shoves.filter((t) => att.clock - t < RULES.pushAgain), att.clock];
+    this.fx.sparks(hit.x, hit.y, hit.z, 0x9fd0ff, 5);
+    this.fx.shake(0.1);
+    this.fx.buzz(def.side, 20);
+    sfx.block();
+    this.onEvent({ type: 'push', side: att.side });
+    if (this.training) return;
+    if (attacking) this.halt([{ side: att.side, reason: 'Đẩy khi đối thủ đang ra đòn', minor: true }]);
+    else if (att.shoves.length > 1) this.halt([{ side: att.side, reason: 'Đẩy liên tục, không tách ra', minor: true }]);
+  }
+
   /** Ngã vì cú đá mạnh thì đếm; đang xoay mà bị đạp ngã thì là lỗi ngã (gam-jeom), không phải đếm. */
   knockdown(out, def) {
+    if (out === 'fall' && def.scoredSpin) { this.halt([], 'Ngã sau khi ăn điểm đòn xoay, không phạt'); return; }
     if (out === 'fall') { this.halt([{ side: def.side, reason: 'Ngã xuống sàn' }]); return; }
     this.count = { t: 0, n: 0 };
     this.match.current.running = false;

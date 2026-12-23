@@ -4,7 +4,7 @@
  * Công bằng: AI chỉ thấy đòn của người chơi qua "ảnh chụp" trễ `react` giây —
  * không đọc nút bấm, và đòn khởi động nhanh hơn phản xạ thì nó không kịp né.
  */
-import { MOVES, PICK, rangeOf } from '../combat/config.js';
+import { CFG, RULES, MOVES, PICK, rangeOf } from '../combat/config.js';
 import { outBy } from '../combat/geometry.js';
 
 export const AI_PRESETS = {
@@ -41,7 +41,7 @@ export class AIController {
     this.latTo = 0;
     this.nextThink = 1;
     this.lastAttack = 0;
-    this.limit = this.rand(1.5, 4);
+    this.limit = this.rand(1.5, 3);
     this.chain = 0;
     this.chainNo = -1;
     this.feinting = false;
@@ -70,7 +70,7 @@ export class AIController {
     if (me.state === 'attack') return this.duringAttack(it, now);
     if (me.state === 'hit' || (me.struck && this.lastLanded !== me.attackNo)) { // vừa có điểm → tách ra lấy lại nhịp
       this.lastLanded = me.attackNo;
-      if (now - this.lastAttack < 4) this.nextThink = Math.max(this.nextThink, now + this.rand(...c.think) * 0.8);
+      this.nextThink = Math.max(now + 0.25, Math.min(now + this.rand(...c.think) * 0.8, this.lastAttack + this.limit + 0.6)); // đừng để quá luật 5 giây
       if (me.roomBehind > 1.8 && !tired) this.move(-dir, now + this.rand(0.2, 0.5));
     }
 
@@ -104,10 +104,10 @@ export class AIController {
     // --- 3. chủ động ---
     if (now >= this.nextThink && me.canAct) {
       const must = now - this.lastAttack >= this.limit; // không để bị phạt thụ động
-      this.nextThink = now + (must ? this.rand(0.3, 0.8) : Math.min(this.rand(...c.think), Math.max(0.3, this.lastAttack + this.limit - now)));
+      this.nextThink = now + (must ? this.rand(0.1, 0.35) : Math.min(this.rand(...c.think), Math.max(0.3, this.lastAttack + this.limit - now)));
       const cornered = me.roomBehind < 1.1, pressing = opp.roomBehind < 1.4;
-      const id = this.chooseAttack(gap);
-      if (id && this.chance(must ? 0.6 : c.attack + (cornered || pressing ? 0.15 : 0))) return this.attack(it, id, now);
+      const id = gap < CFG.clinch ? this.chooseClose(opp) : this.chooseAttack(gap);
+      if (id && this.chance(must ? 0.9 : gap < CFG.clinch ? 0.7 : c.attack + (cornered || pressing ? 0.15 : 0))) return this.attack(it, id, now);
       if (gap > 2.3 || must) { // áp sát
         if (this.chance(0.35)) it.step = dir;
         this.move(dir, now + this.rand(0.25, 0.55));
@@ -136,10 +136,10 @@ export class AIController {
 
   attack(it, id, now) {
     it.attack = id;
-    this.lastAttack = now;
-    this.limit = this.rand(2.8, 5.5);
+    if (id !== 'day') this.lastAttack = now; // đẩy không tính là ra đòn
+    this.limit = this.rand(1.5, 2.8);
     this.axisTo = 0;
-    this.nextThink = now + this.rand(...this.cfg.think) + 0.3;
+    this.nextThink = now + (id === 'day' ? 0.3 : this.rand(...this.cfg.think) + 0.3); // lao vào sát rồi thì ra tay ngay
     this.feinting = this.chance(this.cfg.feint);
     this.chain = !this.feinting && /^(tat|nhanh)/.test(id) && this.chance(this.cfg.combo[0])
       ? 1 + Math.floor(this.rng() * (this.cfg.combo[1] - 1)) : 0;
@@ -150,6 +150,10 @@ export class AIController {
   duringAttack(it, now) {
     const me = this.self;
     this.nextThink = Math.max(this.nextThink, now + 0.12);
+    if (me.move.id === 'day') { // đẩy xong đá theo
+      if (me.phase === 'active' && me.attackNo !== this.chainNo) { this.chainNo = me.attackNo; if (this.chance(0.6)) { it.attack = 'sau'; it.head = this.chance(this.cfg.head); this.lastAttack = now; } }
+      return it;
+    }
     if (this.feinting && me.t > me.startup * 0.3) { // nhấc chân rồi rút về để dụ lùi
       this.feinting = false;
       this.nextThink = now + 0.25;
@@ -162,14 +166,22 @@ export class AIController {
     return it;
   }
 
+  /** Đang áp sát: đẩy ra, đấm hoặc tạt. Không đẩy lúc đối thủ đang đá, không đẩy hai lần liền (lỗi). */
+  chooseClose(opp) {
+    const me = this.self, L = [['dam', 1], ['ap', 1], ['ap_mat', 2 * this.cfg.head]];
+    if (opp.canAct && !me.shoves.some((t) => me.clock - t < RULES.pushAgain + 0.3) && opp.roomBehind > 1.2) L.push(['day', 1.4]);
+    return this.pick(L);
+  }
+
   chooseAttack(gap) {
     const c = this.cfg, L = [];
     const add = (id, w, slack = 0.15) => { if (gap <= rangeOf(MOVES[id]) - slack) L.push([id, w]); };
     if (gap < 1.4) add('dam', 0.7, 0);
+    if (gap < 1.7) L.push(['day', 1]); // lao vào áp sát
     const near = gap < PICK.front; // cùng cách chọn chân với người chơi
-    add(near ? 'nhanh' : 'tat', 2); add('cat', 1);
-    add(near ? 'nhanh_mat' : 'tat_mat', 2.6 * c.head); if (gap < PICK.che + 0.2) add('che', 1.4 * c.head); add('moc', 0.8 * c.head);
-    add('xoay', 1.5 * c.spin); add('xoay_mat', 0.8 * c.spin);
+    add(near ? 'nhanh' : 'tat', 2); add(near ? 'dap' : 'dap_sau', 1);
+    add(near ? 'nhanh_mat' : 'tat_mat', 2.6 * c.head); add(near ? 'che_truoc' : 'che_sau', 1.2 * c.head); add('tuyt', 0.5); add('tuyt_mat', 0.8 * c.head);
+    add('lai', 1.5 * c.spin); add('lai_mat', 0.4 * c.spin); add('xoay', 0.9 * c.spin, 0.4); add('xoay_mat', 0.6 * c.spin, 0.4);
     return L.length ? this.pick(L) : null;
   }
 
@@ -178,7 +190,7 @@ export class AIController {
     const add = (id, w) => { if (gap <= rangeOf(MOVES[id]) - 0.05) L.push([id, w]); };
     if (gap < 1.4) add('dam', 0.6);
     const near = gap < PICK.front;
-    add(near ? 'nhanh' : 'tat', 2); add('cat', 0.6); add(near ? 'nhanh_mat' : 'tat_mat', 3 * c.head); add('xoay', 2 * c.spin);
+    add(near ? 'nhanh' : 'tat', 2); add(near ? 'dap' : 'dap_sau', 0.6); add(near ? 'nhanh_mat' : 'tat_mat', 3 * c.head); add('lai', 2 * c.spin);
     return L.length ? this.pick(L) : null;
   }
 }

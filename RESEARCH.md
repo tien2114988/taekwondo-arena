@@ -57,6 +57,14 @@ Hai trận xem thêm (chỉ xem): [chung kết nam −54kg VĐTG 2025](https://w
 - Sau mỗi pha đổi đòn hai người hay ôm sát, trọng tài chen vào tách ra ngay → game: `clinchTime`.
 - Trọng tài mặc áo trắng, cà vạt đỏ sẫm, quần và giày trắng.
 
+### 1.7 Bổ sung 23/12/2026: luật 5 giây, đẩy, tên đòn
+- **Luật 5 giây.** Luật WTF hiệu lực 24/6/2017: hai bên không đánh 5 giây thì trọng tài hô "Fight", 10 giây sau vẫn không đánh thì gam-jeom. [Giải Professional Taekwondo League](https://viapzrpkytodeklwezcq.supabase.co/storage/v1/object/public/public-files/Official%20Rules%20&%20Regulations%20Professional%20Taekwondo%20League.pdf): 5 giây không vào đánh thì "Fight" rồi phạt.
+  [Luật WT 1/11/2026](https://www.taekwondobond.nl/wp-content/uploads/WT-Competition-Rules-and-Interpretation-November-1-2026.pdf), Điều 14: 3 giây thì "Gong-gyeok", thêm 3 giây thì phạt. → Game: một người 5 giây không ra đòn là gam-jeom; cả hai đứng im thì nhắc ở giây thứ 3, phạt ở giây thứ 5.
+- **Đẩy** được phép khi áp sát nếu tách ra ngay; phạt khi đẩy đối thủ ra vạch, đẩy lúc đối thủ đang đá, đẩy liên tục. Ngã sau khi ăn điểm đòn xoay thì không phạt.
+- 10 giây cuối chỉ ra vạch, ngã, né tránh mới cho đối thủ 2 điểm.
+- **Tên đòn:** vòng cầu = dollyo chagi, chẻ = naeryo chagi, tuýt = biteureo chagi ([mô tả](https://www.taekwondopreschool.com/twisting_kick.html), [video](https://www.youtube.com/watch?v=wuFrOhw35CA)), lái = dwi chagi ([video](https://www.youtube.com/watch?v=EDgDyGmmYCw)), xoay 360 = dolgae chagi ([video](https://www.youtube.com/watch?v=NMICZNCv4hE)).
+- **Thế thủ** xem lại chung kết −68 kg Paris: người thẳng, gối gần thẳng, tay thấp; đi thì chân trụ duỗi thẳng. Trọng tài mặc sơ mi trắng, cà vạt đỏ, quần sẫm.
+
 ---
 
 ## 2. Quan sát 3 trận WT thật (YouTube — chỉ xem)
@@ -186,7 +194,7 @@ Tần suất đòn trong các nghiên cứu đã đọc:
 - Đá tạt 63–73% tổng số đòn; đá cắt/đạp 7–9%; đá xoay sau khoảng 8%; chẻ 3–9% (PMC6914813, core.ac.uk/download/328026417.pdf).
 - Giải Grand Prix Muju 2025: đá tạt nhiều nhất, sau đó là đá cắt.
 
-→ ĐÁ là nút lớn nhất và tự chọn chân; CẮT và XOAY mỗi thứ một nút; đấm, chẻ, móc gộp vào tổ hợp vì ít dùng.
+→ (cũ) gộp còn 4 nút. Từ 23/12 mỗi đòn một nút đánh số, xem COMBAT.md.
 
 ## 7. Bổ sung 23/12/2026 (lần 2) — luật phạt, màn vào sân, đồ hoạ truyền hình
 Luật:

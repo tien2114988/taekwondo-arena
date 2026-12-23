@@ -6,7 +6,7 @@ import { MOVES, RULES } from '../combat/config.js';
 import { LESSONS } from '../ai/training.js';
 import { settings, setSetting } from '../core/settings.js';
 
-const kbd = (s) => s.split(' ').map((k) => `<kbd>${k}</kbd>`).join('');
+const kbd = (s) => s.split(' ').map((k) => (k === '…' ? k : `<kbd>${k}</kbd>`)).join('');
 const row = (...c) => `<tr>${c.map((x) => `<td>${x}</td>`).join('')}</tr>`;
 const btn = (act, label, cls = '') => `<button class="btn ${cls}" data-act="${act}">${label}</button>`;
 const back = btn('main', 'Quay lại', 'ghost');
@@ -29,12 +29,19 @@ export class Menu {
       screen('train', `<h2>Tập luyện</h2><nav class="lessons">${LESSONS.map((l, i) => `<button class="btn" data-lesson="${i}"><b>${i + 1}</b><span>${l.title}</span><em></em></button>`).join('')}${back}</nav>`, 'home'),
       screen('help', `<div class="panel" data-allow-scroll><h2>Hướng dẫn</h2>
         <h3>Né và phản đòn</h3><p>Đối thủ đá bao nhiêu cú thì lùi bấy nhiêu nhịp. Lùi khi chân họ vừa vung ra: sớm quá sẽ bị đuổi kịp, muộn quá thì dính đòn. Đá hụt xong họ không đỡ được trong chốc lát, đó là lúc phản đòn.</p>
-        <h3>Cảm ứng</h3><table>${row('Toàn màn hình trên iPhone', 'Safari: Chia sẻ → Thêm vào MH chính') + row('Gạt nhanh cần ra sau', 'Lùi 1 nhịp') + row('Gạt nhanh cần tới trước', 'Nhảy bước tới') + row('Giữ cần lên / xuống', 'Đi vòng quanh đối thủ') + row('ĐÁ', 'Đá tạt: gần dùng chân trước, xa dùng chân sau') + row('CẮT', 'Chân trước đạp chặn đối thủ lao vào') + row('XOAY', 'Đá xoay sau, 4 điểm nhưng chậm') + row('Đang kéo cần lên mà bấm nút đòn', 'Đá vào MẶT (sát người: đá chẻ)') + row('Bấm ĐÁ liên tiếp', 'Đá liên hoàn đổi chân, tối đa 3 cú') + row('Giữ ĐỠ + ĐÁ', 'Đấm thẳng') + row('ĐỠ ngay sau khi ra đòn', 'Giả đòn')}</table>
-        <h3>Bàn phím</h3><table><tr><th></th><th>Người 1</th><th>Người 2</th></tr>${[['Di chuyển (chạm lùi = lùi 1 nhịp)', 'A D', '← →'], ['Đi vòng (giữ lên + nút đá = đá MẶT)', 'W S', '↑ ↓'], ['Đỡ', 'Space I', 'Num0 7'], ['Đá (đang đỡ: đấm)', 'J', 'Num1 8'], ['Cắt', 'K', 'Num2 9'], ['Xoay', 'L', 'Num3 0']].map(([a, b, c]) => row(a, kbd(b), kbd(c))).join('')}</table><p>Tạm dừng: ${kbd('Esc')}. Tay cầm cũng dùng được.</p>
-        <h3>Điểm</h3><table>${row('Đấm giáp', '1') + row('Đá giáp', '2') + row('Đá mặt', '3') + row('Đá xoay giáp', '4') + row('Đá xoay mặt', '6')}</table>
+        <h3>Các đòn</h3><p>Số trên nút giống số trên bàn phím. Giữ LÊN (cần gạt hoặc phím) trong lúc bấm thì đá vào MẶT.</p>
+        <table><tr><th>Nút</th><th>Bụng</th><th>Mặt (giữ LÊN)</th></tr>${[
+          ['1', 'Vòng cầu chân trước', 'Vòng cầu chân trước'], ['2', 'Vòng cầu chân sau', 'Vòng cầu chân sau'], ['3', 'Đạp (gần: chân trước, xa: chân sau)', 'Chẻ (gần: chân trước, xa: chân sau)'], ['4', 'Tuýt', 'Tuýt'], ['5', 'Đấm bụng', 'Luật cấm đấm mặt'],
+          ['6', 'Còn xa: lao vào áp sát. Đã sát: đẩy', ''], ['7', 'Lái', 'Lái'], ['8', 'Xoay 360', 'Xoay 360'], ['9', 'Giữ để đỡ', ''], ['1 hoặc 2 khi áp sát', 'Tạt bụng', 'Tạt mặt']].map(([a, b, c]) => row(/^\d$/.test(a) ? kbd(a) : a, b, c)).join('')}</table>
+        <p>Bấm 1, 2 liên tiếp là liên hoàn đổi chân, tối đa 3 cú. Đẩy xong bấm đá ngay thì cú đá nối luôn. Bấm ĐỠ ngay sau khi ra đòn là giả đòn.</p>
+        <h3>Di chuyển</h3><table>${row('Gạt nhanh cần ra sau', 'Lùi 1 nhịp') + row('Gạt nhanh cần tới trước', 'Nhảy bước tới') + row('Giữ cần lên / xuống', 'Đi vòng quanh đối thủ') + row('Toàn màn hình trên iPhone', 'Safari: Chia sẻ → Thêm vào MH chính')}</table>
+        <h3>Bàn phím</h3><table><tr><th></th><th>Người 1</th><th>Người 2</th></tr>${[['Di chuyển (chạm lùi = lùi 1 nhịp)', 'A D', '← →'], ['Đi vòng, nhắm mặt', 'W S', '↑ ↓'], ['Ra đòn', '1 … 8', 'Num1 … Num8'], ['Ra đòn, cách khác', 'J K L U I O P Y', ", . / ; ' Enter [ ]"], ['Đỡ', '9 Space', 'Num9 Shift']].map(([a, b, c]) => row(a, kbd(b), kbd(c))).join('')}</table><p>Tạm dừng: ${kbd('Esc')}. Tay cầm cũng dùng được.</p>
+        <h3>Điểm</h3><table>${row('Đấm bụng', '1') + row('Vòng cầu, đạp, tuýt, tạt vào bụng', '2') + row('Vòng cầu, chẻ, tuýt, tạt vào mặt', '3') + row('Lái, xoay 360 vào bụng', '4') + row('Lái, xoay 360 vào mặt', '6')}</table>
         <h3>Luật</h3><p>Thắng ${RULES.roundsToWin} hiệp trước là thắng trận. Điểm tính riêng từng hiệp. Chênh ${RULES.pointGap} điểm thì dừng hiệp ngay.</p>
-        <p>Hai người đá cùng lúc thì cả hai đều được điểm. Chỉ đá cắt mới chặn được cú đá của đối thủ; đang đá xoay mà bị đá cắt trúng thì ngã.</p>
-        <p>Trọng tài hô "Kal-yeo", dừng giờ và phạt gam-jeom khi: chân chạm ra ngoài vạch; ngã; lùi né 3 nhịp liền không ra đòn (lùi để né một cú đá thật thì không tính); cả hai đứng im ${RULES.stillWarn} giây rồi nghe "Gong-gyeok" thêm ${RULES.stillLimit} giây vẫn không đánh; ${RULES.passiveLimit} giây không ra đòn; nhấc chân doạ ${RULES.feintLimit} lần. Mỗi gam-jeom cho đối thủ 1 điểm, trong ${RULES.lastSeconds} giây cuối hiệp là ${RULES.lastSecondsPoints} điểm. Đủ ${RULES.maxGamJeom} gam-jeom trong một hiệp thì thua hiệp đó.</p>
+        <p>Hai người đá cùng lúc thì cả hai đều được điểm. Chỉ cú đạp mới chặn được cú đá của đối thủ; đang xoay mà bị đạp trúng thì ngã. Cú đẩy không có điểm.</p>
+        <p><b>Luật ${RULES.passiveLimit} giây:</b> ai ${RULES.passiveLimit} giây không ra đòn thì bị phạt 1 gam-jeom, màn hình đếm ngược trước 3 giây. Cả hai đứng im ${RULES.stillWarn} giây thì trọng tài hô "Gong-gyeok" (tấn công), thêm ${RULES.stillLimit} giây nữa thì phạt người lùi, hoặc cả hai. Đẩy không tính là ra đòn.</p>
+        <p>Các lỗi khác bị dừng trận và phạt gam-jeom: chân ra ngoài vạch; ngã (trừ khi vừa ăn điểm đòn xoay); lùi né 3 nhịp liền không ra đòn (lùi để né một cú đá thật thì không tính); nhấc chân doạ ${RULES.feintLimit} lần; đẩy đối thủ ra vạch; đẩy lúc đối thủ đang đá; đẩy liên tục không tách ra. Áp sát ${RULES.clinchTime} giây mà không ai đánh thì trọng tài tách hai người, không phạt.</p>
+        <p>Mỗi gam-jeom cho đối thủ 1 điểm. Trong ${RULES.lastSeconds} giây cuối hiệp, lỗi ra vạch, ngã và né tránh cho đối thủ ${RULES.lastSecondsPoints} điểm. Đủ ${RULES.maxGamJeom} gam-jeom trong một hiệp thì thua hiệp đó.</p>
         <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. Bị đá ngã thì trọng tài dừng giờ và đếm tới 8.</p>
         <h3>Tên đòn</h3><table>${Object.values(MOVES).map((m) => row(m.label, m.ko)).join('')}</table>${back}</div>`),
       screen('settings', `<div class="panel" data-allow-scroll><h2>Cài đặt</h2><div class="opts">

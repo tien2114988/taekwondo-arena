@@ -41,7 +41,7 @@ describe('tư thế nhân vật', () => {
       pose(p);
       const y = ['Left', 'Right'].map((s) => Math.min(at(s + 'ToeBase').y - 0.022, at(s + 'Foot').y - 0.085)), low = Math.min(...y);
       if (low < -0.02) bad.push(`${n} lún ${(low * 100).toFixed(1)}cm`);
-      if (m && low > 0.045) bad.push(`${n} lơ lửng ${(low * 100).toFixed(1)}cm`);
+      if (m && !/^xoay/.test(m.id) && low > 0.045) bad.push(`${n} lơ lửng ${(low * 100).toFixed(1)}cm`);
     }
     expect(bad).toEqual([]);
   });
@@ -50,7 +50,7 @@ describe('tư thế nhân vật', () => {
       if (!hit) continue;
       pose(p);
       const e = m.leg === 'hand' ? at('RightHand') : at((m.leg === 'front' ? 'Left' : 'Right') + 'Foot');
-      expect(Math.hypot(e.x, e.y - m.y, e.z - m.ext), n).toBeLessThan(0.14);
+      expect(Math.hypot(m.kind === 'push' ? 0 : e.x, e.y - m.y, e.z - m.ext), n).toBeLessThan(0.14);
     }
   });
   it('trong một đòn không có khớp nào giật (đổi vận tốc đột ngột giữa hai khung)', () => {

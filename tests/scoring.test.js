@@ -85,7 +85,7 @@ describe('né tránh trận đấu', () => {
   const none = { chung: false, hong: false }, at = { chung: 0, hong: 0 };
   /** Chạy `s` giây, trả về mọi sự kiện khác null. */
   const run = (m, s, att = none, x = at) => { const out = []; for (let i = 0; i < Math.round(s * 10); i++) { const r = trackPassive(m, 0.1, att, x); if (r) out.push(r); } return out; };
-  it('đứng im 3 giây → hô Gong-gyeok, 3 giây nữa → phạt cả hai', () => {
+  it('đứng im 3 giây → hô Gong-gyeok, đủ 5 giây → phạt cả hai', () => {
     const m = fight();
     expect(run(m, 3.1)).toEqual(['gonggyeok']);
     expect(run(m, 3)[0].map((o) => o.side)).toEqual(['chung', 'hong']);
@@ -97,13 +97,13 @@ describe('né tránh trận đấu', () => {
   });
   it('có người ra đòn thì đếm lại từ đầu', () => {
     const m = fight();
-    run(m, 5);
-    run(m, 0.1, { chung: true, hong: false });
+    run(m, 4.5);
+    run(m, 0.1, { chung: true, hong: true });
     expect(run(m, 2.8)).toEqual([]);
   });
-  it('một người né mãi 10 giây thì bị phạt dù đối thủ vẫn đánh', () => {
+  it('một người 5 giây không ra đòn thì bị phạt dù đối thủ vẫn đánh', () => {
     const m = fight();
-    expect(run(m, 10.1, { chung: true, hong: false })).toMatchObject([[{ side: 'hong' }]]);
+    expect(run(m, 5.1, { chung: true, hong: false })).toMatchObject([[{ side: 'hong' }]]);
   });
   it('không phạt khi chưa vào hiệp', () => { const m = createMatch(); expect(run(m, 20)).toEqual([]); });
 });

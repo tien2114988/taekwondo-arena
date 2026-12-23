@@ -7,7 +7,7 @@ import { G } from './poses.js';
 
 const ease = (t) => t * t * (3 - 2 * t);
 const FREE = 0.075;   // cổ chân cao hơn mức này so với sàn = chân đang đá, không ghim
-const SLACK = 0.13;   // lệch bao nhiêu mét thì phải bước
+const SLACK = 0.1;    // lệch bao nhiêu mét thì phải bước
 const HOP = 2.6;      // nhanh hơn mức này (m/s) thì hai chân được rời sàn cùng lúc
 
 export class Feet {

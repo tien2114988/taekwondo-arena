@@ -4,9 +4,9 @@ import { Rig } from '../fighters/rig.js';
 import { dress } from '../fighters/fighter.js';
 import { stand, lerpPose } from '../fighters/poses.js';
 
-const L = [0.33, -0.33, 0.1], R = [-0.33, -0.33, 0.1];
+const L = [0.27, -0.37, 0.08], R = [-0.27, -0.37, 0.08];
 const POSE = {
-  idle: stand([0.3, -0.16, 0.2], [-0.3, -0.16, 0.2], 0, 0.08, 0.24),
+  idle: stand(L, R, 0, 0.03, 0.17),
   open: stand([0.62, 0.2, 0.18], [-0.62, 0.2, 0.18]),              // "Shijak": dang hai tay…
   close: stand([0.12, 0.12, 0.46], [-0.12, 0.12, 0.46]),           // …rồi khép lại
   break: stand([0.3, -0.2, 0.18], [-0.02, 0.1, 0.62], 0.1, 0.16),  // "Kal-yeo": tay chém xuống giữa

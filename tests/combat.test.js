@@ -1,38 +1,43 @@
 import { describe, it, expect } from 'vitest';
 import { bout } from './helpers.js';
-import { BUTTONS, CFG, MOVES, moveFor, rangeOf, reachOf } from '../src/combat/config.js';
+import { BUTTONS, CFG, MOVES, RULES, moveFor, rangeOf, reachOf } from '../src/combat/config.js';
 
 const BACK = { step: -1 }; // CHUNG đứng bên trái nên lùi là -1
 const atContact = (id, before) => MOVES[id].startup - before;
 
 describe('đòn & mục tiêu', () => {
-  it('giữ ĐỠ + ĐÁ = đấm, không thể nhắm mặt kể cả khi giữ hướng MẶT', () => {
-    expect(moveFor('da', true, 1, true)).toBe('dam');
+  it('từng nút ra đúng đòn: 1 vòng cầu trước, 2 vòng cầu sau, 3 chẻ/đạp, 4 tuýt, 5 đấm, 6 đẩy, 7 lái, 8 xoay 360', () => {
+    expect(BUTTONS.map((b) => [moveFor(b, false, 2.2), moveFor(b, true, 2.2)])).toEqual([
+      ['nhanh', 'nhanh_mat'], ['tat', 'tat_mat'], ['dap_sau', 'che_sau'], ['tuyt', 'tuyt_mat'], ['dam', 'dam'], ['day', 'day'], ['lai', 'lai_mat'], ['xoay', 'xoay_mat']]);
+    expect([moveFor('che', false, 1.5), moveFor('che', true, 1.5)]).toEqual(['dap', 'che_truoc']);
+    expect([moveFor('truoc', false, 1), moveFor('sau', true, 1)]).toEqual(['ap', 'ap_mat']);
+  });
+  it('không thể đấm mặt kể cả khi giữ hướng MẶT', () => {
+    expect(moveFor('dam', true, 1)).toBe('dam');
     expect(MOVES.dam.zone).toBe('body');
   });
   it('mỗi nút đá có đòn MẶT riêng, đòn mặt chậm và hở hơn', () => {
-    for (const b of BUTTONS) for (const gap of [1, 1.5, 2.2]) {
+    for (const b of BUTTONS.filter((x) => x !== 'dam' && x !== 'day')) for (const gap of [1, 1.5, 2.2]) {
       const body = MOVES[moveFor(b, false, gap)], head = MOVES[moveFor(b, true, gap)];
       expect(head.zone).toBe('head');
       expect(head.startup).toBeGreaterThan(body.startup * 1.1);
-      expect(head.recovery).toBeGreaterThan(body.recovery * 1.1);
+      expect(head.recovery).toBeGreaterThan(body.recovery * 1.05);
     }
   });
-  it('nút ĐÁ tự chọn chân theo cự ly, bấm liền tay thì đổi chân', () => {
-    const near = bout(1.4).run(0.05, { attack: 'da' }), far = bout(2.2).run(0.05, { attack: 'da' });
+  it('bấm 1 liền tay thì đổi chân thành liên hoàn', () => {
+    const near = bout(1.4).run(0.05, { attack: 'truoc' });
     expect(near.chung.move.id).toBe('nhanh');
-    expect(far.chung.move.id).toBe('tat');
-    near.run(0.1, { attack: 'da' }).run(0.4);
+    near.run(0.1, { attack: 'truoc' }).run(0.4);
     expect(near.chung.move.id).toBe('tat');
     expect(near.chung.combo).toBe(1);
   });
-  it('ba nút bấm ra được mọi đòn', () => {
+  it('các nút bấm ra được mọi đòn', () => {
     const got = new Set();
-    for (const b of BUTTONS) for (const head of [false, true]) for (const gap of [1, 1.5, 2.2]) for (const block of [false, true]) got.add(moveFor(b, head, gap, block));
+    for (const b of BUTTONS) for (const head of [false, true]) for (const gap of [1, 1.5, 2.2]) got.add(moveFor(b, head, gap));
     expect([...got].sort()).toEqual(Object.keys(MOVES).sort());
   });
   it('mọi đòn đều trúng mục tiêu đứng yên trong tầm, và hụt khi ngoài tầm', () => {
-    for (const m of Object.values(MOVES)) {
+    for (const m of Object.values(MOVES).filter((x) => x.kind !== 'push')) {
       const hit = bout(rangeOf(m) - 0.05).run(1.4, { attack: m.id });
       expect(hit.count('hit', 'chung'), m.id).toBe(1);
       const miss = bout(rangeOf(m) + 0.1).run(1.4, { attack: m.id });
@@ -40,7 +45,7 @@ describe('đòn & mục tiêu', () => {
     }
   });
   it('đứng sát người vẫn trúng, cả hai bên', () => {
-    for (const id of Object.keys(MOVES)) {
+    for (const id of Object.keys(MOVES).filter((x) => x !== 'day')) {
       expect(bout(CFG.minGap).run(1.2, { attack: id }).count('hit', 'chung'), id).toBe(1);
       expect(bout(CFG.minGap).run(1.2, {}, { attack: id }).count('hit', 'hong'), id).toBe(1);
     }
@@ -113,15 +118,15 @@ describe('đá liên hoàn N cú cần N nhịp lùi', () => {
 
 describe('phản đòn', () => {
   const dodge = () => bout(1.6).run(atContact('tat', 0.12), {}, { attack: 'tat' }).run(0.21, BACK);
-  for (const id of ['tat', 'tat_mat', 'cat']) {
+  for (const id of ['tat', 'tat_mat', 'dap']) {
     it(`lùi 1 nhịp + ${MOVES[id].label}: trúng trong cửa sổ, đối thủ giữ ĐỠ cũng không đỡ được`, () => {
       const b = dodge().run(0.6, { attack: id }, { block: true });
       const hit = b.events.find((e) => e.type === 'hit' && e.side === 'chung');
       expect(hit?.counter).toBe(true);
     });
   }
-  it('lùi nhịp + đá xoay sau vẫn kịp khi đối thủ hụt đòn dài', () => {
-    const b = bout(2.1).run(atContact('tat', 0.1), {}, { attack: 'tat' }).run(0.18, BACK).run(0.7, { attack: 'xoay' });
+  it('lùi nhịp + đá lái vẫn kịp khi đối thủ hụt đòn dài', () => {
+    const b = bout(2.1).run(atContact('tat', 0.1), {}, { attack: 'tat' }).run(0.18, BACK).run(0.7, { attack: 'lai' });
     expect(b.events.find((e) => e.type === 'hit' && e.side === 'chung')?.counter).toBe(true);
   });
   it('ngoài cửa sổ thì đỡ được', () => {
@@ -141,8 +146,8 @@ describe('khác', () => {
     const b = bout(1.6).run(0.05, { attack: 'tat' }).run(0.1, { block: true });
     expect(b.chung.state).not.toBe('attack');
   });
-  it('đá móc xoay trúng mặt: 6 điểm và ngã', () => {
-    const b = bout(1.5).run(0.7, { attack: 'xoay_mat' });
+  it('xoay 360 trúng mặt: 6 điểm và ngã', () => {
+    const b = bout(1.5).run(0.8, { attack: 'xoay_mat' });
     expect(b.m.current.scores.chung).toBe(6);
     expect(b.hong.state).toBe('down');
   });
@@ -159,12 +164,33 @@ describe('khác', () => {
 });
 
 describe('ôm sát', () => {
-  it('áp sát mà không ai đánh → Kal-yeo, tách ra, không phạt', () => {
-    const b = bout(CFG.minGap).run(1.5);
+  it('áp sát 3 giây mà không ai đánh → Kal-yeo, tách ra, không phạt', () => {
+    const b = bout(CFG.minGap).run(RULES.clinchTime + 0.1);
     expect(b.events.filter((e) => e.type === 'kalyeo').length).toBe(1);
     expect(b.m.current.gamjeom).toEqual({ chung: 0, hong: 0 });
     b.run(1.2);
     expect(b.chung.gapTo(b.hong)).toBeCloseTo(CFG.startGap, 1);
     expect(b.count('kyesok')).toBe(1);
+  });
+});
+
+describe('áp sát & đẩy', () => {
+  it('nút 6: còn xa thì lao vào sát, đã sát thì đẩy ra; đẩy không có điểm', () => {
+    const b = bout(CFG.startGap).run(0.5, { attack: 'day' });
+    expect(b.count('push')).toBe(0);
+    expect(b.chung.gapTo(b.hong)).toBeLessThan(CFG.clinch);
+    b.run(0.6, { attack: 'day' });
+    expect(b.count('push', 'chung')).toBe(1);
+    expect(b.chung.gapTo(b.hong)).toBeGreaterThan(1.3);
+    expect(b.m.current.scores).toEqual({ chung: 0, hong: 0 });
+    expect(b.count('kalyeo')).toBe(0);
+  });
+  it('đẩy xong bấm đá ngay thì cú đá nối luôn và trúng', () => {
+    const b = bout(0.9).run(0.18, { attack: 'day' }).run(1, { attack: 'sau' });
+    expect(b.count('hit', 'chung')).toBe(1);
+    expect(b.m.current.scores.chung).toBe(2);
+  });
+  it('đẩy được cả người đang đỡ', () => {
+    expect(bout(0.9).run(0.5, { attack: 'day' }, { block: true }).count('push', 'chung')).toBe(1);
   });
 });

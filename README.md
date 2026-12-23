@@ -7,13 +7,13 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 
 ## Có gì
 
-- **Đấu với máy** 3 mức, **2 người** chung máy, **Tập luyện** 5 bài lùi nhịp – phản đòn.
-- 10 đòn trên 4 nút: đấm, tạt chân trước/sau (giáp hoặc mặt), chẻ, cắt, móc, xoay sau, móc xoay.
+- **Đấu với máy** 3 mức, **2 người** chung máy, **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
+- 8 nút đòn, bụng hoặc mặt: vòng cầu chân trước/sau, chẻ/đạp, tuýt, đấm, áp sát/đẩy, lái, xoay 360; áp sát thì có đá tạt.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
-- Hai người đá cùng lúc thì cùng được điểm; chỉ đá cắt chặn được cú đá của đối thủ.
+- Hai người đá cùng lúc thì cùng được điểm; chỉ cú đạp chặn được cú đá của đối thủ.
 - Màn vào sân (vẫy tay, đi vào, chào, đội mũ), bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
 - Né bằng khoảng cách thật, né hoàn hảo, đá liên hoàn 3 cú, giả đòn, đỡ.
-- Luật WT 06/2026: thắng 2 trong 3 hiệp, điểm tính riêng từng hiệp, chênh 15 điểm dừng hiệp, 5 gam-jeom thua hiệp, ngã thì trọng tài đếm. Phạm lỗi thì trọng tài hô "Kal-yeo", dừng giờ, ra hiệu phạt rồi mới đấu tiếp.
+- Luật WT 06/2026: thắng 2 trong 3 hiệp, điểm tính riêng từng hiệp, chênh 15 điểm dừng hiệp, 5 gam-jeom thua hiệp, 5 giây không ra đòn là bị phạt, ngã thì trọng tài đếm. Phạm lỗi thì trọng tài hô "Kal-yeo", dừng giờ, ra hiệu phạt rồi mới đấu tiếp.
 - Cảm ứng (nút hoặc vuốt), bàn phím, tay cầm. Chất lượng đồ hoạ tự hạ khi máy yếu.
 
 ## Điều khiển
@@ -25,11 +25,15 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 | Lùi 1 nhịp | chạm phím lùi | chạm phím lùi | Gạt nhanh cần ra sau |
 | Nhảy bước tới | chạm hai lần phím tới | chạm hai lần phím tới | Gạt nhanh cần tới trước |
 | Nhắm mặt | giữ `W` + đòn | giữ `↑` + đòn | Kéo cần lên + nút |
-| Đỡ | `Space` / `I` | `Num0` / `7` | ĐỠ |
-| Đá (gần: chân trước, xa: chân sau) | `J` | `Num1` / `8` | ĐÁ |
-| Cắt (nhắm mặt: móc) | `K` | `Num2` / `9` | CẮT |
-| Xoay | `L` | `Num3` / `0` | XOAY |
-| Đấm | giữ đỡ + `J` | giữ đỡ + `Num1` | giữ ĐỠ + ĐÁ |
+| 1 Vòng cầu chân trước | `1` `J` | `Num1` `,` | TRƯỚC |
+| 2 Vòng cầu chân sau | `2` `K` | `Num2` `.` | SAU |
+| 3 Đạp (nhắm mặt: chẻ) | `3` `L` | `Num3` `/` | ĐẠP / CHẺ |
+| 4 Tuýt | `4` `U` | `Num4` `;` | TUÝT |
+| 5 Đấm bụng | `5` `I` | `Num5` `'` | ĐẤM |
+| 6 Áp sát, đẩy | `6` `O` | `Num6` `Enter` | ÁP SÁT / ĐẨY |
+| 7 Lái | `7` `P` | `Num7` `[` | LÁI |
+| 8 Xoay 360 | `8` `Y` | `Num8` `]` | 360 |
+| 9 Đỡ | `9` `Space` | `Num9` `Num0` `Shift` | ĐỠ |
 
 `Esc` tạm dừng, `Enter` bỏ qua màn vào sân và giờ nghỉ giữa hiệp.
 
@@ -49,8 +53,8 @@ npm run build && npm run preview
 src/
   core/      engine (xoá phông), arena, màn vào sân, trọng tài, camera, cài đặt
   combat/    config (mọi thông số), combat (trọng tài), scoring (luật), fx
-  fighters/  fighterCore (logic, không đồ hoạ), poses + rig (dáng, IK), fighter (hiển thị)
-  ai/        aiController (3 mức), training (5 bài tập)
+  fighters/  fighterCore (logic, không đồ hoạ), poses + rig (dáng, IK), face (khuôn mặt, tóc), fighter (hiển thị)
+  ai/        aiController (3 mức), training (8 bài tập)
   input/     keyboard (+ tay cầm), touch
   ui/        hud, menu, shell (xoay ngang, PWA)
   audio/     sfx (tổng hợp Web Audio)

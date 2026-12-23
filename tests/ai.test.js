@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { AIController } from '../src/ai/aiController.js';
 import { Training, LESSONS } from '../src/ai/training.js';
 import { bout, DT } from './helpers.js';
+import { CFG, moveFor } from '../src/combat/config.js';
 import { NO_INTENT } from '../src/fighters/fighterCore.js';
 
 /** rng cố định để kết quả lặp lại được */
@@ -60,22 +61,29 @@ describe('AI', () => {
 });
 
 describe('Tập luyện', () => {
-  const hud = new Proxy({}, { get: () => () => {} });
-  /** Học viên: lùi `lead` giây trước khi chân chạm, rồi trả đòn đúng bài sau `lag` giây. */
+  /** Học viên: lùi `lead` giây trước khi chân chạm, rồi bấm đúng nút gợi ý sau `lag` giây. */
   function student(i, lead = 0.1, lag = 0) {
     const b = bout(2.4), done = [];
+    let show = {};
+    const hud = new Proxy({}, { get: (_, k) => (k === 'onLesson' || k === 'lesson' ? (x) => { show = x; } : () => {}) });
     const t = new Training({ hud, onDone: (n) => done.push(n) });
     b.combat.training = true;
     b.combat.onEvent = (e) => t.onEvent(e);
     t.start(i, b.hong);
-    const L = LESSONS[i], answers = ['tat', 'tat_mat', 'xoay', 'dam', null];
-    let stepped = -1;
-    for (let k = 0; k < 60 / DT && !done.length; k++) {
-      const me = { ...NO_INTENT }, h = b.hong, c = b.chung;
+    const L = LESSONS[i];
+    let stepped = -1, wait = 0;
+    for (let k = 0; k < 90 / DT && !done.length; k++) {
+      const me = { ...NO_INTENT }, h = b.hong, c = b.chung, gap = c.gapTo(h);
+      wait -= DT;
+      const btn = L.btn.call ? L.btn(t.ok) : L.btn, head = !!L.head?.(t.ok);
       if (h.phase === 'startup' && h.startup - h.t < lead && stepped !== h.attackNo) { stepped = h.attackNo; me.step = -1; }
-      else if (L.kicks.length ? t.dodged >= L.kicks.length && t.window > 0 && t.window <= 1.2 - lag && c.state !== 'attack' : c.canAct) {
-        const gap = h.x - c.x, id = answers[i] || (t.ok % 2 ? 'moc' : 'cat');
-        if (!L.kicks.length && gap > 1.2) me.axis = 1; else me.attack = id;
+      else if (L.kicks.length) { if (t.dodged >= L.kicks.length && t.window > 0 && t.window <= 1.2 - lag && c.state !== 'attack') me.attack = moveFor(btn, head, gap); }
+      else if (i === 3 && t.pushed && c.state === 'attack' && c.move.id === 'day') me.attack = 'sau'; // đẩy rồi đá nối
+      else if (c.canAct && h.canBeHit && wait <= 0) {
+        if (i === 4 && gap > CFG.clinch) me.attack = 'day';
+        else if (i !== 3 && gap > 1.6) me.axis = 1;
+        else me.attack = btn, me.head = head;
+        if (me.attack) wait = 0.35;
       }
       b.combat.update(DT, { chung: me, hong: t.update(DT, c) });
     }

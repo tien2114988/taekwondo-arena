@@ -78,12 +78,12 @@ export function awardHit(match, side, move) {
 }
 
 /**
- * Phạt gam-jeom: đối thủ được 1 điểm. Mọi lỗi trong game (ra vạch, ngã, né tránh) đều là
- * "hành vi bị động" nên trong 10 giây cuối hiệp đối thủ được 2 điểm (Điều 12.3.5.1).
+ * Phạt gam-jeom: đối thủ được 1 điểm. Riêng ra vạch, ngã, né tránh (`passive`) trong 10 giây
+ * cuối hiệp thì đối thủ được 2 điểm (Điều 12.3.5.1); các lỗi khác vẫn 1 điểm.
  */
-export function awardGamJeom(match, offender, reason = '') {
+export function awardGamJeom(match, offender, reason = '', passive = true) {
   const other = opponentOf(offender), r = match.current;
-  const points = r.time <= RULES.lastSeconds ? RULES.lastSecondsPoints : 1;
+  const points = passive && r.time <= RULES.lastSeconds ? RULES.lastSecondsPoints : 1;
   r.gamjeom[offender] += 1;
   r.scores[other] += points;
   match.stats[offender].combo = 0;
@@ -153,8 +153,8 @@ export function endRound(match, rng) {
 
 /**
  * Né tránh trận đấu (Điều 14, giải thích iii). Cả hai cùng không ra đòn 3 giây → trọng tài hô
- * "Gong-gyeok"; thêm 3 giây nữa vẫn vậy thì phạt người lùi, hoặc cả hai nếu không ai lùi.
- * Một người cứ né mãi (`passiveLimit` giây không ra đòn) cũng bị phạt.
+ * "Gong-gyeok"; vẫn vậy tới đủ 5 giây thì phạt người lùi, hoặc cả hai nếu không ai lùi.
+ * Một người 5 giây không ra đòn (`passiveLimit`) cũng bị phạt, dù người kia vẫn đang đánh.
  * Chỉ báo lỗi; trọng tài (combat.js) dừng trận rồi mới phạt.
  * @param x vị trí so với đối thủ: { chung, hong } — số càng nhỏ là càng lùi
  * @returns {null|'gonggyeok'|{side:string, reason:string}[]}

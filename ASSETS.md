@@ -3,7 +3,7 @@
 | File trong game | Làm từ | Công cụ |
 |---|---|---|
 | `src/assets/fighter.glb` (võ sĩ + trọng tài) | Đầu, mặt, bàn tay, bàn chân: lưới MakeHuman (`raw/makehuman`, `scripts/human.mjs`). Võ phục, giáp, mũ: hình khối tự viết (`scripts/model.mjs`, `scripts/sdf.mjs`). Xương + 4 clip: `raw/mixamo/*.fbx` | `node scripts/build-character.mjs` |
-| `src/fighters/motion.json` (thế thủ, đòn, trúng đòn) | 5 bản ghi karate B0367 (`raw/karate/*.c3d`) cho tạt, cắt, móc, xoay, đấm; 4 clip `raw/mixamo/*.fbx` cho thế thủ, chẻ, trúng đòn | `node scripts/bake-motion.mjs` |
+| `src/fighters/motion.json` (thế thủ, đòn, trúng đòn) | 5 bản ghi karate B0367 (`raw/karate/*.c3d`) cho vòng cầu, đạp, lái, xoay 360, đấm; 4 clip `raw/mixamo/*.fbx` cho thế thủ, chẻ, trúng đòn | `node scripts/bake-motion.mjs` |
 | Nhà thi đấu, khán giả | Dựng bằng code trong `src/core/arena.js`, không có file | – |
 | `public/icon.svg` | Tự vẽ | – |
 | Âm thanh | Tổng hợp bằng Web Audio trong `src/audio/sfx.js`, không có file | – |
@@ -23,7 +23,7 @@ Lưới và file dáng theo CC0 (xem `raw/makehuman/LICENSE.ASSETS.md`). Không 
 "Multimodal dataset of one Kyokushin karate athlete (B0367)", Springer Nature / figshare, giấy phép CC0, tải 23/12/2026:
 https://springernature.figshare.com/articles/dataset/Multimodal_dataset_of_one_Kyokushin_karate_athlete_B0367_/12925757
 (bài báo: https://doi.org/10.1038/s41597-021-00801-5). Chỉ dùng 5 file `.c3d` (điểm đánh dấu trên người, 200 khung/giây), không dùng video hay hình ảnh của người đó.
-Người ghi là võ sĩ karate, nên cú cắt được uốn từ cú đá thẳng, cú xoay sau uốn từ cú móc xoay, tay hạ theo kiểu taekwondo.
+Người ghi là võ sĩ karate, nên cú đạp được uốn từ cú đá thẳng, cú lái uốn từ cú móc xoay; tuýt, đẩy và phần xoay lấy đà của 360 dựng tay theo video; tay hạ theo kiểu taekwondo.
 `raw/karate/` (31 MB) không để trong repo; muốn dựng lại thì tải `B0367.zip` và chép 5 file tên như trong `scripts/bake-motion.mjs`.
 
 ## Mixamo

@@ -79,7 +79,7 @@ export class Hud {
   /** Thẻ cạnh điểm: vừa ăn điểm bằng đòn gì. */
   tag(s, text, pts) { this.el.tag[s].textContent = `${text} +${pts}`; this.flash('tag' + s, this.el.tag[s], 1800); }
   /** Nhắc khi sắp bị phạt né tránh. */
-  passive(s, left, evading = false) { this.set(this.el.warn[s], evading ? 'ĐỪNG LÙI NỮA!' : left <= 4 && left > 0 ? `RA ĐÒN! ${Math.ceil(left)}` : ''); }
+  passive(s, left, evading = false) { this.set(this.el.warn[s], evading ? 'ĐỪNG LÙI NỮA!' : left <= 3 && left > 0 ? `RA ĐÒN! ${Math.ceil(left)}` : ''); }
 
   /** Bảng giới thiệu cặp đấu lúc toàn cảnh. @param {null|{title:string, chung:string[], hong:string[]}} n */
   versus(n) {

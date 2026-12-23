@@ -216,7 +216,7 @@ export const REFEREE = [
   { sdf: shirt, ...bigArm, col: C.shirt, w: jacketW },
   { sdf: collar, box: xs(0.1, 1.49, 1.58, -0.1, 0.1), cell: 0.006, col: C.shirt, w: jacketW },
   { sdf: tie, box: xs(0.05, 1.04, 1.54, 0.03, 0.16), cell: 0.006, col: C.tie, w: torsoW },
-  { sdf: trousers, box: legBox, cell: 0.019, col: C.white, w: pantsW },
+  { sdf: trousers, box: legBox, cell: 0.019, col: C.navy, w: pantsW },
   { sdf: refBelt, box: xs(0.2, 0.99, 1.06, -0.16, 0.16), cell: 0.008, col: C.black, w: torsoW },
-  { sdf: shoe, box: footBox, cell: 0.012, col: C.white, w: footW },
+  { sdf: shoe, box: footBox, cell: 0.012, col: C.black, w: footW },
 ].map((p) => ({ ...p, cell: p.cell * 1.3 })); // đứng xa camera nên lưới thô hơn

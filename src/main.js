@@ -11,6 +11,7 @@ import { AIController, AI_PRESETS } from './ai/aiController.js';
 import { Training } from './ai/training.js';
 import { AssetStore } from './fighters/assetStore.js';
 import { Fighter } from './fighters/fighter.js';
+import { CFG } from './combat/config.js';
 import { Combat } from './combat/combat.js';
 import { CombatFX } from './combat/fx.js';
 import { Hud } from './ui/hud.js';
@@ -48,7 +49,7 @@ async function boot() {
 
   const kb = new Keyboard(), p1 = new PlayerInput(kb, KEYS.p1, 0), p2 = new PlayerInput(kb, KEYS.p2, 1);
   const pads = { solo: new TouchPad(root, 'full', 1), left: new TouchPad(root, 'left', 1), right: new TouchPad(root, 'right', -1) };
-  hud.onLesson = (l) => pads.solo.hint(l?.btn, l?.head, l?.hold);
+  hud.onLesson = (l) => pads.solo.hint(l?.btn, l?.head);
   const ai = new AIController(hong), demo = new AIController(chung);
 
   let mode = { type: 'demo' }, paused = false, overT = -1, acc = 0;
@@ -139,8 +140,9 @@ async function boot() {
       if (mode.type !== 'demo') h1 = merge(p1.read(dt, events, chung.facing), (two ? pads.left : pads.solo).read());
       if (two) h2 = merge(p2.read(dt, events, hong.facing), pads.right.read());
       // nút bấm lúc hit-stop không bị mất: ghi vào bộ đệm của võ sĩ ngay
+      for (const p of Object.values(pads)) p.label(chung.gapTo(hong) < CFG.clinch);
       const scaled = dt * fx.timeScale;
-      if (scaled === 0) { for (const [f, h] of [[chung, h1], [hong, h2]]) if (h?.attack) f.buffer({ attack: h.attack, head: h.head, block: h.block }); else if (h?.step) f.buffer({ step: h.step }); }
+      if (scaled === 0) { for (const [f, h] of [[chung, h1], [hong, h2]]) if (h?.attack) f.buffer({ attack: h.attack, head: h.head }); else if (h?.step) f.buffer({ step: h.step }); }
       acc += scaled;
       while (acc >= STEP) {
         acc -= STEP;
@@ -152,8 +154,8 @@ async function boot() {
         if (h2) h2 = once(h2);
       }
       // màn hình 120Hz+: khung không có bước mô phỏng nào vẫn phải nhớ nút bấm
-      if (h1?.attack) chung.buffer({ attack: h1.attack, head: h1.head, block: h1.block }); else if (h1?.step) chung.buffer({ step: h1.step });
-      if (h2?.attack) hong.buffer({ attack: h2.attack, head: h2.head, block: h2.block }); else if (h2?.step) hong.buffer({ step: h2.step });
+      if (h1?.attack) chung.buffer({ attack: h1.attack, head: h1.head }); else if (h1?.step) chung.buffer({ step: h1.step });
+      if (h2?.attack) hong.buffer({ attack: h2.attack, head: h2.head }); else if (h2?.step) hong.buffer({ step: h2.step });
       intro.update(scaled);
       chung.render(scaled, hong);
       hong.render(scaled, chung);

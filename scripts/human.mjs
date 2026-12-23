@@ -93,13 +93,13 @@ const headM = headOf(1), headLow = headOf(0); // trọng tài đứng xa: lướ
 const SKIN = [0.72, 0.5, 0.385], LIP = [0.56, 0.3, 0.27], HAIR = [0.03, 0.024, 0.022];
 const tint = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 const E0 = FACE.eye, near = (v, at, w) => Math.exp(-(((v - at) / w) ** 2));
-const mouthY = E0[1] - 0.0705;
-function skinCol(p, n, hair) {
+const mouthY = E0[1] - 0.0796;
+function skinCol(p, n, hair, paint = true) { // paint = false: môi, mày, chân tóc do shader vẽ (src/fighters/face.js)
   const x = Math.abs(p[0]), y = p[1] - E0[1], front = smooth(0, 0.05, p[2] - E0[2] + 0.05);
   let c = SKIN.map((v) => v * (0.96 + 0.07 * noise(p[0] * 40, p[1] * 40, p[2] * 40)));
   c = tint(c, [0.74, 0.4, 0.32], front * (0.4 * near(x, 0.042, 0.02) * near(y, -0.035, 0.02) + 0.45 * near(x, 0, 0.013) * near(y, -0.036, 0.014))); // má, đầu mũi
   c = tint(c, [0.5, 0.31, 0.25], 0.4 * front * near(x, E0[0], 0.02) * near(y, -0.004, 0.012));                                      // quầng mắt
-  c = tint(c, [0.5, 0.39, 0.33], 0.28 * front * smooth(-0.052, -0.07, y) * smooth(-0.13, -0.11, y));                                // chân râu
+  if (!paint) return c;
   c = tint(c, LIP, front * smooth(0.027, 0.02, x) * near(p[1], mouthY, 0.0075) * 0.85);
   const bx = (x - 0.012) / 0.043, arch = 0.0195 + 0.006 * Math.sin(clamp(bx) * 2.4); // lông mày
   c = tint(c, HAIR, front * smooth(-0.05, 0.08, bx) * smooth(1.08, 0.85, bx) * smooth(0.0062 - 0.003 * bx, 0.0025, Math.abs(y - arch)) * 0.9);
@@ -107,7 +107,7 @@ function skinCol(p, n, hair) {
   return c;
 }
 /** Vùng tóc 0..1 trên da đầu. */
-const hairZone = (p) => { const y = p[1] - E0[1], z = p[2] - E0[2]; const line = z > -0.03 ? 0.068 : z > -0.075 ? mix(0.012, 0.068, smooth(-0.075, -0.03, z)) : -0.055; return smooth(line - 0.006, line + 0.006, y) * (z < -0.055 && z > -0.1 && y < 0.02 && Math.abs(p[0]) > 0.066 ? 0 : 1); };
+const hairZone = (p) => { const y = p[1] - E0[1], z = p[2] - E0[2]; const line = z > -0.03 ? 0.068 : z > -0.075 ? mix(0.012, 0.068, smooth(-0.075, -0.03, z)) : -0.055; return smooth(line - 0.006, line + 0.006, y) * (Math.abs(p[0]) > 0.062 && Math.hypot((z + 0.078) / 0.027, (y + 0.014) / 0.04) < 1 ? 0 : 1); };
 
 const eyeball = (iris) => { // cầu mịn, mống mắt tô theo góc nhìn
   const v = [], f = [], col = [], N = 26, M = 18, c = FACE.eye, r = FACE.r * 0.985;
@@ -137,25 +137,25 @@ const handAt = (p) => dot(sub([Math.abs(p[0]), p[1], p[2]], K.LeftHand), D2);
 const GLOVE = [0.88, 0.88, 0.9], SOCK = [0.035, 0.036, 0.045];
 const colBy = (m, fn) => { const c = m.v.map((p, i) => fn(p, m.n[i])); return (i) => c[i]; };
 
-const hairShell = (() => { // tóc trọng tài: lớp tóc phồng trên da đầu
-  const f = headLow.f.filter((t) => t.every((i) => hairZone(headLow.v[i]) > 0.35));
-  const v = headLow.v.map((p, i) => { const k = hairZone(p), top = smooth(0.03, 0.09, p[1] - E0[1]); return add(p, headLow.n[i], k * (0.004 + 0.013 * top + 0.005 * noise(p[0] * 90, p[1] * 25, p[2] * 60)) - 0.001); });
+const hairShell = (m) => { // lớp tóc phồng trên da đầu
+  const f = m.f.filter((t) => t.every((i) => hairZone(m.v[i]) > 0.02 || hairZone(add(m.v[i], [0, 0.008, 0])) > 0.5));
+  const v = m.v.map((p, i) => { const k = hairZone(p), top = smooth(0.045, 0.1, p[1] - E0[1]); return add(p, m.n[i], k * (0.0015 + 0.0095 * top + (0.001 + 0.003 * top) * noise(p[0] * 90, p[1] * 25, p[2] * 60)) + 0.0012); });
   return normals({ v, f });
-})();
+};
 
 /** Mảnh lưới sẵn: { v, n, f, col(i), w(p), mat }. */
 export const HUMAN = {
   fighter: [
-    { ...headM, col: colBy(headM, (p, n) => skinCol(p, n, hairZone(p))), w: headW, mat: 'skin' },
+    { ...headM, col: colBy(headM, (p, n) => skinCol(p, n, 0, false)), w: headW, mat: 'skin' },
     { ...eyeball([0.09, 0.045, 0.02]), mat: 'skin' },
     { ...hands, col: colBy(hands, (p) => { const h = handAt(p); return h < 0.098 ? GLOVE : tint(SKIN, [0.68, 0.4, 0.32], smooth(0.1, 0.13, h) * 0.3); }), w: (p) => ({ [S(p) + 'Hand']: 1 }), mat: 'skin' },
     { ...feet, col: colBy(feet, (p) => tint(SOCK, tint(SKIN, [0.68, 0.4, 0.32], 0.25), smooth(0.1, 0.107, p[2] - K.LeftFoot[2]))), w: footW, mat: 'skin' },
   ],
-  hair: [{ ...hairShell, col: () => HAIR, w: headW }],
+  hair: [{ ...hairShell(headM), col: () => HAIR, w: headW }],
   referee: [
     { ...headLow, col: colBy(headLow, (p, n) => skinCol(p, n, hairZone(p))), w: headW },
     { ...eyeball([0.06, 0.03, 0.015]) },
-    { ...hairShell, col: () => HAIR, w: headW },
+    { ...hairShell(headLow), col: () => HAIR, w: headW },
     { ...hands, col: () => SKIN, w: (p) => ({ [S(p) + 'Hand']: 1 }) },
   ],
 };

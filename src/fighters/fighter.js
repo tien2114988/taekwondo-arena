@@ -3,8 +3,9 @@ import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { FighterCore } from './fighterCore.js';
 import { Rig } from './rig.js';
 import { CFG, MOVES } from '../combat/config.js';
-import { STANCE, BLOCK, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex } from './poses.js';
+import { STANCE, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex } from './poses.js';
 import { Feet } from './feet.js';
+import { dressSkin, dressHair } from './face.js';
 
 const _v = new THREE.Vector3();
 const KEYS = Object.fromEntries(Object.values(MOVES).map((m) => [m.id, buildKeys(m)]));
@@ -15,16 +16,17 @@ const CLIP = { down: ['knocked_down', CFG.downTime], getup: ['getting_up', CFG.g
  * Nếp nhăn nhỏ của vải: nhiễu tính ngay trên GPU theo toạ độ lúc bind nên dính chặt vào áo.
  * sway: vạt áo và đuôi đai trễ theo hông (xyz = lệch, w = góc xoáy khi người xoay).
  */
+export const NOISE = `varying vec3 vBind;
+    float hsh(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+      return mix(mix(mix(hsh(i), hsh(i + vec3(1,0,0)), f.x), mix(hsh(i + vec3(0,1,0)), hsh(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(hsh(i + vec3(0,0,1)), hsh(i + vec3(1,0,1)), f.x), mix(hsh(i + vec3(0,1,1)), hsh(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
 const WRINKLE = {
   vertex: ['#include <begin_vertex>', `#include <begin_vertex>
 vBind = position;
 { float k = loose;
   transformed += k * (sway.xyz + vec3(position.z, 0., -position.x) * sway.w + vec3(position.x, .12, position.z) * min(.3, sway.w * sway.w * 2.)); }`],
-  noise: `varying vec3 vBind;
-    float hsh(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-    float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
-      return mix(mix(mix(hsh(i), hsh(i + vec3(1,0,0)), f.x), mix(hsh(i + vec3(0,1,0)), hsh(i + vec3(1,1,0)), f.x), f.y),
-                 mix(mix(hsh(i + vec3(0,0,1)), hsh(i + vec3(1,0,1)), f.x), mix(hsh(i + vec3(0,1,1)), hsh(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  noise: `${NOISE}
     float fold(vec3 p) { vec3 q = p + .035 * vn(p * 9.); q.xz += q.y * .45; float a = vn(q * vec3(19., 7., 19.)), b = vn(q.zyx * vec3(37., 15., 37.) + 7.); return a * .009 + b * .0028; }`,
   normal: `#include <normal_fragment_maps>
     { float h = fold(vBind); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
@@ -41,18 +43,6 @@ function markLoose(g) {
   for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 0.68 || pos.getY(i) > 1.08) body.add(root(i));
   for (let i = 0; i < pos.count; i++) if (!body.has(root(i))) v[i] = THREE.MathUtils.smoothstep(1 - pos.getY(i), 0, 0.27);
   g.setAttribute('loose', new THREE.BufferAttribute(v, 1));
-}
-/** Da: máu dưới da ửng đỏ ở mép tối, lỗ chân lông li ti, hơi bóng mồ hôi. */
-export function dressSkin(mesh, tone) {
-  dress(mesh, { roughness: 0.46, color: tone, envMapIntensity: 0.55 });
-  mesh.material.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WRINKLE.noise)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n float pore = vn(vBind * 420.), blotch = vn(vBind * 38.); diffuseColor.rgb *= vec3(1.) - vec3(.03, .055, .055) * blotch - .05 * pore;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor += .22 * pore - .08 * blotch;')
-      .replace('#include <opaque_fragment>', 'float lum = dot(reflectedLight.directDiffuse, vec3(.33)); outgoingLight += diffuseColor.rgb * vec3(.13, .045, .02) * (1. - smoothstep(0., .35, lum));\n#include <opaque_fragment>');
-  };
-  mesh.material.customProgramCacheKey = () => 'skin';
 }
 /** Gắn vật liệu cho lưới có màu đỉnh; `wrinkle` = độ sâu nếp nhăn (0 = trơn). */
 export function dress(mesh, { wrinkle = 0, ...opt }) {
@@ -79,10 +69,11 @@ export class Fighter extends FighterCore {
     this.rig = new Rig(this.model);
     this.model.getObjectByName('referee').removeFromParent();
     dress(this.model.getObjectByName('body'), { roughness: 0.88, wrinkle: 1 });
-    dressSkin(this.model.getObjectByName('skin'), side === 'chung' ? 0xfff0d8 : 0xeacb9f);
-    this.model.getObjectByName('skin').castShadow = false; // bóng của áo, mũ đã đủ
+    const skin = this.model.getObjectByName('skin');
+    dressSkin(skin, side);
+    this.blink = skin.material.userData.blink;
     for (const n of ['armor', 'helmet']) dress(this.model.getObjectByName(n), { roughness: 0.34, color: COLOR[side] });
-    dress(this.model.getObjectByName('hair'), { roughness: 0.6 });
+    dressHair(this.model.getObjectByName('hair'));
     this.makeHeldHelmet();
     this.root.add(this.model);
     scene.add(this.root);
@@ -173,7 +164,7 @@ export class Fighter extends FighterCore {
   }
 
   /** Dáng mong muốn lúc này. */
-  wanted(oppGap) {
+  wanted(oppGap, opp) {
     if (this.state === 'attack') {
       const m = this.move, k = KEYS[m.id], ph = this.phase, st = this.startup, a = st + m.active;
       const t = ph === 'startup' ? (this.t / st) * k.S0 : ph === 'active' ? k.S0 + this.t - st : k.S1 + ((this.t - a) / this.recovery) * (k.T - k.S1);
@@ -187,12 +178,13 @@ export class Fighter extends FighterCore {
     if (this.state === 'hit') return hitPose(this.hurtZone, Math.min(1, this.t / this.stun));
     const t = this.clock + this.beatOff * 3.1, p = idlePose(t);
     if (this.state === 'block') return lerpPose(BLOCK, p, 0.12);
+    if (oppGap < 1.25 && opp.canBeHit) return lerpPose(p, CLINCH, THREE.MathUtils.smoothstep(1.25 - oppGap, 0, 0.35));
     // thỉnh thoảng thu/mở thế chân như đang dò cự ly
     if (this.clock > this.widthAt) { this.widthAt = this.clock + 0.7 + Math.random() * 1.1; this.width = Math.random() * 0.2 - 0.12; }
     p[11] += this.width * 0.6; p[20] -= this.width * 0.4;
     // nghiêng người theo gia tốc: lùi thì ngả sau, lao tới thì chúi trước
     const lean = Math.max(-1, Math.min(1, (this.ux * this.fx + this.uz * this.fz) / 5));
-    p[4] += lean * 0.12; p[7] += lean * 0.1; p[1] -= Math.abs(lean) * 0.035;
+    p[4] += lean * 0.12; p[7] += lean * 0.1; p[1] -= Math.abs(lean) * 0.012;
     return p;
   }
 
@@ -258,7 +250,8 @@ export class Fighter extends FighterCore {
       const turn = Math.atan2(this.fx, this.fz) - this.yaw;
       this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-22 * dt));
     }
-    this.blend(this.wanted(this.gapTo(opp)), dt);
+    { const u = this.clock % 3.7 - (this.side === 'hong' ? 1.3 : 0.4); this.blink.value = u > 0 && u < 0.18 ? Math.sin((Math.PI * u) / 0.18) : 0; }
+    this.blend(this.wanted(this.gapTo(opp), opp), dt);
     this.swing(dt);
 
     const clip = CLIP[this.state];
