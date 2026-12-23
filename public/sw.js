@@ -5,16 +5,16 @@
    - Tài nguyên cùng nguồn (JS/CSS/ảnh/GLB/âm): cache-first, tải mới rồi cập nhật cache.
    Đường dẫn đều tương đối → hoạt động với base path của GitHub Pages. */
 
-const CACHE = 'tkd-arena-v5';
-const CORE = ['./manifest.webmanifest', './icon.svg', './icon-180.png', './assets/fighter.glb'];
+const CACHE = 'tkd-arena-v6';
+const CORE = ['./manifest.webmanifest', './icon.svg', './icon-180.png'];
 
-/** JS/CSS có mã băm trong tên nên phải đọc từ trang chính; nhờ vậy mở 1 lần là chơi offline được. */
+/** JS/CSS/GLB có mã băm trong tên nên phải đọc từ trang chính; nhờ vậy mở 1 lần là chơi offline được. */
 async function precache() {
   const cache = await caches.open(CACHE);
   const page = await fetch('./', { cache: 'reload' });
   if (!page.ok) throw new Error('Không tải được trang chính');
   const html = await page.clone().text();
-  const built = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+  const built = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css|glb))"/g)].map((m) => m[1]);
   await cache.addAll([...CORE, ...built].map((u) => new Request(u, { cache: 'reload' })));
   await cache.put('./', page);
 }

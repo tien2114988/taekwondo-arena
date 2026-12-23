@@ -2,7 +2,7 @@
 // Dựng nhân vật: scripts/model.mjs (khối SDF) → lưới có da + bộ xương Mixamo + 4 clip.
 //   raw/mixamo/character.fbx  → chỉ lấy hướng bind của xương
 //   raw/mixamo/*.fbx          → clip ngã / đứng dậy / ăn mừng / thua
-// Ra: public/assets/fighter.glb.  Chạy: node scripts/build-character.mjs
+// Ra: src/assets/fighter.glb.  Chạy: node scripts/build-character.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
@@ -106,5 +106,5 @@ for (const f of ['knocked_down', 'getting_up', 'victory', 'defeated']) {
   clips.push(new THREE.AnimationClip(f, c.duration, tr));
 }
 const out = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips });
-writeFileSync('public/assets/fighter.glb', Buffer.from(out));
+writeFileSync('src/assets/fighter.glb', Buffer.from(out));
 console.log(`fighter.glb ${(out.byteLength / 1024).toFixed(0)} KB`);

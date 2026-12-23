@@ -8,7 +8,7 @@ import * as P from '../src/fighters/poses.js';
 import { Feet } from '../src/fighters/feet.js';
 
 globalThis.self ??= globalThis;
-const b = readFileSync('public/assets/fighter.glb');
+const b = readFileSync('src/assets/fighter.glb');
 const gltf = await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), '');
 const model = gltf.scene, rig = new Rig(model);
 const at = (n) => model.getObjectByName(n).getWorldPosition(new THREE.Vector3());

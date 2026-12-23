@@ -2,7 +2,7 @@
 
 | File trong game | Làm từ | Công cụ |
 |---|---|---|
-| `public/assets/fighter.glb` (võ sĩ + trọng tài) | Đầu, mặt, bàn tay, bàn chân: lưới MakeHuman (`raw/makehuman`, `scripts/human.mjs`). Võ phục, giáp, mũ: hình khối tự viết (`scripts/model.mjs`, `scripts/sdf.mjs`). Xương + 4 clip: `raw/mixamo/*.fbx` | `node scripts/build-character.mjs` |
+| `src/assets/fighter.glb` (võ sĩ + trọng tài) | Đầu, mặt, bàn tay, bàn chân: lưới MakeHuman (`raw/makehuman`, `scripts/human.mjs`). Võ phục, giáp, mũ: hình khối tự viết (`scripts/model.mjs`, `scripts/sdf.mjs`). Xương + 4 clip: `raw/mixamo/*.fbx` | `node scripts/build-character.mjs` |
 | `src/fighters/motion.json` (thế thủ, đòn, trúng đòn) | 5 bản ghi karate B0367 (`raw/karate/*.c3d`) cho tạt, cắt, móc, xoay, đấm; 4 clip `raw/mixamo/*.fbx` cho thế thủ, chẻ, trúng đòn | `node scripts/bake-motion.mjs` |
 | Nhà thi đấu, khán giả | Dựng bằng code trong `src/core/arena.js`, không có file | – |
 | `public/icon.svg` | Tự vẽ | – |

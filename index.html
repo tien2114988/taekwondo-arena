@@ -17,6 +17,8 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
+    <!-- tải sớm; service worker cũng đọc dòng này để lưu file cho lúc offline -->
+    <link rel="preload" as="fetch" crossorigin href="/src/assets/fighter.glb" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
