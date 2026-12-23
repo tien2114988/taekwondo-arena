@@ -7,15 +7,15 @@ const ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:1
 
 export class Online {
   /** @param {{token:string, onMessage:(m:object)=>void, onClose:(code:number)=>void}} d */
-  constructor(d) { Object.assign(this, d); this.name = ''; setInterval(() => { if (this.open) this.ws.send('ping'); }, 25_000); }
+  constructor(d) { Object.assign(this, d); this.name = ''; this.hellos = []; setInterval(() => { if (this.open) this.ws.send('ping'); }, 25_000); }
 
   get open() { return this.ws?.readyState === WebSocket.OPEN; }
 
-  /** Nối (nếu chưa) rồi báo tên. Xong khi máy chủ trả lời 'me'; không nối được thì lỗi. */
+  /** Nối (nếu chưa, trượt thì thử thêm một lần) rồi báo tên. Xong khi máy chủ trả lời 'me'; không nối được thì lỗi. */
   async hello(name) {
     this.name = name;
-    if (!this.open) await (this.opening ??= this.connect().finally(() => { this.opening = null; }));
-    const me = new Promise((ok, no) => { this.onMe = ok; setTimeout(() => no(new Error('timeout')), 6000); });
+    if (!this.open) await (this.opening ??= this.connect().catch(() => this.connect()).finally(() => { this.opening = null; }));
+    const me = new Promise((ok, no) => { this.hellos.push(ok); setTimeout(() => no(new Error('timeout')), 6000); });
     this.say({ t: 'hello', token: this.token, name: this.name, v: VERSION });
     return me;
   }
@@ -24,13 +24,13 @@ export class Online {
     return new Promise((ok, no) => {
       const ws = new WebSocket(SERVER), late = setTimeout(() => ws.close(), 6000);
       ws.binaryType = 'arraybuffer';
-      ws.onopen = () => { clearTimeout(late); this.ws = ws; ok(); };
+      ws.onopen = () => { clearTimeout(late); this.ws = ws; this.hellos = []; ok(); };
       ws.onmessage = ({ data }) => {
         if (typeof data !== 'string') return this.net?.receive(data);
         if (data === 'pong') return;
         const m = JSON.parse(data);
         if (m.t === 'rtc') { if (m.match === this.match) this.signal(m.d); return; }
-        if (m.t === 'me') this.onMe?.(m);
+        if (m.t === 'me') this.hellos.shift()?.(m); // mỗi lời chào một câu trả lời, đúng thứ tự
         this.onMessage(m);
       };
       ws.onclose = (e) => { clearTimeout(late); if (this.ws === ws) { this.ws = null; this.onClose(e.code); } else no(new Error('closed')); };
