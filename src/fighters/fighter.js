@@ -5,7 +5,7 @@ import { Rig } from './rig.js';
 import { CFG, MOVES } from '../combat/config.js';
 import { STANCE, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex } from './poses.js';
 import { Feet } from './feet.js';
-import { dressSkin, dressHair } from './face.js';
+import { dressSkin, keepOnly } from './skin.js';
 
 const _v = new THREE.Vector3();
 const KEYS = Object.fromEntries(Object.values(MOVES).map((m) => [m.id, buildKeys(m)]));
@@ -24,7 +24,7 @@ export const NOISE = `varying vec3 vBind;
 const WRINKLE = {
   vertex: ['#include <begin_vertex>', `#include <begin_vertex>
 vBind = position;
-{ float k = loose;
+{ float k = _loose;
   transformed += k * (sway.xyz + vec3(position.z, 0., -position.x) * sway.w + vec3(position.x, .12, position.z) * min(.3, sway.w * sway.w * 2.)); }`],
   noise: `${NOISE}
     float fold(vec3 p) { vec3 q = p + .035 * vn(p * 9.); q.xz += q.y * .45; float a = vn(q * vec3(19., 7., 19.)), b = vn(q.zyx * vec3(37., 15., 37.) + 7.); return a * .009 + b * .0028; }`,
@@ -33,28 +33,17 @@ vBind = position;
       float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
       normal = normalize(abs(det) * normal - g * WR); }`,
 };
-/** Đánh dấu vạt áo và đuôi đai (các mảnh rời nằm gọn quanh hông): 0 ở thắt lưng → 1 ở mép dưới. */
-function markLoose(g) {
-  if (g.attributes.loose) return;
-  const pos = g.attributes.position, idx = g.index.array, up = Int32Array.from({ length: pos.count }, (_, i) => i);
-  const root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-  for (let i = 0; i < idx.length; i += 3) { up[root(idx[i])] = root(idx[i + 1]); up[root(idx[i + 1])] = root(idx[i + 2]); }
-  const body = new Set(), v = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 0.68 || pos.getY(i) > 1.08) body.add(root(i));
-  for (let i = 0; i < pos.count; i++) if (!body.has(root(i))) v[i] = THREE.MathUtils.smoothstep(1 - pos.getY(i), 0, 0.27);
-  g.setAttribute('loose', new THREE.BufferAttribute(v, 1));
-}
-/** Gắn vật liệu cho lưới có màu đỉnh; `wrinkle` = độ sâu nếp nhăn (0 = trơn). */
-export function dress(mesh, { wrinkle = 0, ...opt }) {
-  const m = mesh.material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...opt });
+/** Gắn vật liệu cho trang phục (ảnh màu + nếp vải nướng từ Blender); `wrinkle` = độ sâu sớ vải nhỏ thêm vào (0 = trơn). */
+export function dress(mesh, store, { wrinkle = 0, ...opt }) {
+  const m = mesh.material = new THREE.MeshStandardMaterial({ map: store.tex.cloth, normalMap: store.tex.cloth_n, vertexColors: !!mesh.geometry.attributes.color, side: THREE.DoubleSide, ...opt });
   m.userData.sway = { value: new THREE.Vector4() };
-  if (wrinkle) markLoose(mesh.geometry);
+  const loose = !!mesh.geometry.attributes._loose;
   if (wrinkle) m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nuniform vec4 sway; attribute float loose;').replace(...WRINKLE.vertex);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vBind;\nuniform vec4 sway; ${loose ? 'attribute float _loose;' : 'const float _loose = 0.;'}`).replace(...WRINKLE.vertex);
     s.uniforms.sway = m.userData.sway;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WRINKLE.noise).replace('#include <normal_fragment_maps>', WRINKLE.normal.replace('WR', wrinkle.toFixed(2)));
   };
-  m.customProgramCacheKey = () => 'w' + wrinkle;
+  m.customProgramCacheKey = () => 'w' + wrinkle + loose;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
@@ -67,13 +56,13 @@ export class Fighter extends FighterCore {
     this.root = new THREE.Group();
     this.model = skeletonClone(store.source);
     this.rig = new Rig(this.model);
-    this.model.getObjectByName('referee').removeFromParent();
-    dress(this.model.getObjectByName('body'), { roughness: 0.88, wrinkle: 1 });
-    const skin = this.model.getObjectByName('skin');
-    dressSkin(skin, side);
-    this.blink = skin.material.userData.blink;
-    for (const n of ['armor', 'helmet']) dress(this.model.getObjectByName(n), { roughness: 0.34, color: COLOR[side] });
-    dressHair(this.model.getObjectByName('hair'));
+    keepOnly(this.model, ['body', 'armor', 'helmet', ...['skin_', 'eyes_', 'hair_'].map((k) => k + side)]);
+    const part = (n) => this.model.getObjectByName(n);
+    dress(part('body'), store, { roughness: 0.86, wrinkle: 0.3 });
+    dress(part('armor'), store, { roughness: 0.42, color: COLOR[side] });
+    dress(part('helmet'), store, { roughness: 0.34, color: COLOR[side] });
+    this.lids = dressSkin(this.model, store, side);
+    this.hair = part('hair_' + side);
     this.makeHeldHelmet();
     this.root.add(this.model);
     scene.add(this.root);
@@ -129,7 +118,7 @@ export class Fighter extends FighterCore {
   wearHelmet(b) {
     this.helmetOn = b;
     this.model.getObjectByName('helmet').visible = b;
-    this.model.getObjectByName('hair').visible = !b;
+    this.hair.visible = !b;
     this.held.visible = !b;
   }
 
@@ -250,7 +239,7 @@ export class Fighter extends FighterCore {
       const turn = Math.atan2(this.fx, this.fz) - this.yaw;
       this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-22 * dt));
     }
-    { const u = this.clock % 3.7 - (this.side === 'hong' ? 1.3 : 0.4); this.blink.value = u > 0 && u < 0.18 ? Math.sin((Math.PI * u) / 0.18) : 0; }
+    { const u = this.clock % 3.7 - (this.side === 'hong' ? 1.3 : 0.4); const k = u > 0 && u < 0.18 ? Math.sin((Math.PI * u) / 0.18) : 0; for (const m of this.lids) m.morphTargetInfluences[0] = k; }
     this.blend(this.wanted(this.gapTo(opp), opp), dt);
     this.swing(dt);
 

@@ -9,7 +9,7 @@ https://tien2114988.github.io/taekwondo-arena/ — dùng làm nền tảng, mở
 |---|----------|-----------|
 | M0 | Nghiên cứu WT: luật chính thức + ≥3 trận YouTube + bài phản đòn → `RESEARCH.md` | ✅ |
 | M1 | Scaffold/điều chỉnh: cấu trúc `src/input`, PWA (manifest/SW/icon), ép ngang, camera, sàn | ✅ |
-| M2 | Nhân vật: người MakeHuman (`scripts/human.mjs`) + võ phục dựng bằng code (`scripts/model.mjs`) → rig tự động lên skeleton Mixamo → GLB | ✅ |
+| M2 | Nhân vật: người MakeHuman + võ phục mô phỏng vải trong Blender (`scripts/blender`) → rig tự động lên skeleton Mixamo → GLB | ✅ |
 | M3 | NHỊP, lùi 1 nhịp, đòn, giáp/mặt, điều khiển **cảm ứng + bàn phím** | ✅ |
 | M4 | Hitbox, luật, hiệp, né theo khoảng cách thật, cửa sổ phản đòn, né hoàn hảo, `config.js` + `COMBAT.md` | ✅ |
 | M5 | AI dùng cơ chế lùi nhịp–phản đòn (chế độ 2 người đã bỏ ngày 23/12) | ✅ |

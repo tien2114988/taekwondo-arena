@@ -57,7 +57,7 @@ src/
   input/     keyboard (+ tay cầm), touch
   ui/        hud, menu, shell (xoay ngang, PWA)
   audio/     sfx (tổng hợp Web Audio)
-scripts/     dựng lại nhân vật từ raw/: human.mjs (đầu, tay, chân), bake-motion.mjs (mocap → motion.json), model.mjs (võ phục), sdf.mjs (tạo lưới), build-character.mjs (gắn xương, xuất GLB)
+scripts/     dựng lại nhân vật: blender/build.sh (người, võ phục, giáp, ảnh bề mặt bằng Blender), model.mjs (khớp, trọng số da), build-character.mjs (gắn xương, xuất GLB), bake-motion.mjs (mocap → motion.json), video/ (quay video demo)
 ```
 
 Thông số đòn: [COMBAT.md](COMBAT.md) · Nghiên cứu luật: [RESEARCH.md](RESEARCH.md) · Nguồn tài nguyên: [ASSETS.md](ASSETS.md)

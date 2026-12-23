@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// Dựng nhân vật: scripts/model.mjs (khối SDF) → lưới có da + bộ xương Mixamo + 4 clip.
+// Dựng nhân vật: lưới và ảnh từ Blender (raw/blender, xem scripts/blender/build.sh) → lưới có da + bộ xương Mixamo + 4 clip.
 //   raw/mixamo/character.fbx  → chỉ lấy hướng bind của xương
 //   raw/mixamo/*.fbx          → clip ngã / đứng dậy / ăn mừng / thua
-// Ra: src/assets/fighter.glb.  Chạy: node scripts/build-character.mjs
+// Ra: src/assets/fighter.glb và *.webp (cần lệnh cwebp).  Chạy: node scripts/build-character.mjs
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import { polygonize, add, clamp } from './sdf.mjs';
-import { J, K, FIGHTER, REFEREE } from './model.mjs';
-import { HUMAN } from './human.mjs';
+import { clamp, smooth } from './sdf.mjs';
+import { J, K, spineW, armW, torsoW, jacketW, pantsW, footW, skirtW } from './model.mjs';
 
 globalThis.window ??= globalThis;
 globalThis.self ??= globalThis;
@@ -46,51 +46,49 @@ for (const n of names) if (parent[n]) bones[parent[n]].add(bones[n]);
 const bi = Object.fromEntries(names.map((n, i) => [n, i]));
 const skeleton = new THREE.Skeleton(names.map((n) => bones[n]), names.map((n) => sculpt[n].clone().invert()));
 
-/* ---------- 2. lưới ---------- */
-const inBox = (p, [a, b]) => p.every((v, i) => v > a[i] && v < b[i]);
-function build(parts, name, mat, meshes = [], cover = parts) { // cover: các mảnh che lên lưới người (da dưới mũ vẫn giữ vì có lúc bỏ mũ)
-  const out = { p: [], n: [], c: [], si: [], sw: [], f: [] };
-  const weigh = (w0) => {
-    const w = Object.entries(w0).filter(([, v]) => v > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((a, [, v]) => a + v, 0);
-    while (w.length < 4) w.push(['Hips', 0]);
-    const q = w.map(([, v]) => Math.round((v / t) * 255)); q[0] += 255 - q.reduce((a, v) => a + v, 0);
-    out.si.push(...w.map(([b]) => bi[b])); out.sw.push(...q);
-  };
-  const near = (p, list) => { let d = 1; for (const o of list) if (inBox(p, o.box)) d = Math.min(d, o.sdf(p)); return d; };
-  for (const m of meshes) { // lưới người có sẵn: bỏ phần chìm trong quần áo, tối dần ở mép vải
-    const id0 = out.p.length / 3, hid = m.v.map((p) => near(p, cover) < -0.004);
-    m.v.forEach((p, i) => { const ao = 1 - 0.45 * clamp((0.03 - near(add(p, m.n[i], 0.02), cover)) / 0.03); out.p.push(...p); out.n.push(...m.n[i]); out.c.push(...m.col(i).map((v) => Math.round(clamp(v * ao) * 255))); weigh(m.w(p)); });
-    for (const t of m.f) if (!t.every((i) => hid[i])) out.f.push(...t.map((i) => i + id0));
+/* ---------- 2. lưới dựng trong Blender (scripts/blender/build.sh) ---------- */
+const read = (n) => JSON.parse(readFileSync(`raw/blender/${n}.json`)), cloth = read('cloth');
+const head = (p) => spineW(p[1]), S = (p) => (p[0] >= 0 ? 'Left' : 'Right');
+const flap = (p) => (Math.abs(p[0]) < 0.32 ? smooth(1.03, 0.97, p[1]) : 0); // phần áo dưới đai
+const W = {
+  jacket: (p) => { const k = flap(p); return k ? mixW(jacketW(p), skirtW(p), k) : jacketW(p); }, shirt: jacketW, pants: pantsW, trousers: pantsW, belt: skirtW, strapbelt: torsoW, tie: torsoW, collar: torsoW,
+  vest: (p) => spineW(Math.min(p[1], 1.47)), panel: torsoW, helmet: () => ({ Head: 1 }), chin: () => ({ Head: 1 }), glove: armW, sock: footW, shoe: footW,
+  head, hand: armW, foot: footW, eyes: head, brows: head, lashes: head, hair: head,
+};
+const mixW = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k] * (1 - t); for (const k in b) o[k] = (o[k] || 0) + b[k] * t; return o; };
+const NAVY = [0.05, 0.06, 0.1];
+/** Ghép các mảnh thành một lưới có da. parts: [[tên trọng số, dữ liệu, màu nhân]] */
+function build(name, parts) {
+  const p = [], n = [], uv = [], c = [], si = [], sw = [], f = [], loose = [], mo = [], blink = parts.some(([, m]) => m.morph);
+  for (const [kind, m, tint = [1, 1, 1]] of parts) {
+    const at = p.length / 3;
+    m.p.forEach((q, i) => {
+      const w = Object.entries(W[m.tag?.[i] ?? kind](q)).filter(([, v]) => v > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((a, [, v]) => a + v, 0);
+      while (w.length < 4) w.push(['Hips', 0]);
+      const k = w.map(([, v]) => Math.round((v / t) * 255)); k[0] += 255 - k.reduce((a, v) => a + v, 0);
+      si.push(...w.map(([b]) => bi[b])); sw.push(...k);
+      p.push(...q); n.push(...m.n[i]); uv.push(...m.uv[i].map((v) => Math.round(clamp(v) * 65535))); c.push(...tint.map((v) => Math.round(v * 255)), 255);
+      loose.push(kind === 'jacket' || kind === 'belt' ? flap(q) * smooth(1, 0.73, q[1]) : 0); mo.push(...(m.morph?.[i] ?? [0, 0, 0]));
+    });
+    for (const t of m.f) f.push(t[0] + at, t[1] + at, t[2] + at);
   }
-  parts.forEach((part, pi) => {
-    if (mat && part.mat !== mat) return;
-    const others = parts.filter((o) => o !== part), m = polygonize(part.sdf, part.box, part.cell);
-    const dist = (p, list) => { let d = 1; for (const o of list) if (inBox(p, o.box)) d = Math.min(d, o.sdf(p)); return d; };
-    const buried = m.v.map((p) => part.hide?.(p) || dist(p, others) < -0.009); // nằm hẳn trong khối khác → bỏ
-    const map = new Map(), base = (i) => {
-      if (map.has(i)) return map.get(i);
-      const p = m.v[i], n = m.n[i], id = out.p.length / 3;
-      let ao = 1; for (const [h, k] of [[0.012, 0.9], [0.03, 0.8], [0.07, 0.65]]) ao *= 1 - k * clamp((h * 0.92 - dist(add(p, n, h), parts)) / h) * 0.75;
-      const c = (typeof part.col === 'function' ? part.col(p) : part.col).map((v) => Math.round(clamp(v * (0.25 + 0.75 * ao)) * 255));
-      out.p.push(...p); out.n.push(...n); out.c.push(...c); weigh(part.w(p));
-      map.set(i, id); return id;
-    };
-    const n0 = out.f.length;
-    for (const t of m.f) if (!t.every((i) => buried[i])) out.f.push(...t.map(base));
-    if (process.argv.includes('-v')) console.log('  mảnh', pi, (out.f.length - n0) / 3);
-  });
-  const g = new THREE.BufferGeometry(), at = (T, a, n, z) => new THREE.BufferAttribute(new T(a), n, z);
-  g.setAttribute('position', at(Float32Array, out.p, 3)); g.setAttribute('normal', at(Float32Array, out.n, 3));
-  const c4 = []; for (let i = 0; i < out.c.length; i += 3) c4.push(out.c[i], out.c[i + 1], out.c[i + 2], 255);
-  g.setAttribute('color', at(Uint8Array, c4, 4, true));
-  g.setAttribute('skinIndex', at(Uint8Array, out.si, 4)); g.setAttribute('skinWeight', at(Uint8Array, out.sw, 4, true));
-  g.setIndex(out.f);
-  const mesh = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true })); mesh.name = name; mesh.bind(skeleton, new THREE.Matrix4());
-  console.log(name.padEnd(8), out.f.length / 3, 'tam giác,', out.p.length / 3, 'đỉnh');
+  const g = new THREE.BufferGeometry(), A = (T, a, s, z) => new THREE.BufferAttribute(new T(a), s, z);
+  g.setAttribute('position', A(Float32Array, p, 3)); g.setAttribute('normal', A(Float32Array, n, 3)); g.setAttribute('uv', A(Uint16Array, uv, 2, true));
+  if (c.some((v) => v < 255)) g.setAttribute('color', A(Uint8Array, c, 4, true));
+  if (loose.some(Boolean)) g.setAttribute('_loose', A(Float32Array, loose, 1));
+  g.setAttribute('skinIndex', A(Uint8Array, si, 4)); g.setAttribute('skinWeight', A(Uint8Array, sw, 4, true)); g.setIndex(f);
+  if (blink) { g.morphAttributes.position = [A(Float32Array, mo, 3)]; g.morphTargetsRelative = true; }
+  const mesh = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial()); mesh.name = name; mesh.bind(skeleton, new THREE.Matrix4());
+  console.log(name.padEnd(12), f.length / 3, 'tam giác,', p.length / 3, 'đỉnh');
   return mesh;
 }
+const part = (...names) => names.map((k) => [k, cloth[k]]);
 const root = new THREE.Group(); root.name = 'fighter'; root.add(bones.Hips);
-root.add(build(FIGHTER, 'body', 'body'), build(FIGHTER, 'armor', 'armor'), build(FIGHTER, 'helmet', 'helmet'), build(FIGHTER, 'hair', 'hair', HUMAN.hair, []), build(FIGHTER, 'skin', 'skin', HUMAN.fighter, FIGHTER.filter((p) => p.mat !== 'helmet')), build(REFEREE, 'referee', undefined, HUMAN.referee));
+root.add(build('body', part('jacket', 'pants', 'vest', 'belt', 'glove', 'sock')), build('armor', part('panel')), build('helmet', part('helmet', 'chin')), build('suit', [...part('shirt', 'collar', 'tie', 'strapbelt', 'shoe'), ['trousers', cloth.pants, NAVY]]));
+for (const who of ['chung', 'hong', 'referee']) { const m = read(who + '_mesh'); root.add(build('skin_' + who, [['head', m.skin]]), build('eyes_' + who, ['eyes', 'brows', 'lashes'].map((k) => [k, m[k]])), build('hair_' + who, [['hair', m.hair]])); }
+// ảnh bề mặt
+const Q = { cloth: ['-q', '82'], cloth_n: ['-q', '88'] };
+for (const n of ['cloth', 'cloth_n', ...['chung', 'hong', 'referee'].flatMap((w) => [w + '_skin', w + '_hair'])]) execFileSync('cwebp', ['-quiet', ...(Q[n] ?? ['-q', '84']), '-alpha_q', '90', '-exact', ...(n.endsWith('_hair') ? ['-resize', '1024', '0'] : n === 'referee_skin' ? ['-resize', '768', '0'] : []), `raw/blender/${n}.png`, '-o', `src/assets/${n}.webp`]);
 
 /* ---------- 3. clip Mixamo: chỉ giữ xoay + độ cao hông, 20 fps ---------- */
 const clips = [], hipScale = J.Hips[1] / 99.8;

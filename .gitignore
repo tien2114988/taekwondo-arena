@@ -17,3 +17,7 @@ raw/character/
 # mocap CC0 nhưng nặng 31 MB, link tải trong ASSETS.md
 raw/karate/
 research/wt*.txt
+
+# kết quả trung gian của Blender, dựng lại bằng scripts/blender/build.sh
+raw/blender/
+__pycache__/

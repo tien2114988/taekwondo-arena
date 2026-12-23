@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Rig } from '../fighters/rig.js';
 import { dress } from '../fighters/fighter.js';
+import { dressSkin, keepOnly } from '../fighters/skin.js';
 import { stand, lerpPose } from '../fighters/poses.js';
 
 const L = [0.27, -0.37, 0.08], R = [-0.27, -0.37, 0.08];
@@ -19,8 +20,9 @@ const POSE = {
 export class Referee {
   constructor(scene, store) {
     const model = skeletonClone(store.source);
-    for (const n of ['body', 'armor', 'skin', 'helmet', 'hair']) model.getObjectByName(n).removeFromParent();
-    dress(model.getObjectByName('referee'), { roughness: 0.72, wrinkle: 0.6 });
+    keepOnly(model, ['suit', 'skin_referee', 'eyes_referee', 'hair_referee']);
+    dress(model.getObjectByName('suit'), store, { roughness: 0.78, wrinkle: 0.25 });
+    dressSkin(model, store, 'referee');
     this.rig = new Rig(model);
     this.root = new THREE.Group();
     this.root.add(model);
