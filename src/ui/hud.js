@@ -4,7 +4,7 @@ import { RULES } from '../combat/config.js';
 import { badge } from './icons.js';
 
 const SIDES = ['chung', 'hong'];
-const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`); // tên người chơi tự đặt
+export const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`); // tên người chơi tự đặt
 const row = (s) => `<div class="sb-row ${s}"><span class="sb-name" data-name="${s}"></span><span class="sb-rounds" data-rounds="${s}"></span><b class="sb-pts" data-pts="${s}">0</b><span class="sb-gj" data-gj="${s}"></span><span class="sb-tag" data-tag="${s}"></span></div>`;
 /** Dòng thống kê hai bên, thanh dài theo tỉ lệ. */
 const bar = (label, a, b, text = (v) => v) => { const t = a + b || 1; return `<div class="st"><b>${text(a)}</b><span>${label}<i><u style="width:${(a / t) * 100}%"></u><u style="width:${(b / t) * 100}%"></u></i></span><b>${text(b)}</b></div>`; };
@@ -85,12 +85,12 @@ export class Hud {
   /** Nhắc khi sắp bị phạt né tránh. */
   passive(s, left, evading = false) { this.set(this.el.warn[s], evading ? 'ĐỪNG LÙI NỮA!' : left <= 3 && left > 0 ? `RA ĐÒN! ${Math.ceil(left)}` : ''); }
 
-  /** Bảng giới thiệu cặp đấu lúc toàn cảnh. @param {null|{title:string, chung:string[], hong:string[]}} n */
+  /** Bảng giới thiệu cặp đấu lúc toàn cảnh. @param {null|{title:string, chung:string[], hong:string[]}} n mỗi bên: tên, dòng phụ, cờ (nếu có) */
   versus(n) {
     this.el.versus.hidden = !n;
     this.el.board.classList.toggle('off', !!n);
     this.el.skip.hidden = !n || this.noSkip;
-    if (n) this.el.versus.innerHTML = `<h3>${n.title}</h3><div class="duel">${SIDES.map((s) => `<div class="card ${s}">${badge(n[s][0]).outerHTML}<b>${esc(n[s][0])}</b><span>${n[s][1]}</span></div>`).join('<em class="vs">VS</em>')}</div>`;
+    if (n) this.el.versus.innerHTML = `<h3>${n.title}</h3><div class="duel">${SIDES.map((s) => `<div class="card ${s}">${n[s][2] ? `<i class="badge flag">${n[s][2]}</i>` : badge(n[s][0]).outerHTML}<b>${esc(n[s][0])}</b><span>${n[s][1]}</span></div>`).join('<em class="vs">VS</em>')}</div>`;
   }
   athlete(n, s) {
     this.el.athlete.hidden = !n;

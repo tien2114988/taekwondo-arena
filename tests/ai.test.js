@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AIController } from '../src/ai/aiController.js';
+import { AIController, AI_PRESETS, presetFor } from '../src/ai/aiController.js';
 import { Training, LESSONS } from '../src/ai/training.js';
 import { bout, DT } from './helpers.js';
 import { CFG, moveFor } from '../src/combat/config.js';
@@ -24,6 +24,14 @@ describe('AI', () => {
     let hard = 0, easy = 0;
     for (let s = 1; s <= 8; s++) { const b = fight('hard', 'easy', 60, s); hard += b.m.current.scores.chung; easy += b.m.current.scores.hong; }
     expect(hard).toBeGreaterThan(easy * 1.5);
+  });
+
+  it('mức máy theo điểm: đúng ở từng bậc, càng nhiều điểm càng nhanh, bậc cao nhất hơn Khó', () => {
+    for (const [p, d] of [[500, 'easy'], [800, 'easy'], [1150, 'normal'], [1600, 'hard'], [2000, 'elite'], [2500, 'elite']]) expect(presetFor(p).react, d).toBeCloseTo(AI_PRESETS[d].react);
+    for (let p = 850; p <= 2000; p += 50) expect(presetFor(p).react).toBeLessThan(presetFor(p - 50).react);
+    let top = 0, hard = 0;
+    for (let s = 1; s <= 12; s++) { const b = fight(presetFor(2000), 'hard', 60, s); top += b.m.current.scores.chung; hard += b.m.current.scores.hong; }
+    expect(top).toBeGreaterThan(hard);
   });
 
   it('mức Khó có né, phản đòn, đá liên hoàn; không tự bước ra sàn hay thụ động', () => {

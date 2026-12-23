@@ -8,6 +8,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 ## Có gì
 
 - **Đấu online**: nhập tên là chơi, tự ghép trận, tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm.
+- **Giải đấu** (với máy): chọn một trong 61 nước, đi từ giải quốc gia lên SEA Games, châu lục, ASIAD, Grand Prix, thế giới rồi Olympic. Điểm theo hệ số giải, bốc thăm, nhánh đấu loại trực tiếp; giải càng lớn máy càng mạnh. Lưu trên máy người chơi.
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
 - Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ, tự áp sát, tự đẩy theo cần gạt.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
@@ -56,10 +57,11 @@ src/
   core/      engine (xoá phông), arena, màn vào sân, trọng tài, camera, cài đặt
   combat/    config (mọi thông số), combat (trọng tài), scoring (luật), fx
   fighters/  fighterCore (logic, không đồ hoạ), poses + rig (dáng, IK), face (khuôn mặt, tóc), fighter (hiển thị)
-  ai/        aiController (3 mức), training (8 bài tập)
+  career/    luật chế độ Giải đấu: lịch, điểm, điều kiện dự, bốc thăm, nhánh đấu
+  ai/        aiController (các mức máy), training (8 bài tập)
   input/     keyboard (+ tay cầm), touch
   net/       lockstep (hai máy cùng chạy một trận), online (WebSocket + WebRTC)
-  ui/        hud, menu, lobby (đấu online), shell (xoay ngang, PWA)
+  ui/        hud, menu, lobby (đấu online), career (giải đấu), shell (xoay ngang, PWA)
   audio/     sfx (tổng hợp Web Audio)
 server/      máy chủ ghép trận, phòng, xếp hạng (Cloudflare Worker + Durable Object); rules.js tính điểm
 scripts/     dựng lại nhân vật: blender/build.sh (người, võ phục, giáp, ảnh bề mặt bằng Blender), model.mjs (khớp, trọng số da), build-character.mjs (gắn xương, xuất GLB), bake-motion.mjs (mocap → motion.json), video/ (quay video demo)

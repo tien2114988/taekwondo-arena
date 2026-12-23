@@ -11,12 +11,15 @@ export const AI_PRESETS = {
   easy:   { label: 'Dễ', tempo: 1.35, react: 0.28, dodge: 0.3, block: 0.5, counter: 0.3, attack: 0.5, combo: [0.2, 2], head: 0.15, spin: 0.08, feint: 0, think: [1.8, 3.2], sloppy: 0.16 },
   normal: { label: 'Vừa', tempo: 1.1, react: 0.19, dodge: 0.5, block: 0.42, counter: 0.6, attack: 0.65, combo: [0.45, 3], head: 0.3, spin: 0.18, feint: 0.08, think: [1.1, 2.2], sloppy: 0.08 },
   hard:   { label: 'Khó', tempo: 1, react: 0.13, dodge: 0.62, block: 0.35, counter: 0.85, attack: 0.8, combo: [0.6, 3], head: 0.4, spin: 0.26, feint: 0.18, think: [0.6, 1.4], sloppy: 0.03 },
+  elite:  { label: 'Đỉnh cao', tempo: 1, react: 0.1, dodge: 0.7, block: 0.29, counter: 0.95, attack: 0.9, combo: [0.7, 3], head: 0.45, spin: 0.3, feint: 0.22, think: [0.4, 1.05], sloppy: 0.015 },
 };
 
-const RUNGS = [[800, 'easy'], [1150, 'normal'], [1600, 'hard']]; // điểm xếp hạng ứng với từng mức
+const RUNGS = [[800, 'easy'], [1150, 'normal'], [1600, 'hard'], [2000, 'elite']]; // điểm xếp hạng ứng với từng mức
 /** Mức máy cùng trình với người có `pts` điểm: pha giữa hai mức gần nhất. */
 export function presetFor(pts) {
-  const i = pts < RUNGS[1][0] ? 0 : 1, [[p0, a], [p1, b]] = [RUNGS[i], RUNGS[i + 1]], k = Math.min(1, Math.max(0, (pts - p0) / (p1 - p0))), A = AI_PRESETS[a], B = AI_PRESETS[b];
+  let i = RUNGS.length - 2;
+  while (i && pts < RUNGS[i][0]) i--;
+  const [[p0, a], [p1, b]] = [RUNGS[i], RUNGS[i + 1]], k = Math.min(1, Math.max(0, (pts - p0) / (p1 - p0))), A = AI_PRESETS[a], B = AI_PRESETS[b];
   const mix = (x, y) => (Array.isArray(x) ? x.map((v, j) => mix(v, y[j])) : x + (y - x) * k);
   return Object.fromEntries(Object.keys(A).filter((n) => n !== 'label').map((n) => [n, mix(A[n], B[n])]));
 }

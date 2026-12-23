@@ -15,10 +15,12 @@ import { Fighter } from './fighters/fighter.js';
 import { NO_INTENT } from './fighters/fighterCore.js';
 import { CFG, RULES } from './combat/config.js';
 import { Combat } from './combat/combat.js';
+import { roundsWon } from './combat/scoring.js';
 import { CombatFX } from './combat/fx.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Lobby } from './ui/lobby.js';
+import { CareerScreens } from './ui/career.js';
 import { icon } from './ui/icons.js';
 import { SERVER } from './net/online.js';
 import { stateHash } from './net/lockstep.js';
@@ -124,8 +126,9 @@ async function boot() {
     mode = m; paused = false; overT = -1; acc = 0;
     hud.clear(); hud.lesson(null); hud.show(true);
     fx.buzzSides = ['chung'];
-    const title = m.type === 'ai' ? `Đấu với máy · ${AI_PRESETS[m.difficulty].label}` : '';
-    hud.names(title, settings.name || 'BẠN', m.type === 'ai' ? 'MÁY' : 'HONG');
+    const c = m.career, title = c ? c.title : m.type === 'ai' ? `Đấu với máy · ${AI_PRESETS[m.difficulty].label}` : '';
+    menu.screens.pause.querySelector('[data-act="restart"]').hidden = !!c;
+    if (c) hud.names(title, `${c.me[2]} ${c.me[0]}`, `${c.foe[2]} ${c.foe[0]}`); else hud.names(title, settings.name || 'BẠN', m.type === 'ai' ? 'MÁY' : 'HONG');
     touch.show(false);
     if (m.type === 'train') showPads();
     if (intro.on) intro.stop();
@@ -134,8 +137,8 @@ async function boot() {
     chung.tempo = hong.tempo = 1;
     combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train' });
     chung.auto = true; hong.auto = false;
-    if (m.type !== 'train') intro.start({ title, chung: [settings.name || 'BẠN', 'Giáp xanh · CHUNG'], hong: ['MÁY', 'Giáp đỏ · HONG'] });
-    if (m.type === 'ai') ai.setDifficulty(m.difficulty);
+    if (m.type !== 'train') intro.start({ title, chung: c ? c.me : [settings.name || 'BẠN', 'Giáp xanh · CHUNG'], hong: c ? c.foe : ['MÁY', 'Giáp đỏ · HONG'] });
+    if (m.type === 'ai') ai.setDifficulty(c ? presetFor(c.level) : m.difficulty);
     if (m.type === 'train') training.start(m.lesson, hong);
     chung.ring.visible = m.type === 'train' || m.difficulty === 'easy';
     hong.ring.visible = m.type === 'train';
@@ -198,9 +201,10 @@ async function boot() {
   function resume() { paused = false; kb.drain(); touch.reset(); }
 
   let lobby = null;
-  const menu = new Menu(root, { onStart: startMatch, onResume: resume, onMenu: startDemo, onAct: (act, data) => !!lobby?.act(act, data) });
+  const menu = new Menu(root, { onStart: startMatch, onResume: resume, onMenu: startDemo, onAct: (act, data) => career.act(act, data) || !!lobby?.act(act, data) });
+  const career = new CareerScreens({ menu, onHome: startDemo });
   addEventListener('keydown', (e) => {
-    if (e.code === 'Escape') { if (menu.current === 'leave') menu.show(null); else if (mode.online || !paused) pause(); else { menu.show(null); resume(); } }
+    if (e.code === 'Escape') { if (menu.current === 'leave') menu.act('stay'); else if (mode.online || !paused) pause(); else { menu.show(null); resume(); } }
     if (e.code === 'Enter' && !paused && !mode.online) skip();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && !mode.online) pause(); });
@@ -248,16 +252,16 @@ async function boot() {
       hong.render(dt, chung);
       if (medics.on) playMedics(dt);
       if (flip) referee.update(dt, hong, chung, combat.count); else referee.update(dt, chung, hong, combat.count);
-      if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; arena.score([combat.match.phase === 'intro' ? (mode.online ? 'ONLINE' : 'CHUNG KẾT') : `HIỆP ${r.index} · ${hud.el.time.textContent}`, r.scores.chung, r.scores.hong]); }
+      if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; arena.score([combat.match.phase === 'intro' ? (mode.online ? 'ONLINE' : mode.career?.stage || 'CHUNG KẾT') : `HIỆP ${r.index} · ${hud.el.time.textContent}`, r.scores.chung, r.scores.hong]); }
 
       // chờ một giây cho máy kia chạy nốt rồi mới báo, vì báo xong là máy chủ thôi chuyển nút
       if (mode.online && overT >= 0 && overT < overAll - 1) lobby.report(combat.match.winner === mode.online.side);
-      if (overT < 0 && combat.match.phase === 'over') { overT = overAll = combat.match.ko ? MEDIC_TIME : 4.6; ratedPts = null; if (menu.current === 'leave') menu.show(null); }
+      if (overT < 0 && combat.match.phase === 'over') { overT = overAll = combat.match.ko ? MEDIC_TIME : 4.6; ratedPts = null; if (menu.current === 'leave') menu.show(null); if (mode.career) career.report(combat.match.winner === 'chung', roundsWon(combat.match)); }
       else if (overT >= 0 && (overT -= dt) < 0) {
         touch.show(false);
         hud.show(false);
         if (mode.type === 'train') { paused = true; menu.passed(mode.lesson); }
-        else { overT = 1e9; menu.result(combat.match, mode.online && { side: mode.online.side, room: !mode.online.ranked }); if (ratedPts !== null) menu.points(ratedPts); }
+        else { overT = 1e9; menu.result(combat.match, mode.career ? { career: true } : mode.online && { side: mode.online.side, room: !mode.online.ranked }); if (ratedPts !== null) menu.points(ratedPts); }
       }
     }
     if (flip) rig.update(hong.root.position, chung.root.position, dt); else rig.update(chung.root.position, hong.root.position, dt);
@@ -277,7 +281,7 @@ async function boot() {
   if (SERVER) lobby = new Lobby({ menu, onMatch: startOnline, onRated: rated, onCheck: () => { if (net && net.silent < 3000 && combat.match.phase !== 'over') lobby.playing(); }, onKicked: startDemo, onLeave: startDemo, onGesture: () => { if (isTouchDevice()) enterImmersive(); } });
   engine.start();
   loading.classList.add('hidden');
-  if (import.meta.env.DEV) window.__game = { engine, rig, chung, hong, ai, fx, arena, referee, medics, combat, training, menu, startMatch, touch, get lobby() { return lobby; }, get net() { return net; }, get mode() { return mode; } };
+  if (import.meta.env.DEV) window.__game = { engine, rig, chung, hong, ai, fx, arena, referee, medics, combat, training, menu, career, startMatch, touch, get lobby() { return lobby; }, get net() { return net; }, get mode() { return mode; } };
 }
 
 boot().catch((e) => {

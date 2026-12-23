@@ -3,13 +3,13 @@ import { settings, setSetting } from '../core/settings.js';
 import { Online } from '../net/online.js';
 import { icon, badge } from './icons.js';
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const html = (tag, cls, h) => { const e = el(tag, cls); e.innerHTML = h; return e; }; // chỉ dùng cho nội dung của game, không cho tên người chơi
 const ERR = { noroom: 'Không tìm thấy phòng', full: 'Phòng đã đủ người', version: 'Có bản mới, cả hai tải lại trang nhé' };
 const OFFLINE = 'Không có kết nối';
 
 export const btn = (act, label, cls = '') => `<button class="btn ${cls}" data-act="${act}">${label}</button>`;
-export const head = (title, extra = '') => `<header><button class="ico" data-act="main" aria-label="Quay lại">${icon('back')}</button><h2>${title}</h2>${extra}</header>`;
+export const head = (title, extra = '', back = 'main') => `<header><button class="ico" data-act="${back}" aria-label="Quay lại">${icon('back')}</button><h2>${title}</h2>${extra}</header>`;
 const VS = '<em class="vs">VS</em>';
 /** [id, html, class] cho Menu. */
 export const LOBBY_SCREENS = [

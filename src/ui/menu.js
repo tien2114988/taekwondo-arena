@@ -7,6 +7,7 @@ import { LESSONS } from '../ai/training.js';
 import { settings, setSetting } from '../core/settings.js';
 import { SERVER } from '../net/online.js';
 import { LOBBY_SCREENS, btn, head } from './lobby.js';
+import { CAREER_SCREENS } from './career.js';
 import { icon } from './icons.js';
 
 const kbd = (s) => s.split(' ').map((k) => (k === '…' ? k : `<kbd>${k}</kbd>`)).join('');
@@ -23,7 +24,7 @@ export class Menu {
     const screen = (id, html, cls = '') => `<section class="screen ${cls} hidden" id="menu-${id}">${html}</section>`;
     root.insertAdjacentHTML('beforeend', [
       screen('main', `<div class="top">${SERVER ? '<button class="chip" data-act="name" aria-label="Đổi tên"></button>' : ''}<h1>Taekwondo Tournament</h1><button class="ico" data-act="help" aria-label="Hướng dẫn">${icon('help')}</button><button class="ico" data-act="settings" aria-label="Cài đặt">${icon('gear')}</button></div>
-        <div class="dock">${SERVER ? tile('top', 'trophy', 'Xếp hạng') + tile('friend', 'friends', 'Phòng') + tile('diff', 'bot', 'Đấu máy') : ''}${tile('train', 'target', 'Tập luyện')}<button class="btn gold play" data-act="${SERVER ? 'find' : 'diff'}">Đấu</button></div>`, 'home'),
+        <div class="dock">${SERVER ? tile('top', 'trophy', 'Xếp hạng') + tile('friend', 'friends', 'Phòng') : ''}${tile('career', 'medal', 'Giải đấu')}${SERVER ? tile('diff', 'bot', 'Đấu máy') : ''}${tile('train', 'target', 'Tập luyện')}<button class="btn gold play" data-act="${SERVER ? 'find' : 'diff'}">Đấu</button></div>`, 'home'),
       screen('diff', `${head('Đấu với máy')}<div class="choice">${[['easy', 'Dễ'], ['normal', 'Vừa'], ['hard', 'Khó']].map(([d, l]) => `<button class="big ${d}" data-diff="${d}"><i class="belt"></i><b>${l}</b></button>`).join('')}</div>`, 'page'),
       screen('train', `${head('Tập luyện')}<div class="lessons" data-allow-scroll>${LESSONS.map((l, i) => `<button class="btn" data-lesson="${i}"><b>${i + 1}</b><span>${l.title}</span><em></em></button>`).join('')}</div>`, 'page'),
       screen('help', `${head('Hướng dẫn')}<div class="panel" data-allow-scroll>
@@ -43,6 +44,8 @@ export class Menu {
         <p>Các lỗi khác bị dừng trận và phạt gam-jeom: chân ra ngoài vạch; ngã (trừ khi vừa ăn điểm đòn xoay); lùi né 3 nhịp liền không ra đòn (lùi để né một cú đá thật thì không tính); nhấc chân doạ ${RULES.feintLimit} lần; đẩy đối thủ ra vạch; đẩy lúc đối thủ đang đá; đẩy liên tục không tách ra. Áp sát ${RULES.clinchTime} giây mà không ai đánh thì trọng tài tách hai người, không phạt.</p>
         <p>Mỗi gam-jeom cho đối thủ 1 điểm. Trong ${RULES.lastSeconds} giây cuối hiệp, lỗi ra vạch, ngã và né tránh cho đối thủ ${RULES.lastSecondsPoints} điểm. Đủ ${RULES.maxGamJeom} gam-jeom trong một hiệp thì thua hiệp đó.</p>
         <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. Bị đá ngã thì trọng tài dừng giờ và đếm tới 8. Ngã lần thứ ${RULES.koFrom} trong trận trở đi thì có thể bất tỉnh: thua knock-out luôn cả trận.</p>
+        <h3>Giải đấu</h3><p>Mỗi giải có hệ số G, vô địch được G × 10 điểm: ${kbd('G1')} giải mở rộng, SEA Games; ${kbd('G4')} châu lục, ASIAD; ${kbd('G6')} Grand Prix; ${kbd('G14')} thế giới; ${kbd('G20')} Olympic. Điểm năm trước còn một nửa, năm trước nữa thì hết.</p>
+        <p>Top 5 thế giới vào thẳng Olympic, còn lại đánh vòng loại châu lục. Ở Olympic, ai thua người vào chung kết thì được đấu vớt tranh huy chương đồng. Bỏ trận giữa chừng là thua.</p>
         <h3>Tên đòn</h3><table>${Object.values(MOVES).map((m) => row(m.label, m.ko)).join('')}</table></div>`, 'page'),
       screen('settings', `${head('Cài đặt')}<div class="panel" data-allow-scroll><div class="opts">
         <span>Âm lượng</span><div>${range('vol', 0, 100, '%')}</div>
@@ -54,7 +57,7 @@ export class Menu {
         <span>Rung</span>${seg('vibrate', [[true, 'Bật'], [false, 'Tắt']])}</div></div>`, 'page'),
       screen('pause', `<h2>Tạm dừng</h2><nav>${btn('resume', 'Tiếp tục', 'primary')}${btn('restart', 'Chơi lại')}${btn('quit', 'Về sảnh', 'ghost')}</nav>`),
       screen('result', `<h2 id="res-title"></h2><p class="note" id="res-reason"></p><div class="final"><b class="chung"></b><span></span><b class="hong"></b></div><p id="res-pts" hidden></p><details data-allow-scroll><summary>Thống kê</summary><div id="res-stats"></div></details><div class="pair">${btn('quit', 'Về sảnh', 'ghost')}${btn('restart', 'Đấu lại', 'gold')}</div>`, 'result'),
-      ...LOBBY_SCREENS.map((s) => screen(...s)),
+      ...LOBBY_SCREENS.map((s) => screen(...s)), ...CAREER_SCREENS.map((s) => screen(...s)),
       screen('passed', `<h2>Hoàn thành bài tập</h2><nav>${btn('next', 'Bài tiếp theo', 'primary')}${btn('restart', 'Tập lại')}${btn('quit', 'Về sảnh', 'ghost')}</nav>`),
     ].join(''));
     this.root = root;
@@ -67,7 +70,7 @@ export class Menu {
     this.current = name;
     for (const k in this.screens) this.screens[k].classList.toggle('hidden', k !== name);
     if (name === 'train') this.root.querySelectorAll('[data-lesson]').forEach((b, i) => { b.querySelector('em').textContent = settings.lessons.includes(i) ? 'Đạt' : ''; });
-    if (name) this.screens[name].querySelector('.gold, .primary, .btn:not([data-act="exit"])')?.focus({ preventScroll: true });
+    if (name) (this.screens[name].querySelector('.gold, .primary') || this.screens[name].querySelector('.btn:not([data-act="exit"])'))?.focus({ preventScroll: true });
   }
   start(mode) { this.mode = mode; this.show(null); this.cb.onStart(mode); }
 
@@ -111,7 +114,7 @@ export class Menu {
 
   passed(i) { this.show('passed'); this.screens.passed.querySelector('[data-act="next"]').hidden = i + 1 >= LESSONS.length; }
 
-  /** @param {{side:string, room:boolean}|null} net trận online: mình là bên nào, có đang trong phòng không */
+  /** @param {{side:string, room:boolean}|{career:boolean}|null} net trận online: mình là bên nào, có đang trong phòng không; hoặc trận của giải đấu */
   result(match, net = null) {
     const t = roundsWon(match), g = (s) => match.rounds.reduce((n, x) => n + x.gamjeom[s], 0), r = this.screens.result, st = match.stats;
     this.outcome(match.winner === (net?.side || 'chung'), net);
@@ -138,9 +141,8 @@ export class Menu {
   }
   resultButtons(net) {
     const b = this.screens.result.querySelector('.pair .gold');
-    b.dataset.act = !net ? 'restart' : net.room ? 'backroom' : 'find';
-    b.textContent = !net ? 'Đấu lại' : net.room ? 'Về phòng' : 'Đấu tiếp';
-    this.points(net && !net.room ? '…' : '');
+    [b.dataset.act, b.textContent] = !net ? ['restart', 'Đấu lại'] : net.career ? ['bracket', 'Nhánh đấu'] : net.room ? ['backroom', 'Về phòng'] : ['find', 'Đấu tiếp'];
+    this.points(net && !net.room && !net.career ? '…' : '');
   }
   /** Điểm xếp hạng trên màn kết quả. @param {string|{delta:number, pts:number}} r chuỗi: '' = ẩn, '…' = đang chờ máy chủ */
   points(r) { const p = this.screens.result.querySelector('#res-pts'); p.hidden = !r; p.innerHTML = r.delta === undefined ? r || '' : `<b>${r.delta > 0 ? '+' : ''}${r.delta}</b>${icon('trophy')}${r.pts}`; }

@@ -53,7 +53,7 @@ nav { display: flex; flex-direction: column; gap: 8px; width: min(320px, 80vw); 
 .chip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock { display: flex; align-items: flex-end; gap: 10px; }
 .tile { display: grid; justify-items: center; align-content: center; gap: 5px; width: clamp(78px, 11.5vw, 108px); height: clamp(66px, 19vh, 92px); border: 0; border-radius: 14px; background: linear-gradient(#263866, #182448); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3); font-size: clamp(24px, 7.6vh, 34px); cursor: pointer; }
-.tile b { font: 700 clamp(13px, 3.9vh, 16px)/1 var(--cond); } .tile:nth-child(1) .i { color: var(--gold); } .tile:nth-child(2) .i { color: #64d8a3; } .tile:nth-child(3) .i { color: #7fb2ff; } .tile:nth-child(4) .i { color: #ff8d7a; } .tile.live { box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3), 0 0 0 3px #64d8a3; }
+.tile b { font: 700 clamp(13px, 3.9vh, 16px)/1 var(--cond); } .tile:nth-child(1) .i { color: var(--gold); } .tile:nth-child(2) .i { color: #64d8a3; } .tile:nth-child(3) .i { color: #7fb2ff; } .tile:nth-child(4) .i { color: #ff8d7a; } .tile:nth-child(5) .i { color: #d59bff; } .tile.live { box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3), 0 0 0 3px #64d8a3; }
 .play { margin-left: auto; min-width: clamp(150px, 25vw, 260px); height: clamp(66px, 19vh, 92px); border-radius: 14px; font-size: clamp(32px, 11vh, 50px); font-style: italic; box-shadow: inset 0 -6px 0 rgba(150, 80, 0, 0.45), 0 6px 26px rgba(255, 190, 40, 0.35); }
 
 /* màn con: thanh tiêu đề trên cùng, nội dung ở giữa */
@@ -117,6 +117,35 @@ button.card { cursor: pointer; } .card.empty { background: rgba(255, 255, 255, 0
 .list { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; } .list ol { flex: 1; min-height: 0; overflow: auto; }
 .list li { display: flex; align-items: center; gap: 11px; min-height: 42px; margin-bottom: 5px; padding: 3px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); font-size: 16px; list-style: none; } .list li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .list .badge { font-size: 15px; }
 .no { min-width: 1.7em; font: italic 800 19px var(--cond); color: var(--muted); } .list .me { background: #2b6bf3; } .list .me .no { color: #fff; } #on-mine li { margin: 0; }
+
+/* ---------- giải đấu ---------- */
+.flag { font: normal 1.25em/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui; } .badge.flag { background: rgba(255, 255, 255, 0.16); box-shadow: none; font-size: clamp(30px, 12vh, 54px); }
+.nations { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; width: min(920px, 100%); min-height: 0; overflow: auto; padding: 4px; }
+.nations .btn { display: flex; align-items: center; gap: 10px; padding: 6px 12px; font-size: 16px; text-align: left; text-transform: none; }
+#cr-me { display: inline-flex; align-items: center; gap: 10px; } #cr-rank { font-size: 16px; white-space: nowrap; } #cr-rank .i, .world .i { color: var(--gold); }
+.medals { display: flex; gap: 6px; } .md { min-width: 28px; padding: 0 6px; border-radius: 14px; background: var(--m); color: #1d1503; font: 800 16px/28px var(--cond); text-align: center; } .m1 { --m: #ffce45; } .m2 { --m: #c9d3e4; } .m3 { --m: #dc9159; }
+.season { display: flex; gap: 16px; width: min(900px, 100%); min-height: 0; flex: 0 1 auto; }
+.season ol, .world ol { list-style: none; padding: 0; min-height: 0; overflow: auto; } .season ol { flex: 1.1; }
+.season li { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 6px; padding: 4px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); font-size: 17px; } .season li b { flex: 1; } .season li.me { background: #2b6bf3; } .season li.past { opacity: 0.5; }
+.next { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 12px 16px; border-radius: 16px; background: linear-gradient(#2a3d70, #182448); text-align: center; }
+.next small { color: var(--muted); font-size: 14px; } .next h3 { font: italic 800 clamp(22px, 8vh, 36px)/1.05 var(--cond); text-transform: uppercase; } .next p { font-size: 15px; } .next .btn { width: 100%; } .next .ok { color: #7ff0ae; } .next .no { color: #ffb3a6; }
+.link { padding: 6px; border: 0; background: none; color: var(--muted); font-size: 14px; text-decoration: underline; cursor: pointer; }
+.grade { display: inline-block; padding: 0 8px; border-radius: 6px; background: #46587f; color: #fff; font: 800 15px/24px var(--cond); font-style: normal; letter-spacing: 0; vertical-align: middle; } .g4 { background: #1f8f63; } .g6 { background: #1d7fc4; } .g10 { background: #7a47d1; } .g14 { background: #c6343f; } .g20 { background: linear-gradient(#ffdc5e, #ffb81f); color: #2a1a00; }
+.world { width: min(560px, 100%); flex: 1; min-height: 0; }
+/* nhánh đấu: mỗi vòng một cột, các trận giãn đều nên trận sau nằm giữa hai trận trước */
+.bracket { width: 100%; flex: 1; min-height: 0; overflow: auto; } .page header + .bracket { margin-block: 0; } .bracket, .bracket * { touch-action: pan-x pan-y; }
+.cols { display: flex; gap: 14px; min-width: max-content; } .cols section { flex: 1; display: flex; flex-direction: column; min-width: 140px; max-width: 230px; } .cols section > div { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 7px; }
+.cols h4 { position: sticky; top: 0; z-index: 1; margin-bottom: 6px; padding: 3px 0; border-radius: 6px; background: #1c2c5c; color: var(--gold); font: 700 14px/1.3 var(--cond); text-align: center; } .extra { margin-top: 14px; }
+.mt { display: grid; gap: 1px; border-radius: 7px; overflow: hidden; } .mt.mine { outline: 2px solid var(--gold); outline-offset: 1px; margin: 3px; }
+.slot { display: flex; align-items: center; gap: 6px; height: 23px; padding: 0 7px; background: rgba(255, 255, 255, 0.11); font-size: 13px; } .slot b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .slot .flag { font-size: 14px; } .slot small { color: var(--muted); font-size: 11px; } .slot u { min-width: 8px; text-decoration: none; font-weight: 800; }
+.slot.me { background: #2b6bf3; } .slot.me b { font-weight: 800; } .slot.out > * { opacity: 0.45; } .slot.off { color: var(--muted); font-style: italic; opacity: 0.6; }
+.slot.lot { animation: lot 0.3s ease-out var(--d) backwards; } @keyframes lot { 0% { opacity: 0; transform: translateX(-14px); } }
+/* đang bốc thăm: chưa lộ kết quả các trận khác */
+.fresh .slot u, .fresh section + section .slot { animation: late-in 0.3s var(--end) backwards; } @keyframes late-in { 0% { opacity: 0; } } .fresh .out > :not(u) { animation: undim 0.3s var(--end) backwards; } @keyframes undim { 0% { opacity: 1; } }
+#cr-bout { width: 100%; } #cr-bout p { display: flex; align-items: center; gap: 8px; font-size: 17px; } #cr-bout .btn { min-width: 170px; }
+#menu-prize .podium { flex: 0 1 auto; width: min(620px, 100%); } #menu-prize .podium:empty { display: none; } #menu-prize h2 { font-size: clamp(30px, 11vh, 64px); } #menu-prize .btn { min-width: 200px; } #menu-prize .step .flag { font-size: clamp(24px, 9vh, 42px); } #menu-prize .step.me b { color: var(--gold); }
+#menu-prize .p1 u { height: clamp(54px, 23vh, 170px); } #menu-prize .p2 u { height: clamp(40px, 16vh, 120px); } #menu-prize .p3 u { height: clamp(30px, 11vh, 84px); }
+.gain { font-size: 18px; } .gain b { color: #7ff0ae; font-size: 1.2em; }
 
 /* ---------- HUD ---------- */
 #hud { position: absolute; inset: 0; z-index: 10; pointer-events: none; }

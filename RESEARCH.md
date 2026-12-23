@@ -208,3 +208,19 @@ Truyền hình, chung kết nam −68 kg Paris 2024 (youtube.com/watch?v=J32nYNV
 - Máy quay thấp ngang thảm, ống kính dài nên khán đài nhoè; hai người đi vòng và đổi bên liên tục.
 - Bảng điểm nhỏ ở góc trên trái: tên giải, hai dòng màu, cột điểm từng hiệp, thẻ tên đòn vừa ghi điểm, đồng hồ có số lẻ khi dưới 10 giây.
 - Thảm tím nhạt, dải vạch trắng rộng, viền tím đậm.
+
+## 8. Bổ sung 24/12/2026 — hệ thống giải cho chế độ Giải đấu
+
+Đọc trực tiếp từ hai văn bản: *WT Ranking Bylaw* (hiệu lực 30/09/2024) và *Qualification System – LA28, Taekwondo* (bản 12/05/2026).
+
+| Việc | Luật thật | Trong game |
+|---|---|---|
+| Hệ số | G-1 giải mở rộng và đại hội khu vực (SEA Games), G-2 giải mở rộng lớn, G-4 châu lục và đại hội châu lục (ASIAD), G-6 Grand Prix, G-10 chung kết Grand Prix, G-14 thế giới, G-20 Olympic | Giống. Bỏ G-3 |
+| Điểm | Nhất = G × 10; nhì, ba, năm: mỗi bậc còn 60%; từ hạng 9: mỗi bậc còn 70%. Olympic có bảng riêng | Giống. Chung kết Grand Prix dùng bảng chung (thật ra chỉ có một huy chương đồng) |
+| G-1 tới G-3 | Phải thắng ít nhất một trận mới có điểm, được miễn đấu không tính | Giống |
+| Hạn của điểm | Sau 12 tháng còn 50%, hết sau 24 tháng; xoá sạch mỗi 2 năm; trần 40 điểm một năm cho G-1 tới G-4 | Giảm 50% rồi hết; không xoá sạch, không có trần |
+| Suất Olympic | 16 người mỗi hạng cân: top 5 thế giới, 1 từ Grand Slam, 9 từ vòng loại châu lục (mỗi châu 2, châu Đại Dương 1), còn lại chủ nhà và đặc cách | Top 5, vòng loại châu lục như thật, các suất còn lại lấy theo xếp hạng |
+| Đấu vớt | Chỉ ở Olympic: người thua hai võ sĩ vào chung kết đánh với nhau, người thắng gặp người thua bán kết nhánh kia để tranh đồng | Giống |
+| Hạt giống | Theo xếp hạng, còn lại bốc thăm | Tối đa 8 hạt giống |
+
+Là quy ước của game, không phải luật: ngưỡng điểm hoặc hạng để vào từng giải (3 điểm, 20 điểm, top 32, top 16), "sức mạnh" của mỗi nước, số người mỗi giải (8 / 16 / 32), mỗi nước một võ sĩ.
