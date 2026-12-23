@@ -75,7 +75,7 @@ function setPhone(on, cam) {
   for (const e of document.querySelectorAll('.pop')) e.remove();
   touch.show(on && cur.id === 'danh');
   thumbs.r.x = thumbs.l.x = 0; thumbs.r.to = on && cur.id === 'danh' ? centre($('.pad.sau')) : null;
-  engine.renderer.setPixelRatio(on ? 3 : 2);
+  engine.ratio = on ? 3 : 2;
   engine._resize();
   rig.play(on ? null : cam);
 }
@@ -220,5 +220,5 @@ settings.name = NAME;
 lobby.online.say = () => {}; lobby.online.hello = async () => ({ name: NAME }); lobby.online.onClose = () => {}; // phim không đụng tới máy chủ
 if (TWIN) window.film = { step };
 window.__vt.on = true;
-engine.renderer.setPixelRatio(2);
+engine.ratio = 2;
 engine._resize();

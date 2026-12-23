@@ -3,13 +3,14 @@ import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { FighterCore } from './fighterCore.js';
 import { Rig } from './rig.js';
 import { CFG, MOVES } from '../combat/config.js';
-import { STANCE, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex } from './poses.js';
+import { STANCE, LIMP, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex } from './poses.js';
 import { Feet } from './feet.js';
 import { dressSkin, keepOnly } from './skin.js';
 
 const _v = new THREE.Vector3();
 const KEYS = Object.fromEntries(Object.values(MOVES).map((m) => [m.id, buildKeys(m)]));
 const COLOR = { chung: 0x1f5fe0, hong: 0xd8203a };
+const FALL = 0.6; // giây từ lúc trúng đòn tới lúc lưng chạm sàn
 const CLIP = { down: ['knocked_down', CFG.downTime], getup: ['getting_up', CFG.getupTime], win: ['victory', 0], lose: ['defeated', 0] };
 
 /**
@@ -154,6 +155,7 @@ export class Fighter extends FighterCore {
 
   /** Dáng mong muốn lúc này. */
   wanted(oppGap, opp) {
+    if (this.out) return LIMP.slice();
     if (this.state === 'attack') {
       const m = this.move, k = KEYS[m.id], ph = this.phase, st = this.startup, a = st + m.active;
       const t = ph === 'startup' ? (this.t / st) * k.S0 : ph === 'active' ? k.S0 + this.t - st : k.S1 + ((this.t - a) / this.recovery) * (k.T - k.S1);
@@ -185,7 +187,7 @@ export class Fighter extends FighterCore {
       const turn = Math.round((this.pose[3] - want[3]) / (Math.PI * 2)) * Math.PI * 2;
       for (let i = 0; i < want.length; i++) { this.off[i] = this.pose[i] - (i === 3 || i === 6 ? turn : 0) - want[i]; this.offV[i] = this.vel[i]; }
       this.pose[3] -= turn; this.pose[6] -= turn;
-      this.half = this.state === 'hit' ? 0.035 : this.state === 'attack' ? 0.05 : this.state === 'act' ? 0.16 : 0.075;
+      this.half = this.state === 'hit' ? 0.035 : this.state === 'attack' ? 0.05 : this.out ? 0.12 : this.state === 'act' ? 0.16 : 0.075;
       // chân đang giơ cao thì hạ xuống từ từ, không rơi phịch
       this.halfLeg = Math.max(this.half, Math.max(this.pose[10], this.pose[19]) > 0.5 ? 0.09 : 0.05);
     }
@@ -239,11 +241,11 @@ export class Fighter extends FighterCore {
       const turn = Math.atan2(this.fx, this.fz) - this.yaw;
       this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-22 * dt));
     }
-    { const u = this.clock % 3.7 - (this.side === 'hong' ? 1.3 : 0.4); const k = u > 0 && u < 0.18 ? Math.sin((Math.PI * u) / 0.18) : 0; for (const m of this.lids) m.morphTargetInfluences[0] = k; }
+    { const u = this.clock % 3.7 - (this.side === 'hong' ? 1.3 : 0.4); const k = u > 0 && u < 0.18 ? Math.sin((Math.PI * u) / 0.18) : +this.out; for (const m of this.lids) m.morphTargetInfluences[0] = k; }
     this.blend(this.wanted(this.gapTo(opp), opp), dt);
     this.swing(dt);
 
-    const clip = CLIP[this.state];
+    const clip = !this.out && CLIP[this.state];
     if (clip && this.playing !== this.state) {
       const a = this.actions[clip[0]];
       const prev = CLIP[this.playing] && this.actions[CLIP[this.playing][0]];
@@ -260,10 +262,15 @@ export class Fighter extends FighterCore {
     if (this.clipK > 0) this.mixer.update(dt);
     this.rig.afterMixer();
     const shown = this.pose.slice();
-    if (this.clipK > 0 || (this.state === 'act' && this.act === 'walk')) this.feet.reset(); else this.feet.update(shown, { x: this.vx, z: this.vz, yaw: this.yaw }, this.mir, dt);
+    if (this.clipK > 0 || this.out || (this.state === 'act' && this.act === 'walk')) this.feet.reset(); else this.feet.update(shown, { x: this.vx, z: this.vz, yaw: this.yaw }, this.mir, dt);
     this.rig.apply(shown, this.mir, 1 - this.clipK);
     if (!this.helmetOn) this.carryHelmet();
 
+    { // bất tỉnh: đổ thẳng ra sau, gáy hướng ra xa đối thủ, nảy nhẹ một cái
+      const u = this.out ? Math.min(1, this.t / FALL) : 0, over = this.t - FALL, up = u < 1 ? u * u : 1 - 0.05 * Math.exp(-over * 9) * Math.abs(Math.sin(over * 14));
+      this.model.rotation.x = -up * Math.PI / 2;
+      this.model.position.y = up * 0.13;
+    }
     this.root.position.set(this.vx, 0, this.vz);
     this.root.rotation.y = this.yaw;
     if (this.ring.visible) {

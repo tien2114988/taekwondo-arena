@@ -56,6 +56,7 @@ export class FighterCore {
     this.hurtZone = null;
     this.clock = 0;
     this.hits = 0;
+    this.out = false;     // bất tỉnh, nằm luôn
     this.attackNo = 0;    // tăng mỗi cú ra đòn (để AI/trọng tài nhận ra cú mới)
     this.to('idle');
   }
@@ -226,7 +227,7 @@ export class FighterCore {
       }
       case 'attack': this.updateAttack(dt, opp); break;
       case 'hit': if (this.t >= this.stun) this.to('idle'); break;
-      case 'down': if (this.t >= CFG.downTime) this.to('getup'); break;
+      case 'down': if (this.t >= CFG.downTime && !this.out) this.to('getup'); break;
       case 'getup': if (this.t >= CFG.getupTime) { this.invuln = 0.5; this.to('idle'); } break;
       default: break;
     }

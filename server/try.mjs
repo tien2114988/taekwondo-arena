@@ -42,6 +42,15 @@ const tests = {
     b.say({ t: 'result', match: m.id, win: false }); const r = await a.get('rated'); assert.deepEqual([r.win, r.delta, r.room], [true, 0, true]);
     await a.get('room', (x) => x.players[0].wins === 1 && !x.players[0].busy); a.say({ t: 'exit' }); const left = await b.get('room', (x) => x.players.length === 1); assert.equal(left.players[0].name, 'Hà'); b.say({ t: 'secs', secs: 60 }); await b.get('room', (x) => x.secs === 60);
   },
+  async 'rớt mạng thì giữ chỗ trong phòng, quay lại là ngồi tiếp; rời hẳn mới mất'() {
+    const v = 'v6', a = await new P('Mai').open(v), b = new P('Nam'), size = (n) => (r) => r.players.length === n; a.say({ t: 'room' }); const { code } = await a.get('room');
+    a.ws.close(); await nap(100); await b.open(v); b.say({ t: 'join', code }); const r = await b.get('room'); assert.deepEqual([r.me, r.players[0].name, r.players[0].away], [1, 'Mai', true]); // chủ phòng đang sang app khác gửi mã
+    b.say({ t: 'ready', on: true }); await a.open(v); assert.equal(a.me.room, code); const k = await a.get('room', size(2)); assert.deepEqual([k.me, k.players[0].away], [0, false]); await b.get('room', (x) => !x.players[0].away);
+    a.say({ t: 'find' }); await a.get('searching'); a.say({ t: 'cancel' }); a.say({ t: 'join', code }); assert.equal((await a.get('room')).me, 0); // tìm trận xếp hạng không làm mất phòng
+    b.ws.close(); await a.get('room', (x) => x.players[1]?.away); const c = await new P('Oanh').open(v); c.say({ t: 'join', code }); await a.get('room', (x) => x.players[1]?.name === 'Oanh'); // khách đi mất thì nhường chỗ
+    await b.open(v); assert.equal(b.me.room, null);
+    a.ws.close(); await c.get('room', (x) => x.players[0].away); c.say({ t: 'exit' }); await a.open(v); assert.equal((await a.get('room')).players.length, 1); a.say({ t: 'exit' }); a.ws.close(); await nap(80); await a.open(v); assert.equal(a.me.room, null);
+  },
   async 'bỏ trận là thua; gian báo thắng sớm thì người thật vẫn được tính'() {
     const a = await new P('Lan').open('v5'), b = await new P('Minh').open('v5'); let [m] = await pair(a, b); a.say({ t: 'leave' }); const w = await b.get('rated'); assert.deepEqual([w.win, w.left], [true, true]); await a.get('rated');
     [m] = await pair(a, b); a.say({ t: 'result', match: m.id, win: true }); await b.get('check'); b.say({ t: 'playing', match: m.id }); await nap(60); b.say({ t: 'result', match: m.id, win: true });

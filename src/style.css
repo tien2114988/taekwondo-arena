@@ -53,12 +53,12 @@ nav { display: flex; flex-direction: column; gap: 8px; width: min(320px, 80vw); 
 .chip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock { display: flex; align-items: flex-end; gap: 10px; }
 .tile { display: grid; justify-items: center; align-content: center; gap: 5px; width: clamp(78px, 11.5vw, 108px); height: clamp(66px, 19vh, 92px); border: 0; border-radius: 14px; background: linear-gradient(#263866, #182448); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3); font-size: clamp(24px, 7.6vh, 34px); cursor: pointer; }
-.tile b { font: 700 clamp(13px, 3.9vh, 16px)/1 var(--cond); } .tile:nth-child(1) .i { color: var(--gold); } .tile:nth-child(2) .i { color: #64d8a3; } .tile:nth-child(3) .i { color: #7fb2ff; } .tile:nth-child(4) .i { color: #ff8d7a; }
+.tile b { font: 700 clamp(13px, 3.9vh, 16px)/1 var(--cond); } .tile:nth-child(1) .i { color: var(--gold); } .tile:nth-child(2) .i { color: #64d8a3; } .tile:nth-child(3) .i { color: #7fb2ff; } .tile:nth-child(4) .i { color: #ff8d7a; } .tile.live { box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3), 0 0 0 3px #64d8a3; }
 .play { margin-left: auto; min-width: clamp(150px, 25vw, 260px); height: clamp(66px, 19vh, 92px); border-radius: 14px; font-size: clamp(32px, 11vh, 50px); font-style: italic; box-shadow: inset 0 -6px 0 rgba(150, 80, 0, 0.45), 0 6px 26px rgba(255, 190, 40, 0.35); }
 
 /* màn con: thanh tiêu đề trên cùng, nội dung ở giữa */
 .screen.page { justify-content: flex-start; background: linear-gradient(155deg, rgba(20, 38, 92, 0.94), rgba(7, 11, 26, 0.95) 65%); }
-.page header { align-self: stretch; display: flex; align-items: center; gap: 14px; } .page header + * { margin-block: auto; }
+.page header { align-self: stretch; display: flex; align-items: center; gap: 14px; } .page header h2 { flex: 1; } .page header .ico { position: relative; } .page header .ico::after { content: ''; position: absolute; inset: -14px; } .page header + * { margin-block: auto; }
 .choice { display: flex; gap: 14px; width: min(760px, 100%); }
 .big { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: clamp(130px, 46vh, 230px); padding: 16px; border: 0; border-radius: 16px; background: linear-gradient(#2a3d70, #182448); box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.3); font-size: 40px; }
 button.big { cursor: pointer; } .big b { font: italic 800 clamp(22px, 7.4vh, 34px)/1 var(--cond); text-transform: uppercase; } .big .btn { width: 100%; }
@@ -107,7 +107,7 @@ input::placeholder { color: #8493b0; font-weight: 500; letter-spacing: 0; text-t
 .seek { opacity: 0.72; } .seek .badge { animation: seek 1.1s ease-in-out infinite alternate; background: rgba(0, 0, 0, 0.35); } @keyframes seek { 0% { transform: scale(0.88); } 100% { transform: scale(1.1); } }
 .clock { font: 800 clamp(20px, 7vh, 32px)/1 var(--cond); font-variant-numeric: tabular-nums; } #menu-search .btn { min-width: 160px; }
 button.card { cursor: pointer; } .card.empty { background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28); } .empty .badge { background: rgba(255, 255, 255, 0.16); box-shadow: none; }
-.card u { position: absolute; top: 10px; right: 12px; text-decoration: none; font-size: 26px; line-height: 1; } .card.ready { box-shadow: 0 0 0 4px #6df0a6; } .card.ready u { color: #6df0a6; } .card .wins { position: absolute; top: 8px; left: 14px; font: 800 26px/1 var(--cond); }
+.card u { position: absolute; top: 10px; right: 12px; text-decoration: none; font-size: 26px; line-height: 1; } .card.ready { box-shadow: 0 0 0 4px #6df0a6; } .card.ready u { color: #6df0a6; } .card u:not(:has(svg)) { font: 700 15px/1.4 var(--cond); } .card .wins { position: absolute; top: 8px; left: 14px; font: 800 26px/1 var(--cond); }
 .bar2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: min(780px, 100%); } .bar2 .seg { width: 210px; } .bar2 .gold { min-width: 190px; margin-left: auto; }
 /* bảng xếp hạng */
 .ranks { display: flex; gap: 18px; width: min(1000px, 100%); flex: 1; min-height: 0; }

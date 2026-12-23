@@ -14,7 +14,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 - Hai người đá cùng lúc thì cùng được điểm; chỉ cú đạp chặn được cú đá của đối thủ.
 - Màn vào sân (vẫy tay, đi vào, chào, đội mũ), bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
 - Né bằng khoảng cách thật, né hoàn hảo, đá liên hoàn 3 cú, giả đòn, đỡ.
-- Luật WT 06/2026: thắng 2 trong 3 hiệp, điểm tính riêng từng hiệp, chênh 15 điểm dừng hiệp, 5 gam-jeom thua hiệp, 5 giây không ra đòn là bị phạt, ngã thì trọng tài đếm. Phạm lỗi thì trọng tài hô "Kal-yeo", dừng giờ, ra hiệu phạt rồi mới đấu tiếp.
+- Luật WT 06/2026: thắng 2 trong 3 hiệp, điểm tính riêng từng hiệp, chênh 15 điểm dừng hiệp, 5 gam-jeom thua hiệp, 5 giây không ra đòn là bị phạt, ngã thì trọng tài đếm, từ lần ngã thứ 3 có thể bị knock-out (thua luôn, y tế khiêng cáng ra). Phạm lỗi thì trọng tài hô "Kal-yeo", dừng giờ, ra hiệu phạt rồi mới đấu tiếp.
 - Cảm ứng (nút hoặc vuốt), bàn phím, tay cầm. Chất lượng đồ hoạ tự hạ khi máy yếu.
 
 ## Điều khiển

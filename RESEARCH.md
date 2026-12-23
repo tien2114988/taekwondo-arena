@@ -33,6 +33,7 @@ Nguồn chính thức: `https://www.worldtaekwondo.org/upload/files/2026/05/9c7b
 - **Thắng sớm 20 điểm chênh lệch: chỉ khi kết thúc hiệp 2, hoặc bất kỳ lúc nào trong hiệp 3** (không áp dụng bán kết/chung kết senior theo quy định giải). ← *PROMPT nói "chênh 20" không rõ thời điểm → cập nhật.*
 - **10 gam-jeom → thua bằng quyết định trừng phạt (PUN).**
 - RSC: bị knock-down không đứng dậy được, từ chối thi đấu 3 lần, bác sĩ yêu cầu dừng.
+  Trong game: một người ngã phải đếm từ lần thứ 3 trong trận trở đi thì 50% bị knock-out (`koFrom`, `koChance`), số ngẫu nhiên do máy chủ phát nên hai máy ra cùng kết quả.
 
 ### 1.4 Hành vi cấm → gam-jeom (Article 14.4)
 Ra khỏi biên · ngã · **tránh né / trì hoãn trận đấu** · đẩy/úp (grab & push) · nhấc chân chặn · đá vào chân để cản đá đối phương · **đá dưới thắt lưng** · đá lên không trung ≥4 lần · giữ chân nâng trên không >3 giây · **tấn công sau khi trọng tài hô "kal-yeo" (tách)** · **đấm tay vào đầu** · đầu gối/tép · tấn công đối thủ đã ngã · tấn công ở clinch bằng cạnh/dưới bàn chân · không tuân quyết định trọng tài.

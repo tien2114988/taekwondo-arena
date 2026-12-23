@@ -47,6 +47,8 @@ export function createMatch() {
     passive: both(() => 0),  // giây chưa ra đòn của từng người
     still: 0,                // giây cả hai cùng không ra đòn
     stats: both(createStats),
+    downs: both(() => 0),    // số lần bị đá ngã phải đếm, cộng cả trận
+    ko: null,                // bên bị knock-out
   };
 }
 
@@ -149,6 +151,19 @@ export function endRound(match, rng) {
   match.passive = both(() => 0);
   match.still = 0;
   return 'continue';
+}
+
+/** Knock-out: thua cả trận ngay, tỉ số đang thế nào cũng mặc. */
+export function knockOut(match, loser) {
+  const r = match.current;
+  r.running = false;
+  r.finished = true;
+  decide(r, opponentOf(loser), 'Knock-out');
+  match.rounds.push(r);
+  match.phase = 'over';
+  match.winner = r.winner;
+  match.winReason = 'Knock-out';
+  match.ko = loser;
 }
 
 /**

@@ -42,7 +42,7 @@ export class Menu {
         <p><b>Luật ${RULES.passiveLimit} giây:</b> ai ${RULES.passiveLimit} giây không ra đòn thì bị phạt 1 gam-jeom, màn hình đếm ngược trước 3 giây. Cả hai đứng im ${RULES.stillWarn} giây thì trọng tài hô "Gong-gyeok" (tấn công), thêm ${RULES.stillLimit} giây nữa thì phạt người lùi, hoặc cả hai. Đẩy không tính là ra đòn.</p>
         <p>Các lỗi khác bị dừng trận và phạt gam-jeom: chân ra ngoài vạch; ngã (trừ khi vừa ăn điểm đòn xoay); lùi né 3 nhịp liền không ra đòn (lùi để né một cú đá thật thì không tính); nhấc chân doạ ${RULES.feintLimit} lần; đẩy đối thủ ra vạch; đẩy lúc đối thủ đang đá; đẩy liên tục không tách ra. Áp sát ${RULES.clinchTime} giây mà không ai đánh thì trọng tài tách hai người, không phạt.</p>
         <p>Mỗi gam-jeom cho đối thủ 1 điểm. Trong ${RULES.lastSeconds} giây cuối hiệp, lỗi ra vạch, ngã và né tránh cho đối thủ ${RULES.lastSecondsPoints} điểm. Đủ ${RULES.maxGamJeom} gam-jeom trong một hiệp thì thua hiệp đó.</p>
-        <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. Bị đá ngã thì trọng tài dừng giờ và đếm tới 8.</p>
+        <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. Bị đá ngã thì trọng tài dừng giờ và đếm tới 8. Ngã lần thứ ${RULES.koFrom} trong trận trở đi thì có thể bất tỉnh: thua knock-out luôn cả trận.</p>
         <h3>Tên đòn</h3><table>${Object.values(MOVES).map((m) => row(m.label, m.ko)).join('')}</table></div>`, 'page'),
       screen('settings', `${head('Cài đặt')}<div class="panel" data-allow-scroll><div class="opts">
         <span>Âm lượng</span><div>${range('vol', 0, 100, '%')}</div>
@@ -67,7 +67,7 @@ export class Menu {
     this.current = name;
     for (const k in this.screens) this.screens[k].classList.toggle('hidden', k !== name);
     if (name === 'train') this.root.querySelectorAll('[data-lesson]').forEach((b, i) => { b.querySelector('em').textContent = settings.lessons.includes(i) ? 'Đạt' : ''; });
-    if (name) this.screens[name].querySelector('.gold, .primary, .btn')?.focus({ preventScroll: true });
+    if (name) this.screens[name].querySelector('.gold, .primary, .btn:not([data-act="exit"])')?.focus({ preventScroll: true });
   }
   start(mode) { this.mode = mode; this.show(null); this.cb.onStart(mode); }
 

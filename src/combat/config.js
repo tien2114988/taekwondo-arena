@@ -70,6 +70,8 @@ export const RULES = {
   lastSecondsPoints: 2,   // …đối thủ được 2 điểm
   countTo: 8,             // ngã vì trúng đòn: trọng tài đếm tới "yeo-dul"
   countTime: 0.38,        // mỗi nhịp đếm (luật là 1 giây)
+  koFrom: 3,              // một người ngã lần thứ 3 trong trận trở đi…
+  koChance: 0.5,          // …thì có thể bất tỉnh: thua luôn cả trận, bác sĩ vào khiêng ra
   kalyeoTime: 0.7,        // hô "Kal-yeo" rồi mới ra hiệu phạt
   signalTime: 1.6,        // trọng tài chỉ người phạm lỗi, điểm đổi trên bảng
 };

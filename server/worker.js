@@ -11,6 +11,7 @@ const ANSWER = 12_000;       // một bên đã báo kết quả, chờ bên kia
 const LONGEST = 20 * 60_000; // trận bỏ dở
 const BOT_MIN = 20_000;      // thắng máy nhanh hơn mức này là bịa
 const SECS = [60, 90, 120];
+const KEEP = 10 * 60_000;    // rớt mạng hoặc sang app khác gửi mã thì giữ chỗ trong phòng
 const MAX_TEXT = 16_384, MAX_BIN = 512;
 
 export default {
@@ -28,7 +29,8 @@ export class Lobby extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL, pts INTEGER NOT NULL, win INTEGER NOT NULL DEFAULT 0, loss INTEGER NOT NULL DEFAULT 0);
       CREATE INDEX IF NOT EXISTS by_pts ON players (pts DESC);
-      CREATE TABLE IF NOT EXISTS matches (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT, na TEXT, nb TEXT, foe INTEGER NOT NULL, ranked INTEGER NOT NULL, room TEXT, started INTEGER NOT NULL, due INTEGER NOT NULL, ra TEXT, rb TEXT, first TEXT, early INTEGER NOT NULL DEFAULT 0);`);
+      CREATE TABLE IF NOT EXISTS matches (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT, na TEXT, nb TEXT, foe INTEGER NOT NULL, ranked INTEGER NOT NULL, room TEXT, started INTEGER NOT NULL, due INTEGER NOT NULL, ra TEXT, rb TEXT, first TEXT, early INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS away (id TEXT PRIMARY KEY, room TEXT NOT NULL, name TEXT, v TEXT, host INTEGER NOT NULL, wins INTEGER NOT NULL, secs INTEGER NOT NULL, due INTEGER NOT NULL);`);
     this.queue = []; // đang tìm trận; có người chờ thì luôn có hẹn giờ nên object không bị cho ngủ
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -49,7 +51,7 @@ export class Lobby extends DurableObject {
   player(id) { return this.one('SELECT name, pts, win, loss FROM players WHERE id = ?', id) || { name: '', pts: START, win: 0, loss: 0 }; }
   rank(pts) { return this.one('SELECT COUNT(*) + 1 AS n FROM players WHERE pts > ?', pts).n; }
   foeOf(ws) { const { match, id } = this.info(ws); return match ? this.sockets((i) => i.match === match && i.id !== id)[0] : null; }
-  async wake() { const m = this.one('SELECT MIN(due) AS due FROM matches').due; if (m) await this.ctx.storage.setAlarm(Math.max(m, Date.now() + 50)); }
+  async wake() { const m = this.one('SELECT MIN(due) AS due FROM (SELECT due FROM matches UNION ALL SELECT due FROM away)').due; if (m) await this.ctx.storage.setAlarm(Math.max(m, Date.now() + 50)); }
 
   /* ---------------------------------------------- nhận tin */
   async webSocketMessage(ws, data) {
@@ -70,7 +72,7 @@ export class Lobby extends DurableObject {
     if (m.t === 'find') return this.find(ws);
     if (m.t === 'room') return this.openRoom(ws);
     if (m.t === 'join') return this.joinRoom(ws, cleanCode(m.code));
-    if (m.t === 'ready') { this.put(ws, { ready: !!m.on }); return this.roomChanged(me.room); }
+    if (m.t === 'ready') { this.put(ws, { ready: !!m.on && !!me.room }); return this.roomChanged(me.room); }
     if (m.t === 'secs' && me.host && SECS.includes(m.secs)) { for (const w of this.sockets((i) => i.room === me.room)) this.put(w, { secs: m.secs, ready: false }); return this.roomChanged(me.room); }
   }
 
@@ -78,11 +80,13 @@ export class Lobby extends DurableObject {
     if (!/^[\w-]{20,64}$/.test(m.token)) return ws.close(4000, 'token');
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m.token));
     const id = [...new Uint8Array(hash).slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join(''); // không lưu mã bí mật
-    for (const w of this.sockets((i) => i.id === id)) if (w !== ws) { this.gone(w); this.put(w, { id: null, match: null, room: null }); w.close(4001, 'other tab'); }
+    for (const w of this.sockets((i) => i.id === id)) if (w !== ws) { await this.gone(w); this.put(w, { id: null, match: null, room: null }); w.close(4001, 'other tab'); }
     const live = this.one('SELECT id FROM matches WHERE (a = ? OR b = ?) AND b IS NOT NULL', id, id), name = cleanName(m.name), p = this.player(id);
     if (name && p.name && name !== p.name) this.sql.exec('UPDATE players SET name = ? WHERE id = ?', name, id);
-    this.put(ws, { id, name, v: String(m.v).slice(0, 40), match: live?.id });
-    this.tell(ws, { t: 'me', name, pts: p.pts, win: p.win, loss: p.loss, rank: p.win + p.loss ? this.rank(p.pts) : null });
+    const seat = this.one('DELETE FROM away WHERE id = ? RETURNING room, host, wins, secs', id); // còn chỗ trong phòng thì ngồi lại
+    this.put(ws, { id, name, v: String(m.v).slice(0, 40), match: live?.id, ...(seat && { ...seat, host: !!seat.host, ready: false }) });
+    this.tell(ws, { t: 'me', room: this.info(ws).room ?? null, name, pts: p.pts, win: p.win, loss: p.loss, rank: p.win + p.loss ? this.rank(p.pts) : null });
+    if (seat) await this.roomChanged(seat.room);
   }
 
   top(ws) {
@@ -93,7 +97,7 @@ export class Lobby extends DurableObject {
 
   /* ---------------------------------------------- ghép trận */
   async find(ws) {
-    this.unqueue(ws); this.exitRoom(ws);
+    this.unqueue(ws); this.put(ws, { ready: false }); // phòng riêng vẫn giữ, bạn trong phòng thấy mình đang bận
     const me = this.info(ws);
     await this.forfeit(me.id); // còn trận bỏ dở thì tính thua trước
     const pts = this.player(me.id).pts;
@@ -114,41 +118,53 @@ export class Lobby extends DurableObject {
     this.put(a, { match: id, ready: false });
     this.tell(a, { t: 'match', id, side: 'chung', bot: !b, secs, seed, ranked, names });
     if (b) { this.put(b, { match: id, ready: false }); this.tell(b, { t: 'match', id, side: 'hong', bot: false, secs, seed, ranked, names }); }
+    if (!room) for (const w of [A.room, B?.room]) await this.roomChanged(w);
     await this.wake();
   }
 
   /* ---------------------------------------------- phòng riêng */
-  openRoom(ws) {
-    this.unqueue(ws); this.exitRoom(ws);
-    let code; do code = roomCode(); while (this.sockets((i) => i.room === code).length);
+  /** Người trong phòng, chủ phòng đứng đầu. `ws` = null: đang vắng (rớt mạng, sang app khác), chỗ vẫn giữ. */
+  seats(code) {
+    if (!code) return [];
+    const away = this.sql.exec('SELECT id, room, name, v, host, wins, secs FROM away WHERE room = ? AND due > ?', code, Date.now()).toArray();
+    return [...this.sockets((i) => i.room === code).map((ws) => ({ ...this.info(ws), ws })), ...away.map((r) => ({ ...r, host: !!r.host, ready: false, ws: null }))].sort((x, y) => y.host - x.host);
+  }
+  async openRoom(ws) {
+    this.unqueue(ws); await this.exitRoom(ws);
+    let code; do code = roomCode(); while (this.seats(code).length);
     this.put(ws, { room: code, host: true, ready: false, wins: 0, secs: 60 });
-    this.roomChanged(code);
+    await this.roomChanged(code);
   }
-  joinRoom(ws, code) {
-    const inside = code ? this.sockets((i) => i.room === code) : [], me = this.info(ws), host = inside.map((w) => this.info(w)).find((i) => i.host);
-    if (inside.includes(ws)) return this.roomChanged(code);
+  async joinRoom(ws, code) {
+    const me = this.info(ws), inside = this.seats(code), host = inside.find((i) => i.host);
+    if (code && me.room === code) return this.roomChanged(code);
     if (!host) return this.tell(ws, { t: 'error', code: 'noroom' });
-    if (inside.length > 1) return this.tell(ws, { t: 'error', code: 'full' });
+    const guest = inside.find((i) => !i.host);
+    if (guest?.ws) return this.tell(ws, { t: 'error', code: 'full' });
     if (host.v !== me.v) return this.tell(ws, { t: 'error', code: 'version' });
-    this.unqueue(ws); this.exitRoom(ws);
+    if (guest) this.sql.exec('DELETE FROM away WHERE id = ?', guest.id); // khách cũ đi mất thì nhường chỗ
+    this.unqueue(ws); await this.exitRoom(ws);
     this.put(ws, { room: code, host: false, ready: false, wins: 0, secs: host.secs });
-    for (const w of inside) this.put(w, { wins: 0 });
-    this.roomChanged(code);
+    if (host.ws) this.put(host.ws, { wins: 0 }); else this.sql.exec('UPDATE away SET wins = 0 WHERE id = ?', host.id);
+    await this.roomChanged(code);
   }
-  exitRoom(ws) {
-    const { room, host } = this.info(ws);
+  async exitRoom(ws) {
+    const { room } = this.info(ws);
     if (!room) return;
     this.put(ws, { room: null, host: false, ready: false });
-    const [left] = this.sockets((i) => i.room === room);
-    if (left) { this.put(left, { host: host || this.info(left).host, ready: false }); this.roomChanged(room); }
+    await this.promote(room);
+  }
+  /** Có người rời hẳn: người còn lại làm chủ phòng. */
+  async promote(room) {
+    const [left] = this.seats(room);
+    if (left?.ws) this.put(left.ws, { host: true, ready: false }); else if (left) this.sql.exec('UPDATE away SET host = 1 WHERE id = ?', left.id);
+    await this.roomChanged(room);
   }
   /** Báo tình trạng phòng cho cả hai; đủ hai người sẵn sàng thì vào trận. */
   async roomChanged(code) {
-    const list = code ? this.sockets((i) => i.room === code).sort((x, y) => this.info(y).host - this.info(x).host) : [];
-    if (!list.length) return;
-    const all = list.map((w) => this.info(w));
-    list.forEach((w, me) => this.tell(w, { t: 'room', code, me, secs: all[0].secs, players: all.map((i) => ({ name: i.name, pts: this.player(i.id).pts, ready: i.ready, wins: i.wins, busy: !!i.match })) }));
-    if (list.length === 2 && all.every((i) => i.ready && !i.match)) await this.begin(list[0], list[1], { ranked: false, secs: all[0].secs, room: code });
+    const all = this.seats(code);
+    all.forEach(({ ws }, me) => this.tell(ws, { t: 'room', code, me, secs: all[0].secs, players: all.map((i) => ({ name: i.name, pts: this.player(i.id).pts, ready: !!i.ready, wins: i.wins, busy: !!i.match, away: !i.ws })) }));
+    if (all.length === 2 && all.every((i) => i.ws && i.ready && !i.match)) await this.begin(all[0].ws, all[1].ws, { ranked: false, secs: all[0].secs, room: code });
   }
 
   /* ---------------------------------------------- kết quả */
@@ -184,16 +200,27 @@ export class Lobby extends DurableObject {
       this.put(ws, { match: null, wins: (i.wins || 0) + (room && won ? 1 : 0) });
       this.tell(ws, { t: 'rated', match: m.id, win: v === 'void' ? null : won, ranked: !!m.ranked, left, delta: d, pts: p.pts + d, rank: d ? this.rank(p.pts + d) : null, room });
     }
-    if (m.room) await this.roomChanged(m.room);
+    // phòng của trận này, hoặc phòng riêng mà người chơi vẫn giữ trong lúc đấu xếp hạng
+    for (const r of new Set([m.room, ...this.sockets((i) => i.id === m.a || i.id === m.b).map((w) => this.info(w).room)])) await this.roomChanged(r);
   }
 
   async alarm() {
+    for (const { room } of this.sql.exec('DELETE FROM away WHERE due <= ? RETURNING room', Date.now()).toArray()) await this.promote(room);
     for (const m of this.sql.exec('SELECT * FROM matches WHERE due <= ?', Date.now()).toArray()) await this.settle(m, m.b ? verdict({ ...m, timeout: true }) : 'b');
     await this.wake();
   }
 
   /* ---------------------------------------------- mất kết nối */
-  gone(ws) { this.unqueue(ws); this.exitRoom(ws); }
-  webSocketClose(ws, code) { this.gone(ws); try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* đã đóng */ } }
-  webSocketError(ws) { this.gone(ws); }
+  /** Rớt mạng, tải lại trang, sang app khác: giữ chỗ trong phòng một lúc. Bấm "Rời phòng" mới là rời hẳn. */
+  async gone(ws) {
+    this.unqueue(ws);
+    const { id, room, name, v, host, wins, secs } = this.info(ws);
+    if (!id || !room) return;
+    this.put(ws, { room: null });
+    this.sql.exec('INSERT OR REPLACE INTO away (id, room, name, v, host, wins, secs, due) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, room, name, v, host ? 1 : 0, wins || 0, secs, Date.now() + KEEP);
+    await this.roomChanged(room);
+    await this.wake();
+  }
+  async webSocketClose(ws, code) { await this.gone(ws); try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* đã đóng */ } }
+  async webSocketError(ws) { await this.gone(ws); }
 }

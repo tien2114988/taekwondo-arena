@@ -49,6 +49,28 @@ function blockGestures() {
   );
 }
 
+/**
+ * Bấm nút bằng ngón tay: trình duyệt huỷ cú bấm khi ngón trượt hơn chục pixel, ngón cái với lên góc màn hình thì hay bị.
+ * Ở đây nhấc tay lên mà vẫn quanh nút đó là tính. Trong danh sách cuộn được thì để trình duyệt phân biệt bấm với cuộn.
+ */
+function easyTaps() {
+  const NEAR = 28;
+  let b = null, id = null;
+  document.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0], hit = e.target.closest?.('button');
+    if (hit && !hit.closest('[data-allow-scroll]')) { b = hit; id = t.identifier; }
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const t = [...e.changedTouches].find((x) => x.identifier === id), hit = b;
+    if (!hit || !t) return;
+    b = null;
+    e.preventDefault(); // khỏi sinh thêm cú bấm thứ hai rơi trúng nút của màn vừa mở
+    const r = hit.getBoundingClientRect();
+    if (t.clientX > r.left - NEAR && t.clientX < r.right + NEAR && t.clientY > r.top - NEAR && t.clientY < r.bottom + NEAR) { document.activeElement?.blur?.(); hit.click(); }
+  }, { passive: false });
+  document.addEventListener('touchcancel', () => { b = null; });
+}
+
 /** Vào fullscreen + khóa hướng ngang + giữ màn hình sáng (gọi trong gesture của người dùng). */
 export async function enterImmersive() {
   const el = document.documentElement;
@@ -104,6 +126,7 @@ export function initShell() {
   inited = true;
   rotateEl = document.getElementById('rotate-notice');
   blockGestures();
+  easyTaps();
   updateRotate();
   window.addEventListener('resize', updateRotate);
   window.addEventListener('orientationchange', updateRotate);

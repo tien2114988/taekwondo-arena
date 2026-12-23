@@ -1,5 +1,5 @@
 import { CFG, RULES, reachOf } from './config.js';
-import { createMatch, awardHit, awardGamJeom, endRound, trackPassive, scoreFor, resetCombo, roundsWon, opponentOf } from './scoring.js';
+import { createMatch, awardHit, awardGamJeom, endRound, knockOut, trackPassive, scoreFor, resetCombo, roundsWon, opponentOf } from './scoring.js';
 import { spheresOverlap, len } from './geometry.js';
 import { NO_INTENT } from '../fighters/fighterCore.js';
 import { sfx } from '../audio/sfx.js';
@@ -88,7 +88,7 @@ export class Combat {
         sfx.whistle();
       }
     } else if (m.phase === 'rest' && (this.phaseT -= dt) <= 0) this.enterReady();
-    if (m.phase === 'over' && (this.overT += dt) > 1.6) this.finish();
+    if (m.phase === 'over' && (this.overT += dt) > (m.ko ? 2.6 : 1.6)) this.finish();
   }
 
   /** Không cho chồng người; người đứng sát vạch không bị ủi ra ngoài. */
@@ -106,7 +106,8 @@ export class Combat {
     const h1 = this.hitTest(chung, hong), h2 = this.hitTest(hong, chung);
     for (const f of [chung, hong]) if (f.attackNo !== f.countedNo) { f.countedNo = f.attackNo; if (f.state === 'attack') m.current.tech[f.side].attacks++; }
     if (h1) this.land(chung, hong, h1);
-    if (h2) this.land(hong, chung, h2);
+    if (h2 && !m.ko) this.land(hong, chung, h2);
+    if (m.ko) return;
     this.checkWhiff(chung, hong);
     this.checkWhiff(hong, chung);
     if (this.count || m.current.winner) { if (m.current.winner) this.endRound(); return; }
@@ -251,7 +252,7 @@ export class Combat {
     else if (both) this.onEvent({ type: 'both' });
     fx.buzz(att.side, 25);
     fx.buzz(def.side, power > 1 ? [40, 30, 60] : 40);
-    if (down && !this.training && !m.current.winner) this.knockdown(out, def);
+    if (down && !this.training) this.knockdown(out, def);
     this.onEvent({ type: 'hit', side: att.side, move, counter: hit.counter, points: pts });
   }
 
@@ -269,15 +270,37 @@ export class Combat {
     else if (att.shoves.length > 1) this.halt([{ side: att.side, reason: 'Đẩy liên tục, không tách ra', minor: true }]);
   }
 
-  /** Ngã vì cú đá mạnh thì đếm; đang xoay mà bị đạp ngã thì là lỗi ngã (gam-jeom), không phải đếm. */
+  /**
+   * Ngã vì cú đá mạnh thì đếm; đang xoay mà bị đạp ngã thì là lỗi ngã (gam-jeom), không phải đếm.
+   * Từ lần thứ `koFrom` của người đó trở đi thì hên xui: đếm tiếp, hoặc bất tỉnh luôn.
+   */
   knockdown(out, def) {
+    const m = this.match;
+    if (out === 'down' && m.downs[def.side] >= RULES.koFrom - 1 && this.rng() < RULES.koChance) return this.knockout(def);
+    if (m.current.winner) return; // cú này đã kết thúc hiệp, không đếm nữa
     if (out === 'fall' && def.scoredSpin) { this.halt([], 'Ngã sau khi ăn điểm đòn xoay, không phạt'); return; }
     if (out === 'fall') { this.halt([{ side: def.side, reason: 'Ngã xuống sàn' }]); return; }
+    m.downs[def.side]++;
     this.count = { t: 0, n: 0 };
     this.match.current.running = false;
     this.toMarks(0, 0);
     this.hud.announce('KAL-YEO', 'Dừng giờ, trọng tài đếm', 600);
     this.onEvent({ type: 'kalyeo' });
+    sfx.whistle();
+  }
+
+  /** Bất tỉnh: hết trận. Người thắng lùi ra cho bác sĩ vào. */
+  knockout(def) {
+    const win = this.f[opponentOf(def.side)], back = Math.min(1.4, win.roomBehind);
+    knockOut(this.match, def.side);
+    def.out = true;
+    this.halted = this.count = null;
+    this.toMarks(0, 0);
+    def.mark = null;
+    win.mark = { x: win.x - win.fx * back, z: win.z - win.fz * back };
+    for (const s of ['chung', 'hong']) this.hud.passive(s, 99);
+    this.hud.announce('KNOCK-OUT', `${NAME[def.side]} không thể đấu tiếp`, 2200);
+    this.onEvent({ type: 'ko', side: def.side });
     sfx.whistle();
   }
 
@@ -334,8 +357,7 @@ export class Combat {
     if (this.overDone) return;
     this.overDone = true;
     const m = this.match;
-    this.f[m.winner].celebrate(true);
-    this.f[opponentOf(m.winner)].celebrate(false);
+    if (!m.ko) { this.f[m.winner].celebrate(true); this.f[opponentOf(m.winner)].celebrate(false); }
     this.hud.announce(NAME[m.winner] + ' THẮNG', m.winReason, 2600);
     sfx.whistle();
   }

@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 
+const MAX_PX = 3e6; // số điểm ảnh tối đa mỗi khung ở mức Tự động: màn hình to, nét cũng không phải vẽ hết
 const quad = (fragmentShader, uniforms) => new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D map; ' + fragmentShader }));
+
+/** Khung hình lệch nhịp vài phần nghìn giây thì coi như đúng nhịp màn hình: mỗi khung chạy số bước bằng nhau nên người không rung. */
+export const steady = (raw) => [1 / 60, 1 / 120, 1 / 30].find((p) => Math.abs(raw - p) < p * 0.12) ?? raw;
 
 /**
  * Engine — sở hữu renderer, scene, camera và vòng lặp game.
@@ -9,6 +13,7 @@ const quad = (fragmentShader, uniforms) => new THREE.Mesh(new THREE.PlaneGeometr
 export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
+    this.idle = () => false; // main.js: màn hình đang bị menu che kín, khỏi vẽ
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -62,30 +67,48 @@ export class Engine {
     if (q === this.quality) return;
     this.quality = q;
     this._level = q === 'low' ? 0 : q === 'medium' ? 1 : 2;
+    this._scale = 1;
+    this._watch = { t: 0, n: 0, slow: 0, steps: 0, was: 0 };
     this._applyLevel();
+    this._resize();
   }
 
   _applyLevel() {
-    const [ratio, shadow] = [[0.85, false], [1.25, true], [2, true]][this._level];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, ratio));
+    const shadow = this._level > 0;
     if (this.renderer.shadowMap.enabled !== shadow) {
       this.renderer.shadowMap.enabled = shadow;
       this.scene?.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
     }
-    this._slowT = 0;
   }
 
-  /** Tự hạ chất lượng khi máy không giữ nổi ~48fps liên tục 2 giây. */
+  /**
+   * Mỗi giây xem lại: hơn 1/8 số khung bị chậm thì bớt độ phân giải một nấc (không khựng vì khỏi dịch lại shader),
+   * hết nấc mới tắt bóng. Bớt ba nấc mà không nhanh hơn thì máy đang bị khoá tốc độ (tiết kiệm pin): trả lại độ nét.
+   */
   _autoQuality(raw) {
-    if (this.quality !== 'auto' || this._level === 0 || document.hidden || raw > 0.25) return;
-    this._slowT = raw > 1 / 48 ? this._slowT + raw : Math.max(0, this._slowT - raw * 2);
-    if (this._slowT > 2) { this._level--; this._applyLevel(); this._resize(); }
+    const w = this._watch;
+    if (this.quality !== 'auto' || w.off || document.hidden || raw > 0.25) return;
+    w.t += raw; w.n++;
+    if (raw > 1 / 52) w.slow++;
+    if (w.t < 1) return;
+    const avg = w.t / w.n, bad = w.slow > w.n / 8;
+    w.t = w.n = w.slow = 0;
+    if (!bad) { w.steps = 0; return; }
+    if (!w.steps) { w.was = avg; w.from = this._scale; }
+    else if (w.steps === 3) { if (avg > w.was * 0.95) { w.off = true; this._scale = w.from; return this._resize(); } w.steps = 0; w.was = avg; w.from = this._scale; }
+    w.steps++;
+    if (this._scale > 0.5) { this._scale *= 0.85; this._resize(); }
+    else if (this._level) { this._level = 0; this._scale = 1; this._applyLevel(); this._resize(); }
   }
 
   _resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    let ratio = this.ratio || Math.min(window.devicePixelRatio, [0.85, 1.25, 2][this._level]); // `ratio`: máy quay phim đặt riêng
+    if (this.quality === 'auto') ratio = Math.min(ratio, Math.sqrt(MAX_PX / (w * h))) * this._scale;
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
+    this._dirty = true;
     const px = this.renderer.getPixelRatio() * (this._level ? 0.5 : 0.6);
     for (const t of [this.farRT, this.blurRT]) t.setSize(Math.ceil(w * px), Math.ceil(h * px));
     this.camera.aspect = w / h;
@@ -119,13 +142,15 @@ export class Engine {
     if (this._running) return;
     this._running = true;
     this.timer.connect(document);
-    const loop = () => {
+    const loop = (now) => {
       if (!this._running) return;
       this._raf = requestAnimationFrame(loop);
-      this.timer.update();
+      this.timer.update(now); // giờ của màn hình, đều hơn giờ lúc code chạy tới đây
       // clamp dt để không nhảy vị trí khi tab bị ẩn
       const raw = this.timer.getDelta();
-      const dt = Math.min(raw, 1 / 20);
+      if (this.idle() && !this._dirty) return;
+      this._dirty = false;
+      const dt = Math.max(0, Math.min(steady(raw), 1 / 20));
       this._autoQuality(raw);
       this._elapsed += dt;
       if (raw > 0) this.fps += (1 / raw - this.fps) * 0.05;

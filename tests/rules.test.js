@@ -134,6 +134,27 @@ describe('trọng tài dừng trận', () => {
     expect(b.count('kyesok')).toBe(1);
     expect(b.m.current.gamjeom.hong).toBe(0);
   });
+  it('ngã lần 1, 2 luôn chỉ đếm; từ lần 3 thì đếm hoặc knock-out tuỳ số ngẫu nhiên', () => {
+    const go = (downs, roll, score = 0) => { const b = bout(1.5); b.m.downs.hong = downs; b.m.current.scores.chung = score; b.combat.rng = () => roll; return b.run(0.85, { attack: 'xoay_mat' }); };
+    for (const n of [0, 1]) { const b = go(n, 0); expect(b.m.ko).toBeNull(); expect(b.combat.count).not.toBeNull(); expect(b.m.downs.hong).toBe(n + 1); }
+    for (const n of [2, 3]) {
+      const count = go(n, 0.9).run(6); expect(count.m.phase).toBe('fight'); expect(count.hong.state).not.toBe('down');
+      const b = go(n, 0.1);
+      expect(b.m).toMatchObject({ phase: 'over', winner: 'chung', ko: 'hong', winReason: 'Knock-out' });
+      expect(b.m.rounds).toHaveLength(1);
+      b.run(12);
+      expect([b.hong.state, b.count('ko'), b.count('round'), b.m.rounds.length]).toEqual(['down', 1, 0, 1]); // nằm luôn, không tính thêm hiệp nào
+      expect(b.chung.gapTo(b.hong)).toBeGreaterThan(1.8);
+    }
+    // cú làm chênh 15 điểm: hiệp đã xong thì không đếm, nhưng vẫn có thể knock-out
+    expect(go(2, 0.9, 12).m).toMatchObject({ phase: 'rest', ko: null });
+    expect(go(2, 0.1, 12).m).toMatchObject({ phase: 'over', ko: 'hong' });
+    const next = go(2, 0.1); next.combat.reset({ chung: next.chung, hong: next.hong }); expect([next.hong.state, next.hong.out, next.m.downs.hong]).toEqual(['idle', false, 0]);
+  });
+  it('số lần ngã tính riêng từng người', () => {
+    const b = bout(1.5); b.m.downs.chung = 5; b.combat.rng = () => 0;
+    expect(b.run(0.85, { attack: 'xoay_mat' }).m.ko).toBeNull();
+  });
 });
 
 describe('né tránh trận đấu', () => {

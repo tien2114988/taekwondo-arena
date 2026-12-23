@@ -76,6 +76,8 @@ export class Hud {
     this.versus(null); this.athlete(null); this.roundStats(null);
   }
 
+  /** Nút "Bỏ qua" cho cảnh sau trận (cảnh này mỗi máy tự diễn nên đấu online cũng bỏ qua được). */
+  canSkip(b) { this.el.skip.hidden = !b; }
   callout(text, s) { this.el.call[s].textContent = text; this.replay(this.el.call[s], 'go'); }
   toast(text) { this.el.toast.textContent = text; this.flash('toast', this.el.toast, 2200); }
   /** Thẻ cạnh điểm: vừa ăn điểm bằng đòn gì. */

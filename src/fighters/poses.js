@@ -283,6 +283,14 @@ export const stand = (hF, hB, yaw = 0, lean = 0.03, w = 0.17) => {
   p.splice(36, 6, 0.45, -1, -0.35, -0.45, -1, -0.35);
   return p;
 };
+/** Bất tỉnh: dựng như đang đứng thả lỏng, fighter.js ngả cả người ra nằm ngửa. */
+export const LIMP = (() => {
+  const p = stand([0.46, -0.42, -0.06], [-0.4, -0.45, -0.04], 0.12, -0.02, 0.2);
+  p[1] = 0.95; p[8] = 0.12;
+  p.splice(9, 9, 0.24, G + 0.03, 0.1, 0.6, -0.35, 0.8, 0.5, 0, 1); // một chân hơi co, mũi chân đổ ra ngoài
+  p.splice(18, 6, -0.21, G, -0.02, -0.7, -0.35, 0.7);
+  return p;
+})();
 const HOLD = [0.36, -0.22, 0.2], SIDE = [-0.31, -0.4, 0.03]; // tay trái ôm mũ, tay phải buông
 const STRIDE = 1.36;
 /** Dáng nghi thức. Đi bộ: chu kỳ tính theo quãng đường nên bàn chân không trượt. */

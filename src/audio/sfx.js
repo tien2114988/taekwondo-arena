@@ -4,8 +4,8 @@
  * Tiếng: bịch (đấm trúng), chát (đá trúng), gió hụt (đánh hụt),
  *        đỡ, còi trọng tài, hô "kiap", click menu.
  *
- * AudioContext chỉ khởi tạo khi có tương tác đầu tiên (chính sách autoplay
- * của trình duyệt) → `ensure()` tự gọi khi bấm nút.
+ * AudioContext tạo sẵn lúc tải trang, `ensure()` mở tiếng ở lần bấm đầu tiên
+ * (chính sách autoplay của trình duyệt).
  */
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -18,20 +18,21 @@ export class Sfx {
     this._noise = null;
   }
 
-  /** Tạo/resume AudioContext (gọi từ gesture người dùng). */
+  /** Tạo bộ âm thanh lúc đang tải trang: việc này chiếm vài trăm mili giây, để tới lúc bấm vào trận thì khựng. */
+  prepare() {
+    const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext); // không có khi chạy test ngoài trình duyệt
+    if (this.ctx || !AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.volume;
+    this.master.connect(this.ctx.destination);
+  }
+
+  /** Mở tiếng (trình duyệt chỉ cho mở khi người dùng vừa bấm). @returns {AudioContext|null} null = đang tắt tiếng */
   ensure() {
-    if (this.muted) return null;
-    if (!this.ctx) {
-      if (typeof window === 'undefined') return null; // chạy test ngoài trình duyệt
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.volume;
-      this.master.connect(this.ctx.destination);
-    }
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    return this.ctx;
+    this.prepare();
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    return this.muted ? null : this.ctx;
   }
 
   /** 0..1 */

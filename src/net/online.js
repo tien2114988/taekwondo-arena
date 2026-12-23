@@ -20,6 +20,15 @@ export class Online {
     return me;
   }
 
+  /** Vừa quay lại từ app khác: đường nối có thể đã chết mà trình duyệt chưa biết. Không trả lời thì bỏ để nối lại. */
+  wake() {
+    const ws = this.ws;
+    if (!this.open) return void this.hello(this.name).catch(() => {});
+    this.pong = false;
+    ws.send('ping');
+    setTimeout(() => { if (this.ws === ws && !this.pong) { this.ws = null; ws.close(); this.onClose(1006); } }, 2500);
+  }
+
   connect() {
     return new Promise((ok, no) => {
       const ws = new WebSocket(SERVER), late = setTimeout(() => ws.close(), 6000);
@@ -27,7 +36,7 @@ export class Online {
       ws.onopen = () => { clearTimeout(late); this.ws = ws; this.hellos = []; ok(); };
       ws.onmessage = ({ data }) => {
         if (typeof data !== 'string') return this.net?.receive(data);
-        if (data === 'pong') return;
+        if (data === 'pong') return void (this.pong = true);
         const m = JSON.parse(data);
         if (m.t === 'rtc') { if (m.match === this.match) this.signal(m.d); return; }
         if (m.t === 'me') this.hellos.shift()?.(m); // mỗi lời chào một câu trả lời, đúng thứ tự
