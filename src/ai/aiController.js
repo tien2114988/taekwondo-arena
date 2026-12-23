@@ -9,7 +9,7 @@ import { outBy } from '../combat/geometry.js';
 
 export const AI_PRESETS = {
   easy:   { label: 'Dễ', tempo: 1.35, react: 0.28, dodge: 0.3, block: 0.5, counter: 0.3, attack: 0.5, combo: [0.2, 2], head: 0.15, spin: 0.08, feint: 0, think: [1.8, 3.2], sloppy: 0.16 },
-  normal: { label: 'Trung bình', tempo: 1.1, react: 0.19, dodge: 0.5, block: 0.42, counter: 0.6, attack: 0.65, combo: [0.45, 3], head: 0.3, spin: 0.18, feint: 0.08, think: [1.1, 2.2], sloppy: 0.08 },
+  normal: { label: 'Vừa', tempo: 1.1, react: 0.19, dodge: 0.5, block: 0.42, counter: 0.6, attack: 0.65, combo: [0.45, 3], head: 0.3, spin: 0.18, feint: 0.08, think: [1.1, 2.2], sloppy: 0.08 },
   hard:   { label: 'Khó', tempo: 1, react: 0.13, dodge: 0.62, block: 0.35, counter: 0.85, attack: 0.8, combo: [0.6, 3], head: 0.4, spin: 0.26, feint: 0.18, think: [0.6, 1.4], sloppy: 0.03 },
 };
 

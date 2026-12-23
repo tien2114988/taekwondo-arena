@@ -1,31 +1,73 @@
-/** Bài đấu dàn dựng: [phách, võ sĩ C/H, việc]. Đòn được bấm sớm đúng bằng thời gian khởi động để chân chạm ngay phách đó. */
-import { MOVES } from '/src/combat/config.js';
+/**
+ * Các bài đấu dàn dựng. Vừa trúng đòn thì khựng lại, nên muốn trả miếng ngay thì phải tung chân TRƯỚC khi dính đòn:
+ * mỗi "pha" là vài đòn chồng lên nhau, pha sau bắt đầu ngay khi hết khựng.
+ */
+import { CFG, MOVES } from '/src/combat/config.js';
 
 export const B = 60 / 128;
-export const FIGHT = [
-  // thăm dò rồi ăn miếng trả miếng ở cự ly đá
-  [1.4, 'C', 'nhanh'], [2.5, 'H', 'tat'], [3.6, 'C', 'tat'], [4.7, 'H', 'nhanh'], [4.65, 'H', '+tat'],
-  [6.7, 'C', 'tat'], [6.65, 'C', '+tat'], [7.5, 'C', '+tat_mat'], [9.4, 'H', 'tat_mat'],
-  // né một nhịp rồi trả đòn, hai bên đều né
-  [10.8, 'H', 'tat', 'ne'], [12, 'C', 'tat'], [13.4, 'C', 'tat_mat', 'ne'], [14.7, 'H', 'tat_mat'],
-  [16, 'C', 'tat'], [16.05, 'H', 'tat'],
-  // áp sát: đấm, đẩy, kẹp rồi leo
-  [16.9, 'H', '>'], [18.1, 'H', 'dam'], [18.9, 'C', 'dam'], [19.5, 'C', '>'], [20.6, 'C', 'day'], [20.6, 'C', '+tat'],
-  [22.2, 'H', '>'], [23.7, 'H', 'ap_mat'], [24.5, 'C', '>'], [25.9, 'C', 'ap_mat'],
-  // đòn xoay qua lại
-  [27.5, 'H', 'tuyt', 'ne'], [29, 'C', 'tuyt'], [30.8, 'H', 'xoay'], [32.4, 'C', 'lai', 'do'], [33.6, 'H', 'tat'],
-  // dồn dập
-  [34.7, 'C', 'nhanh'], [35.7, 'H', 'nhanh'], [36.7, 'C', 'dap'], [37.8, 'H', 'tat'], [37.75, 'H', '+tat'], [39.8, 'C', 'tat'], [39.75, 'C', '+tat'],
-  [42.5, 'H', 'che_sau'], [44.4, 'C', 'xoay'], [46, 'H', 'tuyt'],
-  // né liền hai cú rồi hạ gục
-  [47.5, 'H', 'tat', 'ne'], [49.5, 'H', 'nhanh_mat', 'ne'], [51.1, 'C', 'xoay_mat'],
-];
-export const FIGHT_BEATS = 56;
+/** Pha: [phách tính từ đầu pha, võ sĩ C/H, đòn, đáp][]; '+tat' = đòn nối, tự tính giờ. → [phách, võ sĩ, đòn, đáp][] */
+function build(phases) {
+  const out = [], hit = { C: -9, H: -9 }, busy = { C: 0, H: 0 }; // hit = phách chạm của đòn gần nhất, busy = phách hết bận
+  for (const phase of phases) {
+    const who0 = phase[0][1], m0 = MOVES[phase[0][2]], start = phase[0][2] === '>' ? busy[who0] : busy[who0] + (m0.startup + 0.05) / B;
+    for (const [d, who, id, reply] of phase) {
+      const foe = who === 'C' ? 'H' : 'C', m = MOVES[id.replace('+', '')], chain = id[0] === '+';
+      const t = chain ? hit[who] + (0.12 + m.startup) / B : start + d;
+      out.push([chain ? hit[who] - 0.02 / B : t, who, id, reply]);
+      if (id === '>') { busy[who] = Math.max(busy[who], t + 0.45 / B); continue; }
+      hit[who] = t;
+      busy[who] = Math.max(busy[who], t + (m.active + m.recovery) / B);
+      if (reply !== 'ne') busy[foe] = Math.max(busy[foe], t + CFG.stun[m.zone] / B);
+    }
+  }
+  return out;
+}
+
+/** Trận chính. */
+export const MAIN = build([
+  [[0, 'C', 'nhanh'], [0.45, 'H', 'tat'], [0, 'C', '+tat'], [0, 'H', '+tat']],
+  [[0, 'H', 'nhanh'], [0.6, 'C', 'tuyt']],
+  [[0, 'C', 'tat_mat', 'ne'], [1, 'H', 'tuyt']],
+  [[0, 'C', 'tat'], [0.5, 'H', 'tat'], [0, 'C', '+tat'], [0, 'H', '+tat'], [0, 'C', '+tat']],
+  [[0, 'H', 'xoay'], [0.85, 'C', 'xoay']],
+  [[0, 'C', 'lai', 'ne'], [1, 'H', 'tat_mat']],
+  [[0, 'C', 'che_sau']],
+  [[0, 'H', 'nhanh'], [0.5, 'C', 'tat'], [0, 'H', '+tat'], [0, 'C', '+tat_mat']],
+  [[0, 'H', 'tat', 'ne'], [1, 'C', 'tuyt']],
+  [[0, 'H', 'xoay']],
+  [[0, 'C', '>'], [0.9, 'C', 'dam'], [1.15, 'H', 'dam']],
+  [[0, 'H', 'ap_mat']],
+  [[0, 'C', 'day'], [0, 'C', '+tat']],
+  [[0, 'H', 'tat'], [0.5, 'C', 'tat'], [0, 'H', '+tat'], [0, 'C', '+tat']],
+  [[0, 'H', 'tuyt'], [0.7, 'C', 'tuyt']],
+  [[0, 'H', 'nhanh_mat', 'ne'], [0.95, 'C', 'nhanh'], [1.4, 'H', 'tat'], [0, 'C', '+tat'], [0, 'H', '+tat']],
+  [[0, 'C', 'xoay'], [0.65, 'H', 'che_sau']],
+  [[0, 'C', 'dap']],
+  [[0, 'H', 'tat'], [0.5, 'C', 'tat'], [0, 'H', '+tat'], [0, 'C', '+tat']],
+  [[0, 'H', 'lai', 'ne'], [1.25, 'C', 'xoay_mat']],
+]);
+/** Trận xếp hạng xem qua điện thoại. */
+export const RANKED = build([
+  [[0, 'C', 'tat'], [0.5, 'H', 'tat'], [0, 'C', '+tat'], [0, 'H', '+tat']],
+  [[0, 'H', 'nhanh'], [0.85, 'C', 'xoay']],
+  [[0, 'H', 'tuyt'], [0.4, 'C', 'nhanh'], [0, 'C', '+tat']],
+  [[0, 'H', 'tat_mat', 'ne'], [1.25, 'C', 'xoay_mat']],
+]);
+/** Hai điện thoại đấu với nhau. */
+export const DUEL = build([
+  [[0, 'C', 'nhanh'], [0.5, 'H', 'tat'], [0, 'C', '+tat'], [0, 'H', '+tat']],
+  [[0, 'C', 'xoay'], [0.7, 'H', 'tuyt']],
+  [[0, 'H', 'tat', 'ne'], [1, 'C', 'tuyt']],
+  [[0, 'H', 'nhanh'], [0.6, 'C', 'che_sau'], [0, 'H', '+tat']],
+  [[0, 'C', 'tat'], [0.5, 'H', 'tat'], [0, 'C', '+tat'], [0, 'H', '+tat'], [0, 'C', '+tat']],
+  [[0, 'H', 'xoay'], [0.85, 'C', 'xoay']],
+  [[0, 'H', 'tat_mat', 'ne'], [1.3, 'C', 'xoay_mat']],
+]);
 
 /** → [giây, hàm(võ sĩ, đối thủ, đỡ)][] */
-export function cues() {
+export function cues(fight) {
   const list = [];
-  for (const [b, who, id, reply] of FIGHT) {
+  for (const [b, who, id, reply] of fight) {
     const t = b * B, foe = who === 'C' ? 'H' : 'C';
     if (id[0] === '+') list.push([t, (f) => f[who].buffer({ attack: id.slice(1) })]);
     else if (id === '>') list.push([t, (f) => f[who].buffer({ attack: 'day' })]); // còn xa: lao vào áp sát

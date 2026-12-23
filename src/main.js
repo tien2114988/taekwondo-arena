@@ -18,6 +18,7 @@ import { CombatFX } from './combat/fx.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Lobby } from './ui/lobby.js';
+import { icon } from './ui/icons.js';
 import { SERVER } from './net/online.js';
 import { stateHash } from './net/lockstep.js';
 import { sfx } from './audio/sfx.js';
@@ -105,8 +106,8 @@ async function boot() {
     mode = m; paused = false; overT = -1; acc = 0;
     hud.clear(); hud.lesson(null); hud.show(true);
     fx.buzzSides = ['chung'];
-    const title = 'Trận chung kết';
-    hud.names(title, 'BẠN', m.type === 'ai' ? 'MÁY' : 'HONG');
+    const title = m.type === 'ai' ? `Đấu với máy · ${AI_PRESETS[m.difficulty].label}` : '';
+    hud.names(title, settings.name || 'BẠN', m.type === 'ai' ? 'MÁY' : 'HONG');
     touch.show(false);
     if (m.type === 'train') showPads();
     if (intro.on) intro.stop();
@@ -115,7 +116,7 @@ async function boot() {
     chung.tempo = hong.tempo = 1;
     combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train' });
     chung.auto = true; hong.auto = false;
-    if (m.type !== 'train') intro.start({ title: `${title} · thắng 2/3 hiệp`, chung: ['BẠN', 'Giáp xanh · CHUNG'], hong: [`MÁY (${AI_PRESETS[m.difficulty].label})`, 'Giáp đỏ · HONG'] });
+    if (m.type !== 'train') intro.start({ title, chung: [settings.name || 'BẠN', 'Giáp xanh · CHUNG'], hong: ['MÁY', 'Giáp đỏ · HONG'] });
     if (m.type === 'ai') ai.setDifficulty(m.difficulty);
     if (m.type === 'train') training.start(m.lesson, hong);
     chung.ring.visible = m.type === 'train' || m.difficulty === 'easy';
@@ -141,35 +142,34 @@ async function boot() {
     chung.auto = true; hong.auto = !m.bot;
     if (m.bot) ai.setDifficulty(presetFor(m.names.chung.pts));
     chung.ring.visible = hong.ring.visible = false;
-    const { chung: a, hong: b } = m.names, title = m.ranked ? 'Đấu xếp hạng' : 'Đấu giao hữu', sub = (n, side) => `${n.pts} điểm${side === m.side ? ' · Bạn' : m.bot ? ' · Cùng trình' : ''}`;
+    const { chung: a, hong: b } = m.names, title = m.ranked ? 'Đấu xếp hạng' : 'Đấu giao hữu', card = (n) => [n.name, `${icon('trophy')}${n.pts}`];
     hud.names(title, a.name, b.name);
-    hud.versus({ title: `${title} · thắng 2/3 hiệp`, chung: [a.name, sub(a, 'chung')], hong: [b.name, sub(b, 'hong')] });
+    hud.versus({ title, chung: card(a), hong: card(b) });
     const z = flip ? -1 : 1;
     rig.play((t) => ({ pos: [z * (-1.6 + t * 0.35), 1.9, z * (6.6 - t * 0.35)], look: [0, 1.05, 0], fov: 40 }));
     arena.cheer(1);
     menu.show(null);
   }
 
-  /** Trận online dừng giữa chừng. */
-  function stopOnline(title, reason) {
+  /** Trận online dừng giữa chừng. `win` = null: huỷ trận. */
+  function stopOnline(win, reason) {
     const info = { side: mode.online.side, room: !mode.online.ranked };
     net = null; cardT = 0;
     paused = true;
     touch.show(false); hud.show(false);
-    menu.stopped(title, reason, info);
+    menu.stopped(win, reason, info);
   }
 
   /** Máy chủ đã chốt kết quả. */
   function rated(r) {
-    if (combat.match.phase !== 'over') stopOnline(r.win === null ? 'Trận bị huỷ' : r.win ? 'Bạn thắng' : 'Bạn thua', r.left && r.win ? 'Đối thủ đã rời trận' : r.win === null ? 'Kết quả hai máy báo không khớp' : 'Máy chủ đã chốt kết quả');
-    ratedText = r.win === null ? 'Trận không tính điểm.' : r.ranked ? `${r.delta > 0 ? '+' : ''}${r.delta} điểm · còn ${r.pts} · hạng ${r.rank}`.replace('còn', r.delta > 0 ? 'được' : 'còn') : '';
-    menu.points(ratedText);
+    if (combat.match.phase !== 'over' && (menu.current !== 'result' || r.win === null)) stopOnline(r.win, r.left && r.win ? 'Đối thủ đã rời trận' : '');
+    menu.points(ratedPts = r.win !== null && r.ranked ? r : '');
   }
-  let ratedText = null;
+  let ratedPts = null;
 
   function pause() {
     if (mode.online) { // không dừng được trận online, chỉ hỏi có muốn rời không
-      if (overT < 0 && !paused && menu.current !== 'leave') { document.getElementById('on-leave').textContent = mode.online.ranked ? 'Trận vẫn đang chạy. Rời đi là thua và mất điểm.' : 'Trận vẫn đang chạy. Rời đi là thua.'; menu.show('leave'); }
+      if (overT < 0 && !paused && menu.current !== 'leave') menu.show('leave');
       return;
     }
     if (paused || mode.type === 'demo' || combat.match.phase === 'over' || overT >= 0) return;
@@ -198,9 +198,9 @@ async function boot() {
     if (combat.match.phase === 'over') { net.flush(); return void (acc += dt); } // ngã ngũ rồi thì tự diễn nốt, không cần nút của ai
     if (cardT > 0) return net.flush();
     net.update(dt, turned(me), (mine, theirs) => combat.update(STEP, flip ? { chung: theirs, hong: mine } : { chung: mine, hong: theirs }), () => stateHash(combat));
-    if (net.desync) { lobby.report(true); return stopOnline('Trận bị huỷ', 'Hai máy tính ra kết quả khác nhau'); } // cả hai cùng báo thắng → máy chủ huỷ trận
+    if (net.desync) { lobby.report(true); return stopOnline(null, 'Lỗi kết nối'); } // cả hai cùng báo thắng → máy chủ huỷ trận
     if (net.silent > SILENT) {
-      if (lobby.online.open) { lobby.report(true); stopOnline('Bạn thắng', 'Đối thủ mất kết nối'); } else stopOnline('Mất kết nối', 'Mạng của bạn bị ngắt giữa trận');
+      if (lobby.online.open) { lobby.report(true); stopOnline(true, 'Đối thủ mất kết nối'); } else stopOnline(null, 'Bạn bị mất kết nối');
     } else if (net.silent > 900) hud.toast('Mạng chậm, đang chờ đối thủ');
   }
 
@@ -232,12 +232,12 @@ async function boot() {
 
       // chờ một giây cho máy kia chạy nốt rồi mới báo, vì báo xong là máy chủ thôi chuyển nút
       if (mode.online && overT >= 0 && overT < 3.6) lobby.report(combat.match.winner === mode.online.side);
-      if (overT < 0 && combat.match.phase === 'over') { overT = 4.6; ratedText = null; if (menu.current === 'leave') menu.show(null); }
+      if (overT < 0 && combat.match.phase === 'over') { overT = 4.6; ratedPts = null; if (menu.current === 'leave') menu.show(null); }
       else if (overT >= 0 && (overT -= dt) < 0) {
         touch.show(false);
         hud.show(false);
         if (mode.type === 'train') { paused = true; menu.passed(mode.lesson); }
-        else { overT = 1e9; menu.result(combat.match, mode.online && { side: mode.online.side, room: !mode.online.ranked }); if (ratedText !== null) menu.points(ratedText); }
+        else { overT = 1e9; menu.result(combat.match, mode.online && { side: mode.online.side, room: !mode.online.ranked }); if (ratedPts !== null) menu.points(ratedPts); }
       }
     }
     if (flip) rig.update(hong.root.position, chung.root.position, dt); else rig.update(chung.root.position, hong.root.position, dt);

@@ -7,7 +7,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 
 ## Có gì
 
-- **Đấu online**: nhập tên là chơi, tự ghép trận (quá 5 giây chưa có ai thì gặp máy cùng trình), tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm.
+- **Đấu online**: nhập tên là chơi, tự ghép trận, tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm.
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
 - Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ, tự áp sát, tự đẩy theo cần gạt.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.

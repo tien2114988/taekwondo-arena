@@ -1,6 +1,7 @@
 /** HUD kiểu đồ hoạ truyền hình: bảng điểm góc trái, bảng tên, thống kê giữa hiệp; thêm thông báo, chữ nổi, khung bài tập. */
 import { roundsWon } from '../combat/scoring.js';
 import { RULES } from '../combat/config.js';
+import { badge } from './icons.js';
 
 const SIDES = ['chung', 'hong'];
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`); // tên người chơi tự đặt
@@ -87,7 +88,7 @@ export class Hud {
     this.el.versus.hidden = !n;
     this.el.board.classList.toggle('off', !!n);
     this.el.skip.hidden = !n || this.noSkip;
-    if (n) this.el.versus.innerHTML = `<h3>${n.title}</h3>${SIDES.map((s) => `<div class="${s}"><b>${esc(n[s][0])}</b><span>${n[s][1]}</span></div>`).join('')}`;
+    if (n) this.el.versus.innerHTML = `<h3>${n.title}</h3><div class="duel">${SIDES.map((s) => `<div class="card ${s}">${badge(n[s][0]).outerHTML}<b>${esc(n[s][0])}</b><span>${n[s][1]}</span></div>`).join('<em class="vs">VS</em>')}</div>`;
   }
   athlete(n, s) {
     this.el.athlete.hidden = !n;

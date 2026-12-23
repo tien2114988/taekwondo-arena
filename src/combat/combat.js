@@ -248,7 +248,7 @@ export class Combat {
     const both = this.lastHit.side === def.side && this.clock - this.lastHit.at < 0.45;
     this.lastHit = { side: att.side, at: this.clock };
     if (hit.counter) this.hud.callout('PHẢN ĐÒN!', att.side);
-    else if (both) { this.hud.callout('CÙNG GHI ĐIỂM', 'chung'); this.hud.callout('CÙNG GHI ĐIỂM', 'hong'); this.onEvent({ type: 'both' }); }
+    else if (both) this.onEvent({ type: 'both' });
     fx.buzz(att.side, 25);
     fx.buzz(def.side, power > 1 ? [40, 30, 60] : 40);
     if (down && !this.training && !m.current.winner) this.knockdown(out, def);

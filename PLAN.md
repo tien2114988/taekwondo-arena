@@ -15,7 +15,7 @@ https://tien2114988.github.io/taekwondo-arena/ — dùng làm nền tảng, mở
 | M5 | AI dùng cơ chế lùi nhịp–phản đòn (chế độ 2 người đã bỏ ngày 23/12) | ✅ |
 | M6 | UI + chế độ Tập luyện 5 bài + âm thanh + hiệu ứng | ✅ |
 | M7 | Tối ưu điện thoại, test desktop + giả lập (iPhone 14/Pixel 7), deploy, báo cáo | 🟡 còn thử máy thật |
-| M8 | Đấu online: ghép trận, phòng riêng, máy cùng trình sau 5 giây, bảng xếp hạng (`src/net`, `src/ui/lobby.js`, `server/`) | ✅ |
+| M8 | Đấu online: ghép trận, phòng riêng, bảng xếp hạng (`src/net`, `src/ui/lobby.js`, `server/`) | ✅ |
 
 ## Quy ước kỹ thuật
 - JS ES modules thuần, Three.js, Vite, Vitest; **GLB + Draco/meshopt + GLTFLoader** (chuyển từ FBX).

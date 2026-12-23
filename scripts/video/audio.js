@@ -27,7 +27,9 @@ export async function renderAudio({ log, crowd, total, fps, B, shots }) {
   const bass = (t, n, dur, v = 1) => { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 5; f.frequency.setValueAtTime(1100, t); f.frequency.exponentialRampToValueAtTime(190, t + dur); f.connect(env(t, 0.004, 0.6 * v, dur)); osc('sawtooth', note(n + 12), t, dur, f); osc('square', note(n), t, dur, f); };
   const stab = (t, ns, dur, v = 1) => { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(500, t + dur); f.connect(env(t, 0.012, 0.2 * v, dur)); f.connect(env(t, 0.012, 0.09 * v, dur, verb)); for (const n of ns) for (const d of [-7, 6]) osc('sawtooth', note(n + 36), t, dur, f).detune.value = d; };
 
-  const drop = at('danh'), win = at('thang'), end = total;
+  const drop = at('danh'), menu = at('hang'), end = total;
+  // trên giao diện thì nhạc nhẹ lại, vào trận là dồn dập
+  const calm = (t) => { for (const [a, b] of [[menu, menu + 12.7 * B], [menu + 25.4 * B, at('p2p') + 6 * B], [at('p2p') + 26.5 * B, end]]) if (t >= a - 0.01 && t < b - 0.01) return true; return false; };
   { const g = c.createGain(); g.gain.setValueAtTime(0.0001, 0); g.gain.linearRampToValueAtTime(0.045, 3); g.gain.linearRampToValueAtTime(0.09, drop - 0.1); g.gain.linearRampToValueAtTime(0.0001, drop); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(140, 0); f.frequency.linearRampToValueAtTime(700, drop); f.connect(g); g.connect(music); for (const [n, d] of [[12, 0], [12, 8], [19, -5], [24, 4]]) osc('sawtooth', note(n), 0, drop, f).detune.value = d; }
   const beats = Math.round(total / B);
   for (let i = 0; i < beats; i++) {
@@ -36,20 +38,20 @@ export async function renderAudio({ log, crowd, total, fps, B, shots }) {
       if (k === 0 || i === 7) taiko(t, 1); if (i >= 4 && k === 2) taiko(t, 0.6, 110);
       if (i >= 7) for (const h of [0, 0.5]) hat(t + h * B, 0.7);
       if (i >= 10) for (const h of [0, 0.25, 0.5, 0.75]) taiko(t + h * B, 0.3 + 0.1 * (h + i - 10), 150);
-    } else if (t < win - 0.01) {
+    } else if (calm(t)) {
+      const j = Math.round((t - menu) / B), q = j % 4, root = [0, -4, 3, -2][Math.floor(j / 4) % 4];
+      if (q % 2 === 0) kick(t, 0.7); if (q % 2) snare(t, 0.4); hat(t, 0.6); hat(t + B / 2, 1);
+      for (const h of [0, 0.5]) bass(t + h * B, root, 0.2, 0.7); if (q === 0) stab(t, [root + 12, root + 19, root + 24], B * 2.6, 0.8);
+    } else {
       const j = Math.round((t - drop) / B), b4 = Math.floor(j / 4), q = j % 4, root = [0, 0, -4, -2][b4 % 4];
       kick(t); if (q % 2) snare(t); if (j % 8 === 7) for (const h of [0.5, 0.75]) snare(t + h * B, 0.6);
       for (const h of [0, 0.25, 0.5, 0.75]) { hat(t + h * B, h === 0.5 ? 1.5 : 0.7); if (h) bass(t + h * B, root + (h === 0.75 && q === 3 ? 7 : 0), 0.15, h === 0.5 ? 1 : 0.75); }
       if (q === 0) stab(t, [root, root + 7, root + 12, root + (root ? 16 : 15)], B * 1.4); if (q === 2) stab(t + B / 2, [root + 12, root + 19], B * 0.5, 0.7);
       if (q === 0) taiko(t, 0.6); if (q === 3) taiko(t + B / 2, 0.45, 120);
-    } else if (t < end - 0.01) { // thắng trận
-      const j = Math.round((t - win) / B); const ch = [[-4, 3, 8, 12], [-2, 5, 10, 14], [0, 7, 12, 16]][Math.min(2, Math.floor(j / 2))];
-      if (j % 2 === 0) { taiko(t, 0.9); stab(t, ch, B * 2.1, 1.7); }
-      kick(t, 0.8); if (j % 2) snare(t, 0.7); for (const h of [0, 0.25, 0.5, 0.75]) { hat(t + h * B, 0.8); bass(t + h * B, ch[0], 0.16, 0.8); } if (j === 5) for (const h of [0.25, 0.5, 0.75]) snare(t + h * B, 0.5 + h * 0.4);
     }
   }
   hiss(drop - 4 * B, 4 * B, 'bandpass', 400, 1.2, 0.3, music, 7000, 4 * B - 0.03);
-  for (const t of [drop, win]) { taiko(t, 1.25, 70); hiss(t, 1.8, 'highpass', 3500, 0.5, 0.22, music); stab(t, [0, 7, 12, 19], 1.6, 1.2); }
+  for (const t of [drop, menu + 12.7 * B, at('p2p') + 6 * B]) { taiko(t, 1.25, 70); hiss(t, 1.8, 'highpass', 3500, 0.5, 0.22, music); stab(t, [0, 7, 12, 19], 1.6, 1.2); }
 
   // --- khán giả: to nhỏ theo mức hào hứng của khán đài trong game
   for (const [f, q, v, r] of [[520, 0.6, 1, 1], [1050, 0.8, 0.55, 0.83], [2300, 0.7, 0.16, 1.21]]) {

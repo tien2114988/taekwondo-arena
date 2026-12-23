@@ -24,8 +24,9 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: readFileSync(join(here, 'shim.js'), 'utf8') });
   await cdp('Page.navigate', { url: 'http://127.0.0.1:5173/scripts/video/stage.html' });
-  await run('new Promise((ok) => { const i = setInterval(() => { if (window.frames[0]?.__game) { clearInterval(i); ok(); } }, 100); })');
+  await run('new Promise((ok) => { const i = setInterval(() => { if (window.frames[0]?.__game && window.frames[1]?.__game) { clearInterval(i); ok(); } }, 100); })');
   await run(`frames[0].eval("import('/scripts/video/film.js')").then((m) => { window.film = m; })`);
+  await run(`frames[1].eval("import('/scripts/video/film.js')").then(() => 1)`);
   const { TOTAL, shots } = await run('film.info()'), to = Math.min(TOTAL, arg('to', TOTAL));
   console.log(TOTAL, 'khung', (TOTAL / 60).toFixed(1) + 's', JSON.stringify(shots));
   const snap = async () => Buffer.from((await cdp('Page.captureScreenshot', { format: 'jpeg', quality: every ? 80 : 97 })).data, 'base64');

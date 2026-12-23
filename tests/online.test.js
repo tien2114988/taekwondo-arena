@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { Lockstep, pack, unpack, stateHash, TICK } from '../src/net/lockstep.js';
 import { bout, DT } from './helpers.js';
 import { BUTTONS } from '../src/combat/config.js';
-import { FLOOR, change, cleanCode, cleanName, roomCode, verdict } from '../server/rules.js';
+import { FLOOR, change, cleanCode, cleanName, roomCode, stranger, verdict } from '../server/rules.js';
 
 const seeded = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 
@@ -75,6 +75,10 @@ describe('đấu online khoá bước', () => {
 });
 
 describe('máy chủ: điểm, tên, xử kết quả', () => {
+  it('đối thủ ghép khi không có người: tên như người chơi, sát điểm, không trùng tên mình', () => {
+    for (let i = 0; i < 400; i++) { const s = stranger('minhkhoa', 1200); expect(cleanName(s.name)).toBe(s.name); expect(s.name).not.toBe('minhkhoa'); expect(s.name).not.toMatch(/máy|bot/i); expect(Math.abs(s.pts - 1200)).toBeLessThanOrEqual(40); }
+    expect(stranger('An', FLOOR, () => 0).pts).toBe(FLOOR);
+  });
   it('thắng người mạnh hơn được nhiều hơn; đấu máy được nửa; không tụt dưới sàn', () => {
     expect([change(1000, 1000, true), change(1000, 1000, false), change(1000, 1000, true, true)]).toEqual([16, -16, 8]);
     expect(change(1000, 1300, true)).toBeGreaterThan(25); expect(change(1300, 1000, true)).toBeLessThan(7);

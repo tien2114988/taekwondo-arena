@@ -4,9 +4,9 @@
  * Trận đấu chạy trên máy người chơi; máy chủ chỉ tin kết quả khi hai bên báo giống nhau hoặc một bên bỏ đi.
  */
 import { DurableObject } from 'cloudflare:workers';
-import { START, change, cleanName, cleanCode, roomCode, verdict } from './rules.js';
+import { START, change, stranger, cleanName, cleanCode, roomCode, verdict } from './rules.js';
 
-const WAIT = 5000;           // tìm người trong 5 giây, không có thì đấu với máy
+const WAIT = () => 4000 + Math.random() * 2000; // chờ người chừng 5 giây, không có thì ghép máy
 const ANSWER = 12_000;       // một bên đã báo kết quả, chờ bên kia
 const LONGEST = 20 * 60_000; // trận bỏ dở
 const BOT_MIN = 20_000;      // thắng máy nhanh hơn mức này là bịa
@@ -86,8 +86,9 @@ export class Lobby extends DurableObject {
   }
 
   top(ws) {
-    const p = this.player(this.info(ws).id), played = p.win + p.loss > 0;
-    this.tell(ws, { t: 'top', rows: this.sql.exec('SELECT name, pts, win, loss FROM players ORDER BY pts DESC, win DESC LIMIT 50').toArray(), me: { ...p, rank: played ? this.rank(p.pts) : null } });
+    const { id } = this.info(ws), p = this.player(id), list = this.sql.exec('SELECT id, name, pts, win, loss FROM players ORDER BY pts DESC, win DESC LIMIT 50').toArray(), at = list.findIndex((r) => r.id === id);
+    // hạng = đúng dòng của mình trên bảng, kể cả khi nhiều người bằng điểm
+    this.tell(ws, { t: 'top', rows: list.map(({ id: _, ...r }) => r), me: { ...p, rank: at >= 0 ? at + 1 : p.win + p.loss ? this.rank(p.pts) : null } });
   }
 
   /* ---------------------------------------------- ghép trận */
@@ -99,17 +100,17 @@ export class Lobby extends DurableObject {
     this.queue = this.queue.filter((q) => q.ws.readyState === WebSocket.OPEN);
     const foe = this.queue.filter((q) => q.v === me.v).sort((x, y) => Math.abs(x.pts - pts) - Math.abs(y.pts - pts))[0];
     if (foe) { this.unqueue(foe.ws); return this.begin(foe.ws, ws, { ranked: true, secs: 60 }); }
-    this.queue.push({ ws, pts, v: me.v, timer: setTimeout(() => { this.unqueue(ws); if (ws.readyState === WebSocket.OPEN) this.begin(ws, null, { ranked: true, secs: 60 }); }, WAIT) });
-    this.tell(ws, { t: 'searching', wait: WAIT / 1000 });
+    this.queue.push({ ws, pts, v: me.v, timer: setTimeout(() => { this.unqueue(ws); if (ws.readyState === WebSocket.OPEN) this.begin(ws, null, { ranked: true, secs: 60 }); }, WAIT()) });
+    this.tell(ws, { t: 'searching' });
   }
 
   unqueue(ws) { this.queue = this.queue.filter((q) => { if (q.ws === ws) clearTimeout(q.timer); return q.ws !== ws; }); }
 
-  /** Vào trận. `b` = null: đấu với máy cùng trình. */
+  /** Vào trận. `b` = null: đấu với máy cùng trình, mang tên và điểm như một người chơi. */
   async begin(a, b, { ranked, secs, room = null }) {
-    const id = crypto.randomUUID(), now = Date.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0], A = this.info(a), B = b && this.info(b), pa = this.player(A.id).pts, pb = b ? this.player(B.id).pts : pa;
+    const id = crypto.randomUUID(), now = Date.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0], A = this.info(a), B = b && this.info(b), pa = this.player(A.id).pts, bot = b ? null : stranger(A.name, pa), pb = b ? this.player(B.id).pts : bot.pts;
     this.sql.exec('INSERT INTO matches (id, a, b, na, nb, foe, ranked, room, started, due) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, A.id, B?.id ?? null, A.name, B?.name ?? null, pb, ranked ? 1 : 0, room, now, now + LONGEST);
-    const names = { chung: { name: A.name, pts: pa }, hong: b ? { name: B.name, pts: pb } : { name: 'Máy', pts: pa } };
+    const names = { chung: { name: A.name, pts: pa }, hong: bot || { name: B.name, pts: pb } };
     this.put(a, { match: id, ready: false });
     this.tell(a, { t: 'match', id, side: 'chung', bot: !b, secs, seed, ranked, names });
     if (b) { this.put(b, { match: id, ready: false }); this.tell(b, { t: 'match', id, side: 'hong', bot: false, secs, seed, ranked, names }); }

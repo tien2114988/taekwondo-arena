@@ -14,6 +14,13 @@ export function cleanName(s) {
   return [...n].length >= 2 ? n : null;
 }
 
+const NAMES = ['Tuấn Kiệt', 'minhkhoa', 'Bảo Ngọc', 'Hoàng Long', 'thanhtam', 'Gia Bảo', 'Khánh Linh', 'ducanh', 'Quốc Huy', 'Phương Thảo', 'hainam', 'Nhật Minh', 'Trúc Anh', 'vietanh', 'Đăng Khoa', 'Hải Đăng', 'ngocmai', 'Thành Đạt', 'Mỹ Duyên', 'trunghieu', 'Anh Thư', 'Phúc Lâm', 'kimngan', 'Tiến Dũng', 'Hồng Phúc', 'baolong', 'Thu Hà', 'Công Vinh', 'lananh', 'Hữu Phước'];
+/** Tên và điểm cho đối thủ máy khi không có người: sát trình với người chơi, không trùng tên họ. */
+export function stranger(name, pts, rnd = Math.random) {
+  const list = NAMES.filter((n) => n !== name), n = list[Math.floor(rnd() * list.length)];
+  return { name: rnd() < 0.4 ? n + Math.floor(rnd() * 90 + 10) : n, pts: Math.max(FLOOR, pts + Math.round(rnd() * 80 - 40)) };
+}
+
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // bỏ I L O 0 1 cho khỏi đọc nhầm
 export const roomCode = (rnd = (n) => crypto.getRandomValues(new Uint8Array(n))) => [...rnd(5)].map((b) => ABC[b % ABC.length]).join('');
 export const cleanCode = (s) => { const c = String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length === 5 ? c : null; };

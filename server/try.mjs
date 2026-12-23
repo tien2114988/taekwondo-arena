@@ -23,14 +23,14 @@ const tests = {
     b.ws.send(new Uint8Array(40)); await nap(80); assert.equal(a.bins, 1);
     a.say({ t: 'result', match: m.id, win: true }); await b.get('check'); b.say({ t: 'result', match: m.id, win: false });
     const [x, y] = [await a.get('rated'), await b.get('rated')]; assert.deepEqual([x.delta, x.pts, y.delta, y.pts], [16, 1016, -16, 984]);
-    a.say({ t: 'top' }); const top = await a.get('top'); assert.ok(top.rows.some((r) => r.name === 'An')); assert.ok(top.me.rank >= 1); assert.ok(!JSON.stringify(top).includes(a.token));
+    a.say({ t: 'top' }); const top = await a.get('top'); assert.ok(top.rows.some((r) => r.name === 'An')); assert.equal(top.rows[top.me.rank - 1].name, 'An'); assert.ok(!top.rows.some((r) => r.id)); assert.ok(!JSON.stringify(top).includes(a.token));
   },
   async 'hai bản game khác nhau không ghép; quá 5 giây thì gặp máy; thắng máy quá nhanh bị huỷ'() {
     const a = await new P('Cường').open('v2'), b = await new P('Dung').open('v3'), t = Date.now(); a.say({ t: 'find' }); b.say({ t: 'find' });
-    const m = await a.get('match', undefined, 7000); assert.ok(m.bot); assert.ok(Math.abs(Date.now() - t - 5000) < 700, 'đúng 5 giây'); await b.get('match');
+    const m = await a.get('match', undefined, 7000); const d = Date.now() - t; assert.ok(m.bot); assert.ok(d > 3900 && d < 6700, 'chừng 5 giây'); assert.ok(!/máy|bot/i.test(m.names.hong.name) && Math.abs(m.names.hong.pts - 1000) <= 40); await b.get('match');
     a.say({ t: 'result', match: m.id, win: true }); assert.equal((await a.get('rated')).win, null);
-    b.say({ t: 'find' }); const r = await b.get('rated'); assert.deepEqual([r.win, r.delta], [false, -8]); b.say({ t: 'cancel' }); // bỏ trận với máy = thua
-    await nap(5300); assert.ok(!b.log.some((x) => x.t === 'match'), 'đã huỷ tìm');
+    b.say({ t: 'find' }); const r = await b.get('rated'); assert.equal(r.win, false); assert.ok(r.delta <= -7 && r.delta >= -9); b.say({ t: 'cancel' }); // bỏ trận với máy = thua
+    await nap(6300); assert.ok(!b.log.some((x) => x.t === 'match'), 'đã huỷ tìm');
   },
   async 'phòng riêng: mã, đổi giờ, sẵn sàng, đếm trận thắng, không tính điểm, chủ phòng rời'() {
     const a = await new P('Giang').open('v4'), b = await new P('Hà').open('v4'), c = await new P('Khoa').open('v4'); a.say({ t: 'room' }); const { code } = await a.get('room');
