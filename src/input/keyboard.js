@@ -1,12 +1,11 @@
-/** Bàn phím + tay cầm → ý định { axis, step, block, attack } cho võ sĩ. */
-import { moveFor } from '../combat/config.js';
+/** Bàn phím + tay cầm → ý định { axis, step, block, attack, head } cho võ sĩ. */
+import { BUTTONS } from '../combat/config.js';
 
 export const KEYS = {
-  p1: { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], block: ['KeyS'], dam: ['KeyJ'], tat: ['KeyK'], tong: ['KeyL'], cat: ['KeyO'], che: ['KeyI'], xoay: ['KeyU'] },
+  p1: { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], block: ['KeyS'], da: ['KeyJ'], cat: ['KeyK'], xoay: ['KeyL'] },
   // hàng số là phương án cho bàn phím không có Numpad
-  p2: { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], block: ['ArrowDown'], dam: ['Numpad1', 'Digit6'], tat: ['Numpad2', 'Digit7'], tong: ['Numpad3', 'Digit8'], cat: ['Numpad4', 'Digit9'], che: ['Numpad5', 'Digit0'], xoay: ['Numpad6', 'Minus'] },
+  p2: { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], block: ['ArrowDown'], da: ['Numpad1', 'Digit8'], cat: ['Numpad2', 'Digit9'], xoay: ['Numpad3', 'Digit0'] },
 };
-export const ATTACKS = ['dam', 'tat', 'cat', 'tong', 'che', 'xoay'];
 const TAP = 0.22; // giây: thả W trong khoảng này = nhảy bước; bấm D hai lần trong khoảng này = nhảy bước
 
 export class Keyboard {
@@ -34,7 +33,7 @@ export class PlayerInput {
   read(dt, events, facing) {
     this.time += dt;
     const k = this.keys, held = (n) => k[n].some((c) => this.kb.down.has(c));
-    const it = { axis: (held('right') ? 1 : 0) - (held('left') ? 1 : 0), step: 0, block: held('block'), attack: null };
+    const it = { axis: (held('right') ? 1 : 0) - (held('left') ? 1 : 0), step: 0, block: held('block'), attack: null, head: false };
     let head = held('up');
 
     const pad = navigator.getGamepads?.()[this.pad];
@@ -44,7 +43,7 @@ export class PlayerInput {
       const b = (i) => !!pad.buttons[i]?.pressed, x = pad.axes[0] || 0;
       const now = {
         left: x < -0.5 || b(14), right: x > 0.5 || b(15), up: b(12) || (pad.axes[1] || 0) < -0.6, block: b(4) || b(6) || b(13),
-        tong: b(0), tat: b(2), dam: b(1), che: b(3), xoay: b(5), cat: b(7),
+        da: b(0) || b(2), cat: b(1) || b(7), xoay: b(3) || b(5),
       };
       for (const n in now) { if (now[n] && !this.prev[n]) pressed.push(n); if (!now[n] && this.prev[n]) released.push(n); }
       this.prev = now;
@@ -58,7 +57,7 @@ export class PlayerInput {
       if (d && d !== facing) it.step = d;               // chạm lùi = lùi 1 nhịp ngay, không chờ
       else if (d) { if (this.time - this.fwdAt < TAP + 0.05) it.step = d; this.fwdAt = this.time; }
       else if (n === 'up') { this.upAt = this.time; this.upUsed = false; }
-      else if (ATTACKS.includes(n)) { it.attack = moveFor(n, head, it.axis === facing); if (head) this.upUsed = true; }
+      else if (BUTTONS.includes(n)) { it.attack = n; it.head = head; if (head) this.upUsed = true; }
     }
     if (released.includes('up') && !this.upUsed && this.time - this.upAt < TAP) it.step = facing;
     return it;

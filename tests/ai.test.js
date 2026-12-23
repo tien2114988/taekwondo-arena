@@ -74,7 +74,7 @@ describe('Tập luyện', () => {
       const me = { ...NO_INTENT }, h = b.hong, c = b.chung;
       if (h.phase === 'startup' && h.startup - h.t < lead && stepped !== h.attackNo) { stepped = h.attackNo; me.step = -1; }
       else if (L.kicks.length ? t.dodged >= L.kicks.length && t.window > 0 && t.window <= 1.2 - lag && c.state !== 'attack' : c.canAct) {
-        const gap = h.x - c.x, id = answers[i] || (t.ok % 2 ? 'cat_mat' : 'cat');
+        const gap = h.x - c.x, id = answers[i] || (t.ok % 2 ? 'moc' : 'cat');
         if (!L.kicks.length && gap > 1.2) me.axis = 1; else me.attack = id;
       }
       b.combat.update(DT, { chung: me, hong: t.update(DT, c) });

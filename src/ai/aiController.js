@@ -4,7 +4,7 @@
  * Công bằng: AI chỉ thấy đòn của người chơi qua "ảnh chụp" trễ `react` giây —
  * không đọc nút bấm, và đòn khởi động nhanh hơn phản xạ thì nó không kịp né.
  */
-import { CFG, MOVES, rangeOf } from '../combat/config.js';
+import { CFG, MOVES, PICK, rangeOf } from '../combat/config.js';
 
 export const AI_PRESETS = {
   easy:   { label: 'Dễ', tempo: 1.35, react: 0.38, dodge: 0.22, block: 0.38, counter: 0.2, attack: 0.5, combo: [0.15, 2], head: 0.12, spin: 0.05, feint: 0, think: [2.0, 3.4], sloppy: 0.2 },
@@ -127,7 +127,7 @@ export class AIController {
     this.axisTo = 0;
     this.nextThink = now + this.rand(...this.cfg.think) + 0.3;
     this.feinting = this.chance(this.cfg.feint);
-    this.chain = !this.feinting && /^(tat|cat)/.test(id) && this.chance(this.cfg.combo[0])
+    this.chain = !this.feinting && /^(tat|nhanh)/.test(id) && this.chance(this.cfg.combo[0])
       ? 1 + Math.floor(this.rng() * (this.cfg.combo[1] - 1)) : 0;
     this.chainNo = -1;
     return it;
@@ -152,8 +152,9 @@ export class AIController {
     const c = this.cfg, L = [];
     const add = (id, w, slack = 0.15) => { if (gap <= rangeOf(MOVES[id]) - slack) L.push([id, w]); };
     if (gap < 1.4) add('dam', 0.7, 0);
-    add('tat', 1.2); add('cat', 0.9); add('tong', 0.6); add('ngang', 0.45);
-    add('tat_mat', 2 * c.head); add('cat_mat', 1.2 * c.head); add('che', 1.1 * c.head); add('moc', 0.8 * c.head);
+    const near = gap < PICK.front; // cùng cách chọn chân với người chơi
+    add(near ? 'nhanh' : 'tat', 2); add('cat', 1);
+    add(near ? 'nhanh_mat' : 'tat_mat', 2.6 * c.head); if (gap < PICK.che + 0.2) add('che', 1.4 * c.head); add('moc', 0.8 * c.head);
     add('xoay', 1.5 * c.spin); add('xoay_mat', 0.8 * c.spin);
     return L.length ? this.pick(L) : null;
   }
@@ -162,7 +163,8 @@ export class AIController {
     const c = this.cfg, L = [];
     const add = (id, w) => { if (gap <= rangeOf(MOVES[id]) - 0.05) L.push([id, w]); };
     if (gap < 1.4) add('dam', 0.6);
-    add('tat', 1.4); add('cat', 1); add('tat_mat', 2 * c.head); add('cat_mat', 1.5 * c.head); add('xoay', 2 * c.spin);
+    const near = gap < PICK.front;
+    add(near ? 'nhanh' : 'tat', 2); add('cat', 0.6); add(near ? 'nhanh_mat' : 'tat_mat', 3 * c.head); add('xoay', 2 * c.spin);
     return L.length ? this.pick(L) : null;
   }
 }

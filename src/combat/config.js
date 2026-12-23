@@ -24,7 +24,9 @@ export const CFG = {
 
   // --- đòn ---
   commit: 0.55,           // sau phần này của pha khởi động, đòn hết đuổi theo mục tiêu
-  overshoot: 0.4,         // đòn đi sâu quá mục tiêu bao nhiêu (đi bộ lùi không né được)
+  overshoot: 0.1,         // đòn đi sâu quá mục tiêu bao nhiêu (nhiều quá thì đứng dính vào nhau, chân bị co)
+  carry: 0.3,             // đá hụt thì mất đà lao thêm tới trước → đối thủ trả đòn được
+  hopBack: 0.3,           // đứng sát quá thì vừa đá vừa nhảy lùi để có chỗ duỗi chân
   strikeR: 0.12,          // bán kính bàn chân / nắm tay
   hurt: { body: { y: 1.27, r: 0.24 }, head: { y: 1.68, r: 0.17 } },
   comboMax: 3,            // số cú tối đa khi đá liên hoàn
@@ -63,33 +65,38 @@ const kick = (o) => ({ kind: 'kick', spin: false, zone: 'body', leg: 'back', ...
 /**
  * Frame data. startup = khởi động (nhìn thấy được), active = khung va chạm,
  * recovery = hồi đòn, ext = tầm vươn từ thân, lunge = lướt tới tối đa, y = độ cao.
+ * Nhịp đo từ chung kết +80 kg Paris 2024: nhấc chân → chạm 0,28–0,36 s, chạm → đặt chân 0,3–0,4 s.
  */
 export const MOVES = {
-  dam:      { kind: 'punch', spin: false, zone: 'body', leg: 'hand', startup: 0.15, active: 0.06, recovery: 0.2, ext: 0.68, y: 1.28, lunge: 0.45, label: 'Đấm thẳng', ko: 'Jireugi' },
-  tat:      kick({ startup: 0.28, active: 0.08, recovery: 0.34, ext: 1.06, y: 1.25, lunge: 0.95, label: 'Đá tạt giáp', ko: 'Dollyo chagi' }),
-  tat_mat:  kick({ zone: 'head', startup: 0.33, active: 0.08, recovery: 0.4, ext: 0.92, y: 1.66, lunge: 1.0, label: 'Đá tạt mặt', ko: 'Eolgul dollyo chagi' }),
-  cat:      kick({ leg: 'front', startup: 0.2, active: 0.07, recovery: 0.24, ext: 1.0, y: 1.2, lunge: 0.8, label: 'Đá cắt giáp', ko: 'Ap-bal chagi' }),
-  cat_mat:  kick({ leg: 'front', zone: 'head', startup: 0.25, active: 0.07, recovery: 0.28, ext: 0.9, y: 1.64, lunge: 0.9, label: 'Đá cắt mặt', ko: 'Ap-bal eolgul dollyo' }),
-  tong:     kick({ startup: 0.26, active: 0.08, recovery: 0.32, ext: 1.08, y: 1.22, lunge: 0.6, label: 'Đá tống trước', ko: 'Ap chagi' }),
-  ngang:    kick({ leg: 'front', startup: 0.32, active: 0.08, recovery: 0.38, ext: 1.1, y: 1.24, lunge: 0.95, label: 'Đá tống ngang', ko: 'Yeop chagi' }),
-  moc:      kick({ leg: 'front', zone: 'head', startup: 0.37, active: 0.08, recovery: 0.44, ext: 0.9, y: 1.66, lunge: 0.8, label: 'Đá móc', ko: 'Huryeo chagi' }),
-  che:      kick({ zone: 'head', startup: 0.4, active: 0.1, recovery: 0.46, ext: 0.82, y: 1.7, lunge: 1.0, label: 'Đá chẻ', ko: 'Naeryo chagi' }),
-  xoay:     kick({ spin: true, startup: 0.42, active: 0.08, recovery: 0.5, ext: 1.06, y: 1.22, lunge: 0.85, label: 'Đá xoay sau', ko: 'Dwit chagi' }),
-  xoay_mat: kick({ spin: true, zone: 'head', startup: 0.5, active: 0.09, recovery: 0.58, ext: 0.92, y: 1.66, lunge: 1.0, label: 'Đá móc xoay', ko: 'Dwi huryeo chagi' }),
+  dam:       { kind: 'punch', spin: false, zone: 'body', leg: 'hand', startup: 0.2, active: 0.06, recovery: 0.24, ext: 0.68, y: 1.28, lunge: 0.45, label: 'Đấm thẳng', ko: 'Jireugi' },
+  nhanh:     kick({ leg: 'front', startup: 0.26, active: 0.07, recovery: 0.3, ext: 1.0, y: 1.22, lunge: 0.8, label: 'Đá tạt chân trước', ko: 'Ap-bal dollyo chagi' }),
+  nhanh_mat: kick({ leg: 'front', zone: 'head', startup: 0.31, active: 0.07, recovery: 0.34, ext: 0.9, y: 1.64, lunge: 0.9, label: 'Đá tạt mặt chân trước', ko: 'Ap-bal eolgul dollyo' }),
+  tat:       kick({ startup: 0.34, active: 0.08, recovery: 0.38, ext: 1.06, y: 1.25, lunge: 0.95, label: 'Đá tạt chân sau', ko: 'Dollyo chagi' }),
+  tat_mat:   kick({ zone: 'head', startup: 0.39, active: 0.08, recovery: 0.44, ext: 0.92, y: 1.66, lunge: 1.0, label: 'Đá tạt mặt chân sau', ko: 'Eolgul dollyo chagi' }),
+  che:       kick({ zone: 'head', startup: 0.42, active: 0.1, recovery: 0.46, ext: 0.82, y: 1.7, lunge: 1.0, label: 'Đá chẻ', ko: 'Naeryo chagi' }),
+  cat:       kick({ leg: 'front', startup: 0.28, active: 0.08, recovery: 0.34, ext: 1.08, y: 1.22, lunge: 0.7, label: 'Đá cắt (đạp chặn)', ko: 'Yeop chagi' }),
+  moc:       kick({ leg: 'front', zone: 'head', startup: 0.38, active: 0.08, recovery: 0.42, ext: 0.9, y: 1.66, lunge: 0.8, label: 'Đá móc', ko: 'Huryeo chagi' }),
+  xoay:      kick({ spin: true, startup: 0.48, active: 0.08, recovery: 0.5, ext: 1.06, y: 1.22, lunge: 0.85, label: 'Đá xoay sau', ko: 'Dwit chagi' }),
+  xoay_mat:  kick({ spin: true, zone: 'head', startup: 0.54, active: 0.09, recovery: 0.56, ext: 0.92, y: 1.66, lunge: 1.0, label: 'Đá móc xoay', ko: 'Dwi huryeo chagi' }),
 };
 for (const id in MOVES) MOVES[id].id = id;
 
-/** Nút bấm → đòn. `head` = đang chọn mục tiêu MẶT, `toward` = đang giữ hướng tới. */
-export function moveFor(btn, head = false, toward = false) {
-  switch (btn) {
-    case 'dam': return 'dam';                       // đấm không bao giờ nhắm mặt
-    case 'tat': return head ? 'tat_mat' : 'tat';
-    case 'cat': return head ? 'cat_mat' : 'cat';
-    case 'tong': return head ? 'moc' : toward ? 'ngang' : 'tong';
-    case 'che': return 'che';
-    case 'xoay': return head ? 'xoay_mat' : 'xoay';
-    default: return null;
-  }
+/** Ba nút ra đòn. Cú đá tạt chiếm 63–73% số đòn ở giải lớn nên có một nút riêng, tự chọn chân theo cự ly. */
+export const BUTTONS = ['da', 'cat', 'xoay'];
+export const PICK = { che: 1.15, front: 1.75 }; // gần hơn mức này: đá mặt thành chẻ / đá bằng chân trước
+
+/**
+ * Nút bấm → đòn. @param btn da|cat|xoay  @param head đang nhắm MẶT
+ * @param gap khoảng cách hai người  @param blocking đang giữ ĐỠ  @param combo đang nối liên hoàn (đổi chân)
+ */
+export function moveFor(btn, head = false, gap = 9, blocking = false, combo = false) {
+  if (btn === 'cat') return head ? 'moc' : 'cat';
+  if (btn === 'xoay') return head ? 'xoay_mat' : 'xoay';
+  if (btn !== 'da') return null;
+  if (blocking) return 'dam'; // luật không cho đấm mặt
+  if (combo) return head ? 'tat_mat' : 'tat';
+  if (head) return gap < PICK.che ? 'che' : gap < PICK.front ? 'nhanh_mat' : 'tat_mat';
+  return gap < PICK.front ? 'nhanh' : 'tat';
 }
 
 /** Tầm trúng tính từ thân tới thân tại lúc va chạm (chưa kể lướt). */

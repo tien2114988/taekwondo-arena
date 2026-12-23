@@ -2,11 +2,11 @@
 const NEED = 3; // số lần làm đúng để Đạt
 
 export const LESSONS = [
-  { title: 'Lùi 1 nhịp, đá tạt giáp', text: 'Đối thủ đá 1 cú. Lùi 1 nhịp cho hụt rồi TẠT ngay.', kicks: ['tat'], gap: 1.6, answer: (m) => m.id === 'tat', btn: 'tat' },
-  { title: 'Lùi 2 nhịp, đá tạt mặt', text: 'Đối thủ đá liên hoàn 2 cú. Lùi 2 nhịp rồi TẠT vào MẶT.', kicks: ['tat', 'tat'], gap: 1.6, answer: (m) => m.id === 'tat_mat', btn: 'tat', head: () => true },
-  { title: 'Lùi rồi đá xoay sau', text: 'Đối thủ lao vào từ xa. Lùi 1 nhịp rồi XOAY vào giáp.', kicks: ['ngang'], gap: 2.1, answer: (m) => m.id === 'xoay', btn: 'xoay' },
-  { title: 'Áp sát, đấm thẳng', text: 'Bước vào thật gần rồi ĐẤM vào giáp.', kicks: [], answer: (m) => m.id === 'dam', btn: 'dam' },
-  { title: 'Đá cắt chân trước', text: 'CẮT vào giáp, rồi CẮT vào mặt. Luân phiên.', kicks: [], answer: (m, n) => m.id === (n % 2 ? 'cat_mat' : 'cat'), btn: 'cat', need: 4, head: (n) => n % 2 === 1 },
+  { title: 'Lùi 1 nhịp, đá trả', text: 'Đối thủ đá 1 cú. Lùi 1 nhịp cho hụt rồi bấm ĐÁ ngay.', kicks: ['tat'], gap: 1.6, answer: (m) => /^(tat|nhanh)$/.test(m.id), btn: 'da' },
+  { title: 'Lùi 2 nhịp, đá mặt', text: 'Đối thủ đá liên hoàn 2 cú. Lùi 2 nhịp, kéo cần lên rồi ĐÁ vào MẶT.', kicks: ['tat', 'tat'], gap: 1.6, answer: (m) => m.zone === 'head' && !m.spin, btn: 'da', head: () => true },
+  { title: 'Lùi rồi đá xoay', text: 'Đối thủ lao vào đá mặt. Lùi 1 nhịp rồi XOAY vào giáp.', kicks: ['tat_mat'], gap: 2.0, answer: (m) => m.id === 'xoay', btn: 'xoay' },
+  { title: 'Áp sát, đỡ rồi đấm', text: 'Bước vào thật gần, giữ ĐỠ rồi bấm ĐÁ để ĐẤM vào giáp.', kicks: [], answer: (m) => m.id === 'dam', btn: 'da', hold: 'do' },
+  { title: 'Chân trước: cắt và móc', text: 'CẮT vào giáp, rồi kéo cần lên và CẮT để MÓC vào mặt. Luân phiên.', kicks: [], answer: (m, n) => m.id === (n % 2 ? 'moc' : 'cat'), btn: 'cat', need: 4, head: (n) => n % 2 === 1 },
 ];
 
 export class Training {
@@ -29,7 +29,7 @@ export class Training {
 
   show(cue = '') {
     const l = this.lesson;
-    this.hud.lesson({ n: this.i + 1, title: l.title, text: l.text, ok: this.ok, need: this.need, cue, btn: this.done ? null : l.btn, head: !!l.head?.(this.ok) });
+    this.hud.lesson({ n: this.i + 1, title: l.title, text: l.text, ok: this.ok, need: this.need, cue, btn: this.done ? null : l.btn, head: !!l.head?.(this.ok), hold: this.done ? null : l.hold });
   }
 
   /** Ý định của đối thủ kịch bản. */

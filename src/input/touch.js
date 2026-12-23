@@ -2,11 +2,10 @@
  * Điều khiển cảm ứng: joystick ảo + nút (hoặc vuốt). Xuất cùng kiểu ý định với bàn phím.
  * Joystick: gạt nhanh ra sau = lùi 1 nhịp, gạt nhanh tới = nhảy bước, kéo lên = nhắm MẶT.
  */
-import { moveFor } from '../combat/config.js';
 import { settings, onSettings } from '../core/settings.js';
 import { vibrate } from './index.js';
 
-const BTN = { tat: 'TẠT', cat: 'CẮT', tong: 'TỐNG', che: 'CHẺ', xoay: 'XOAY', dam: 'ĐẤM', do: 'ĐỠ' };
+const BTN = { da: 'ĐÁ', cat: 'CẮT', xoay: 'XOAY', do: 'ĐỠ' };
 const FLICK = 140; // ms từ lúc chạm/đứng giữa tới lúc gạt hết cỡ
 
 export class TouchPad {
@@ -18,7 +17,7 @@ export class TouchPad {
     this.el.innerHTML = `
       <div class="zone stick-zone"><div class="stick"><i></i><b>MẶT</b></div></div>
       <div class="zone act-zone"><div class="pads">${Object.entries(BTN).map(([k, v]) => `<div class="pad ${k}" data-k="${k}" role="button" aria-label="${v}">${v}</div>`).join('')}</div>
-      <div class="swipe-hint">Vuốt tới: TẠT · chéo lên: TẠT MẶT · lên: TỐNG · xuống: CHẺ · chéo xuống: CẮT · vòng: XOAY · chạm: ĐẤM · giữ: ĐỠ · vuốt lùi: LÙI</div></div>`;
+      <div class="swipe-hint">Chạm: ĐÁ · vuốt lên: ĐÁ MẶT · vuốt tới hoặc xuống: CẮT · vòng tròn: XOAY · giữ: ĐỠ · vuốt lùi: LÙI</div></div>`;
     root.appendChild(this.el);
     this.stick = this.el.querySelector('.stick');
     this.knob = this.stick.querySelector('i');
@@ -35,13 +34,13 @@ export class TouchPad {
 
   show(b) { this.el.classList.toggle('hidden', !b); this.reset(); }
   reset() {
-    this.x = 0; this.head = false; this.step = 0; this.attack = null; this.blocks = new Set(); this.sid = null;
+    this.x = 0; this.head = false; this.step = 0; this.attack = null; this.high = false; this.blocks = new Set(); this.sid = null;
     this.stick.classList.remove('on', 'head');
     this.knob.style.transform = '';
   }
   /** Gợi ý nút cần bấm trong bài tập. */
-  hint(btn, head) {
-    for (const p of this.el.querySelectorAll('.pad')) p.classList.toggle('hint', p.dataset.k === btn);
+  hint(btn, head, hold) {
+    for (const p of this.el.querySelectorAll('.pad')) p.classList.toggle('hint', p.dataset.k === btn || p.dataset.k === hold);
     this.stick.classList.toggle('want-head', !!head);
   }
 
@@ -114,7 +113,7 @@ export class TouchPad {
       if (s.held || e.type === 'pointercancel') return;
       const g = classifySwipe(s.pts, this.facing);
       if (g === 'back') this.step = -this.facing;
-      else if (g) this.swiped = g;
+      else if (g) { this.attack = g.replace('_mat', ''); this.high = g.endsWith('_mat'); }
       this.buzz(8);
     };
     zone.addEventListener('pointerup', end);
@@ -124,20 +123,18 @@ export class TouchPad {
   buzz(p) { vibrate(p, settings.vibrate); }
 
   read() {
-    const it = { axis: this.x, step: this.step, block: this.blocks.size > 0, attack: null };
-    if (this.attack) it.attack = moveFor(this.attack, this.head, this.x === this.facing);
-    if (this.swiped) it.attack = this.swiped;
-    this.step = 0; this.attack = null; this.swiped = null;
+    const it = { axis: this.x, step: this.step, block: this.blocks.size > 0, attack: this.attack, head: this.head || this.high };
+    this.step = 0; this.attack = null; this.high = false;
     return it;
   }
 }
 
 const travel = (p) => { let d = 0; for (let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return d; };
 
-/** Nhận dạng cử chỉ → id đòn, hoặc 'back' (lùi 1 nhịp). */
+/** Nhận dạng cử chỉ → nút đòn (đuôi _mat = nhắm mặt), hoặc 'back' (lùi 1 nhịp). */
 export function classifySwipe(pts, facing) {
   const len = travel(pts);
-  if (len < 14) return 'dam';
+  if (len < 14) return 'da';
   let turn = 0;
   for (let i = 4; i < pts.length; i += 2) {
     const a = Math.atan2(pts[i - 2][1] - pts[i - 4][1], pts[i - 2][0] - pts[i - 4][0]), b = Math.atan2(pts[i][1] - pts[i - 2][1], pts[i][0] - pts[i - 2][0]);
@@ -147,9 +144,5 @@ export function classifySwipe(pts, facing) {
   const [a, b] = [pts[0], pts[pts.length - 1]], fx = (b[0] - a[0]) * facing, up = a[1] - b[1];
   const deg = (Math.atan2(up, fx) * 180) / Math.PI; // 0 = về phía đối thủ, 90 = lên
   if (Math.abs(deg) > 135) return 'back';
-  if (deg > 67) return 'tong';
-  if (deg > 22) return 'tat_mat';
-  if (deg < -67) return 'che';
-  if (deg < -22) return 'cat';
-  return 'tat';
+  return deg > 22 ? 'da_mat' : 'cat';
 }

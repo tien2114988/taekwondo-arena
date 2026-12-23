@@ -1,5 +1,5 @@
 /**
- * Tư thế và đòn đánh. Chuyển động gốc là mocap diễn viên thật (motion.json, xem scripts/bake-motion.mjs),
+ * Tư thế và đòn đánh. Đòn đá, đấm rút từ mocap võ sĩ 4 đẳng (motion.json, xem scripts/bake-motion.mjs),
  * chỉnh theo video thi đấu: thủ cao người, tay thấp; bàn chân tới đúng điểm va chạm trong config.
  *
  * Hệ toạ độ võ sĩ: +Z hướng tới đối thủ, +Y lên, +X bên trái. Viết cho thế
@@ -17,7 +17,7 @@ import MOTION from './motion.json';
 const P = (o) => [...o.hip, ...o.hipR, ...o.ch, ...o.F.flat(), ...o.B.flat(), ...o.hF, ...o.hB, ...o.st, ...o.eF, ...o.eB];
 export const POSE_LEN = 42;
 const HANDS = [27, 28, 29, 30, 31, 32, 36, 37, 38, 39, 40, 41];
-const FPS = 30, TURN = Math.PI * 2;
+const TURN = Math.PI * 2, fpsOf = (name) => (name.startsWith('k_') ? 60 : 30);
 const clamp = (t) => Math.min(1, Math.max(0, t)), ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
 
@@ -32,22 +32,24 @@ export function flipPose(p) {
   nx(27, 30); nx(30, 27); nx(36, 39); nx(39, 36);
   return q;
 }
-/** Dáng mocap tại giây `t` của clip. */
+/** Dáng mocap tại giây `t` của clip, nội suy cong để vận tốc khớp không gãy ở từng khung. */
 export function mocap(name, t) {
-  const c = MOTION[name], f = Math.min(c.length - 1, Math.max(0, t * FPS)), i = Math.min(c.length - 2, Math.floor(f));
-  return lerpPose(c[i], c[i + 1], f - i);
+  const c = MOTION[name], n = c.length - 1, f = Math.min(n, Math.max(0, t * fpsOf(name))), i = Math.min(n - 1, Math.floor(f)), u = f - i;
+  const a = c[Math.max(0, i - 1)], b = c[i], d = c[i + 1], e = c[Math.min(n, i + 2)], out = new Array(POSE_LEN);
+  for (let k = 0; k < POSE_LEN; k++) out[k] = b[k] + 0.5 * u * (d[k] - a[k] + u * (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k] + u * (3 * (b[k] - d[k]) + e[k] - a[k])));
+  return out;
 }
-const shift = (p, dy, dz) => { const q = p.slice(); q[1] += dy; q[10] += dy; q[19] += dy; q[2] += dz; q[11] += dz; q[20] += dz; return q; };
+const shift = (p, dx, dy, dz) => { const q = p.slice(); for (const i of [0, 9, 18]) { q[i] += dx; q[i + 1] += dy; q[i + 2] += dz; } return q; };
 
 /* ------------------------------------------------------------------ thế thủ */
 // Tay thi đấu taekwondo: tay trước buông ngang hông, tay sau gập trước bụng (video M-54kg Wuxi 2025).
 const GUARD = [0.27, -0.2, 0.2, -0.05, -0.1, 0.3, 0.5, -0.3, -0.8, -0.75, -0.55, -0.35];
 const setHands = (p, h, k = 1) => { const q = p.slice(); HANDS.forEach((d, i) => { q[d] = mix(q[d], h[i], k); }); return q; };
-const G = 0.09; // độ cao cổ chân khi đứng
+export const G = 0.09; // độ cao cổ chân khi đứng
 const S = {
-  hip: [-0.02, 0.945, -0.02], hipR: [-0.95, 0.02, 0], ch: [-0.8, 0.06, 0],
+  hip: [-0.02, 0.95, -0.02], hipR: [-0.95, 0.02, 0], ch: [-0.8, 0.06, 0],
   F: [[0.06, G, 0.29], [-0.25, -0.75, 1], [0, 0.1, 1]],
-  B: [[-0.09, G + 0.025, -0.33], [-0.9, -0.95, 0.6], [-0.65, 0.1, 0.8]],
+  B: [[-0.09, G + 0.02, -0.33], [-0.9, -0.95, 0.6], [-0.65, 0.1, 0.8]],
   hF: GUARD.slice(0, 3), hB: GUARD.slice(3, 6), st: [0, 1.28, 0.68], eF: GUARD.slice(6, 9), eB: GUARD.slice(9, 12),
 };
 const pose = (o) => P({ ...S, ...o });
@@ -56,9 +58,8 @@ export const STANCE = pose({});
 const LOOP = MOTION.fighting_idle, MEAN = LOOP[0].map((_, i) => LOOP.reduce((a, p) => a + p[i], 0) / LOOP.length);
 /** Thế thủ sống: thế đứng taekwondo + dao động nhún, lắc người của mocap. `t` giây, `amp` độ mạnh. */
 export function idlePose(t, amp = 1) {
-  const len = (LOOP.length - 1) / FPS, m = mocap('fighting_idle', ((t % len) + len) % len), q = STANCE.slice();
-  for (let i = 0; i < POSE_LEN; i++) if (i < 33) q[i] += (m[i] - MEAN[i]) * amp * (i >= 27 ? 0.45 : 1);
-  q[10] = Math.max(G, q[10]); q[19] = Math.max(G, q[19]);
+  const len = (LOOP.length - 1) / 30, m = mocap('fighting_idle', ((t % len) + len) % len), q = STANCE.slice();
+  for (let i = 0; i < 33; i++) if (i < 9 || i >= 27) q[i] += (m[i] - MEAN[i]) * amp * (i >= 27 ? 0.45 : 1);
   return q;
 }
 
@@ -66,107 +67,114 @@ export const BLOCK = pose({ // khép tay che giáp, thu người
   hip: [-0.02, 0.905, -0.07], hipR: [-0.85, -0.02, 0], ch: [-0.6, 0.08, 0],
   hF: [0.17, -0.02, 0.3], hB: [-0.12, 0.2, 0.27], eF: [0.55, -0.8, 0.1], eB: [-0.55, -0.8, 0.1],
 });
-/** Trúng đòn: đoạn gập người / bật đầu của mocap, `u` 0..1. */
-const HIT = { body: ['body_hit', 0.5, 1.45, 0.72], head: ['head_hit', 0.06, 0.9, 0.24] };
+/**
+ * Trúng đòn, `u` 0..1. Có giáp nên người thật chỉ co bụng, lắc vai rồi lùi bước (chung kết +80 kg Paris 2024),
+ * vì vậy chỉ lấy một phần biên độ của mocap; đá mặt thì đầu bật rõ hơn.
+ */
+const HIT = { body: ['body_hit', 0.5, 1.45, 0.72, 0.2], head: ['head_hit', 0.06, 0.9, 0.24, 0.8] };
 export function hitPose(zone, u) {
-  const [clip, a, b, peak] = HIT[zone], k = u < 0.3 ? mix(a, peak, ease(u / 0.3)) : mix(peak, b, (u - 0.3) / 0.7);
-  let p = mocap(clip, k);
-  if (zone === 'head') { const w = Math.sin(Math.PI * clamp(u * 1.25 + 0.1)); p = shift(p, 0, -0.06 * w); p[7] -= 0.45 * w; p[4] -= 0.12 * w; }
-  else p = shift(p, 0, -0.1 * Math.sin(Math.PI * clamp(u * 1.3)));
-  return lerpPose(p, STANCE, ease((u - 0.6) / 0.4));
-}
-/** Lướt lùi / lướt tới một nhịp: hai chân thay nhau rời sàn như mocap, `u` 0..1. */
-export function stepPose(back, u) {
-  const clip = back ? 'step_backward' : 'step_forward', len = (MOTION[clip].length - 1) / FPS, m = mocap(clip, u * len), a = MOTION[clip][0], q = STANCE.slice();
-  const root = (back ? -0.34 : 0.54) * u; // bỏ phần tịnh tiến: logic game tự dời võ sĩ
-  for (let i = 0; i < 27; i++) q[i] += (m[i] - a[i] - (i === 2 || i === 11 || i === 20 ? root : 0)) * (i < 3 ? 1 : 1.15);
-  const w = Math.sin(Math.PI * u); q[1] += 0.03 * w; q[10] += 0.035 * w; q[19] += 0.035 * w; q[4] += back ? -0.1 * w : 0.1 * w;
-  return q;
+  const [clip, a, b, peak, amp] = HIT[zone], k = u < 0.3 ? mix(a, peak, ease(u / 0.3)) : mix(peak, b, (u - 0.3) / 0.7), w = Math.sin(Math.PI * clamp(u * 1.15 + 0.08));
+  const p = lerpPose(STANCE, mocap(clip, k), amp * (1 - ease((u - 0.5) / 0.5)));
+  for (let i = 9; i < 27; i++) p[i] = STANCE[i]; // chân do feet.js lo
+  p[2] -= 0.07 * w;
+  if (zone === 'head') { p[7] -= 0.4 * w; p[4] -= 0.12 * w; }
+  return p;
 }
 
 /* ------------------------------------------------------------------ đòn */
 /**
- * Mỗi đòn lấy từ một clip: t = [bắt đầu, co gối, chạm, thu gối, đặt chân] (giây trong clip).
- * flip: lật gương để đá chân trước. turn: vòng xoay còn lại khi về thế đứng.
- * toe/knee: hướng mũi chân và gối lúc chạm. path: ép quỹ đạo chân đá [u, x, y, z] (đòn mocap không có sẵn).
- * lean: ngả thân thêm lúc chạm. arms: tay lúc chạm.
+ * t = [bắt đầu, chạm, đặt chân] (giây trong clip). mixWith: [clip, giây chạm, tỉ lệ] trộn thêm clip khác.
+ * flip: lật gương để đá chân trước. land: đá chân sau xong đặt chân xuống phía trước (đổi thế).
+ * yaw/lean/toe/knee: chỉnh lúc chạm. arms: tay lúc chạm. path: ép quỹ đạo bàn chân [phần của khởi động, x, y so với điểm chạm, z].
  */
 const ARMS = { // [tay trước, tay sau, khuỷu…] theo video: tay cùng bên chân đá vung ra sau giữ thăng bằng
   rear: [0.24, -0.05, 0.3, -0.36, -0.2, -0.1, 0.6, -0.5, -0.4, -0.5, 0.1, -0.9],
   front: [0.38, -0.16, 0.08, -0.1, 0.0, 0.31, 0.5, 0, -0.9, -0.7, -0.7, 0],
 };
-const SRC = {
-  dam: { clip: 'jab', t: [0.02, 0.2, 0.42, 0.62, 0.95], punch: 1 },
-  tat: { clip: 'mma_kick', t: [0.16, 0.48, 0.68, 0.84, 1.3], lean: -0.1, arms: ['rear', 0.55] },
-  tat_mat: { clip: 'roundhouse_kick', t: [0.5, 0.8, 0.95, 1.16, 1.9], lean: -0.06, arms: ['rear', 0.4] },
-  cat: { clip: 'mma_kick', flip: 1, t: [0.36, 0.52, 0.68, 0.82, 1.05], lean: -0.12, arms: ['front', 0.75], toe: [-0.35, 0.75, 0.45], knee: [0.3, 1, 0] },
-  cat_mat: { clip: 'roundhouse_kick', flip: 1, t: [0.7, 0.82, 0.95, 1.12, 1.45], lean: -0.08, arms: ['front', 0.75] },
-  tong: { clip: 'mma_kick', t: [0.16, 0.44, 0.62, 0.84, 1.3], arms: ['rear', 0.6], yaw: 0.35, lean: -0.05, toe: [0, 0.85, 0.5], knee: [0, 1, 0.1], path: [[0.62, -0.08, -0.42, 0.34]] },
-  ngang: { clip: 'mma_kick', flip: 1, t: [0.3, 0.5, 0.68, 0.84, 1.1], arms: ['front', 0.8], lean: -0.22, yaw: -1.75, toe: [-1, 0.15, 0.1], knee: [-0.5, 0.8, 0], path: [[0.66, 0.02, -0.18, 0.26]] },
-  moc: { clip: 'spinning_back_kick', flip: 1, unturn: -TURN, t: [0.72, 0.83, 0.955, 1.06, 1.3], arms: ['front', 0.6], toe: [0.7, 0.6, 0.2] },
-  che: { clip: 'axe_kick', t: [0.14, 0.4, 0.62, 1.2, 1.55], upright: 0.55, yaw: 0.5, arms: ['rear', 0.5], toe: [0, 0.55, 0.85], knee: [0, 1, 0.3], path: [[0.42, -0.16, -0.72, 0.36], [0.74, -0.02, 0.34, 0.5], [0.86, 0, 0.34, 0.62]], down: 1 },
-  xoay: { clip: 'spinning_back_kick', t: [0.28, 0.66, 0.8, 1.2, 1.5], turn: 1, yaw: 3.05, lean: 0, back: 1, toe: [0.1, -0.9, 0.35], knee: [0.2, -1, 0], path: [[0.7, 0.02, -0.4, 0.1]] },
-  xoay_mat: { clip: 'spinning_back_kick', t: [0.28, 0.8, 0.955, 1.14, 1.5], turn: 1, toe: [0.75, 0.55, 0.2] },
+export const SRC = {
+  dam: { clip: 'k_dam', t: [0.96, 1.29, 1.7], punch: 1 },
+  tat: { clip: 'k_thap', mixWith: ['k_cao', 0.65, 0.3], t: [0.24, 0.655, 1.2], land: 1, arms: ['rear', 0.5] },
+  tat_mat: { clip: 'k_cao', t: [0.2, 0.65, 1.2], land: 1, arms: ['rear', 0.4] },
+  nhanh: { clip: 'k_thap', mixWith: ['k_cao', 0.65, 0.3], flip: 1, t: [0.36, 0.655, 1.1], arms: ['front', 0.6] },
+  nhanh_mat: { clip: 'k_cao', flip: 1, t: [0.34, 0.65, 1.1], arms: ['front', 0.6] },
+  cat: { clip: 'k_tong', flip: 1, t: [0.46, 0.73, 1.16], arms: ['front', 0.7], yaw: -1.35, far: 0.1, lean: -0.16, toe: [-0.85, 0.45, 0.25], knee: [-0.35, 0.9, 0] },
+  moc: { clip: 'k_xoay', flip: 1, unturn: -TURN, t: [0.72, 0.95, 1.3], arms: ['front', 0.5] },
+  che: { clip: 'axe_kick', t: [0.14, 0.62, 1.5], land: 1, upright: 0.75, yaw: 0.5, arms: ['rear', 0.5], toe: [0, 0.55, 0.85], knee: [0, 1, 0.3], path: [[0.42, -0.16, -0.72, 0.36], [0.74, -0.02, 0.3, 0.5], [0.86, 0, 0.3, 0.62]], down: 1 },
+  xoay: { clip: 'k_xoay', t: [0.3, 0.88, 1.45], turn: 1, hold: 0.79, lean: 0.05, toe: [0.1, -0.9, 0.35], knee: [0.2, -1, 0] },
+  xoay_mat: { clip: 'k_xoay', t: [0.3, 0.93, 1.45], turn: 1 },
 };
+const RATE = 120, LEG = 0.862; // LEG: chân duỗi gần thẳng
 
-/** Dựng sẵn chuỗi dáng của một đòn. Điểm chạm lấy từ config nên hình khớp với va chạm. */
+/** Đường cong đơn điệu qua các mốc [giờ game, giờ clip]: đổi tốc độ clip mà không gãy vận tốc. */
+function warp(k) {
+  const n = k.length, h = [], d = [], m = [];
+  for (let i = 0; i < n - 1; i++) { h.push(k[i + 1][0] - k[i][0]); d.push((k[i + 1][1] - k[i][1]) / h[i]); }
+  for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]));
+  return (t) => {
+    let i = 0; while (i < n - 2 && t > k[i + 1][0]) i++;
+    const u = clamp((t - k[i][0]) / h[i]), a = u * u * (3 - 2 * u);
+    return k[i][1] * (1 - a) + k[i + 1][1] * a + h[i] * u * (1 - u) * (m[i] * (1 - u) - m[i + 1] * u);
+  };
+}
+
+/** Dựng sẵn cả đòn thành dãy dáng 120 khung/giây. Điểm chạm lấy từ config nên hình khớp với va chạm. */
 export function buildKeys(m) {
-  const c = SRC[m.id], leg = m.leg === 'front' ? 9 : 18, [t0, , tc, , t1] = c.t;
-  const raw = (t) => { let p = mocap(c.clip, t); if (c.flip) p = flipPose(p); return c.unturn ? turned(p, c.unturn) : p; };
-  const at = raw(tc), start = raw(t0), a = m.ext - 0.03;
-  const N = 24, R = 24;
-  // dời cả người cho chân đá với tới điểm chạm mà không phải kéo giãn
-  const goal = m.leg === 'hand' ? [0, 0, 0] : [0, m.y, a];
-  const hipTo = m.leg === 'hand' ? 0 : Math.sqrt(Math.max(0.2, 0.862 ** 2 - (m.y - at[1]) ** 2)); // tầm chân thẳng ở độ cao đó
-  const dz = m.leg === 'hand' ? -at[2] + 0.08 : a - hipTo - at[2], dx = -at[0];
-  const local = (t) => {
-    const s = clamp((t - t0) / (tc - t0)), back = clamp((t - tc) / (t1 - tc)), p = raw(t), k = ease(s) * (1 - ease(back));
-    const z = mix(-start[2], dz, ease(s)) * (1 - back) + back * -raw(t1)[2], x = (t < tc ? mix(-start[0], dx, s) : mix(dx, -raw(t1)[0], back));
-    const q = shift(p, 0, z); q[0] += x; q[9] += x; q[18] += x;
-    if (m.leg !== 'hand') q[28 - leg] = Math.min(q[28 - leg], G + 0.035); // chân trụ không rời sàn
-    const w = k * k; // chỉ ép dáng quanh lúc chạm
+  const c = SRC[m.id], hand = m.leg === 'hand', leg = m.leg === 'front' ? 9 : 18, sup = 27 - leg, [t0, tc, t1] = c.t;
+  const S0 = m.startup, S1 = S0 + m.active, T = S1 + m.recovery, clock = warp([[0, t0], [S0, tc], [S1, tc + 0.045], [T, t1]]);
+  const raw = (t) => {
+    let p = mocap(c.clip, t);
+    if (c.mixWith) p = lerpPose(p, mocap(c.mixWith[0], t - tc + c.mixWith[1]), c.mixWith[2]);
+    if (c.flip) p = flipPose(p);
+    return c.unturn ? turned(p, c.unturn) : p;
+  };
+  const a = raw(t0), b = raw(tc), z = raw(t1), held = c.hold && raw(c.hold);
+  const spin = c.turn ? Math.round((z[3] - STANCE[3]) / TURN) * TURN : 0, end = c.land ? flipPose(STANCE) : turned(STANCE, spin);
+  const goal = hand ? null : [0, m.y, m.ext - 0.03];
+  // hông đứng ở chỗ chân đá duỗi tự nhiên vừa tới điểm chạm
+  const reach = hand ? 0 : Math.min(Math.sqrt(LEG ** 2 - Math.min(0.6, (m.y - b[1]) ** 2)), Math.max(0.74, b[leg + 2] - b[2]) + 0.06) + (c.far || 0);
+  const off = (p, to) => [to[0] - p[0], to[2] - p[2]], oa = off(a, STANCE), ob = off(b, hand ? [0, 0, 0.1] : [0, 0, goal[2] - reach]), oz = off(z, end);
+  const at = (t) => {
+    const up = ease(t / S0), dn = ease((t - S1) / (T - S1)), w = ease((t - S0 * 0.4) / (S0 * 0.6)) * (1 - ease((t - S1) / ((T - S1) * 0.45)));
+    let q = raw(clock(t));
+    q = shift(q, mix(mix(oa[0], ob[0], up), oz[0], dn), 0, mix(mix(oa[1], ob[1], up), oz[1], dn));
+    if (held) for (const i of [3, 6]) q[i] = mix(q[i], held[i], w);
     if (c.yaw !== undefined) { q[3] = mix(q[3], c.yaw, w); q[6] = mix(q[6], c.yaw * 0.85, w); }
-    if (c.back) { q[4] = mix(q[4], -0.4, w); q[7] = mix(q[7], -0.75, w); q[5] = mix(q[5], 0, w); q[8] = mix(q[8], 0, w); }
-    if (c.upright) for (const i of [4, 5, 7, 8]) q[i] *= 1 - c.upright * w;
+    if (c.upright) for (const i of [4, 5, 7, 8]) q[i] *= 1 - c.upright * ease(t / S0) * (1 - ease((t - T + 0.12) / 0.12));
     if (c.lean) { q[4] += c.lean * w; q[7] += c.lean * 1.4 * w; }
-    return c.arms ? setHands(q, ARMS[c.arms[0]], c.arms[1] * w) : q;
-  };
-  const strike = (q, u) => { // u: 0 bắt đầu … 1 chạm; kéo chân đá về quỹ đạo qua điểm chạm
-    if (m.leg === 'hand') { q[33] = ease((u - 0.45) / 0.55); q[34] = m.y; q[35] = m.ext; return q; }
-    const w = ease((u - 0.55) / 0.45), keys = [...(c.path || []).map(([t, x, y, z]) => [t, x, m.y + y, z]), [1, ...goal]];
-    if (c.path) {
-      const first = keys[0][0], pts = [[first * 0.45, q[leg], q[leg + 1], q[leg + 2]], ...keys];
-      if (u > pts[0][0]) { let i = 0; while (i < pts.length - 2 && u > pts[i + 1][0]) i++; const f = clamp((u - pts[i][0]) / (pts[i + 1][0] - pts[i][0])), s = i === pts.length - 2 ? f : ease(f); for (let d = 0; d < 3; d++) q[leg + d] = mix(pts[i][1 + d], pts[i + 1][1 + d], s); }
-    } else for (let d = 0; d < 3; d++) q[leg + d] = mix(q[leg + d], goal[d], w);
-    for (let d = 0; d < 3; d++) { if (c.toe) q[leg + 3 + d] = mix(q[leg + 3 + d], c.toe[d], w); if (c.knee) q[leg + 6 + d] = mix(q[leg + 6 + d], c.knee[d], w); }
-    return q;
-  };
-  const s = [], r = [], end = c.turn ? turned(STANCE, at[3] < 0 ? -TURN : TURN) : STANCE;
-  for (let i = 0; i <= N; i++) { const u = i / N; s.push(strike(local(mix(t0, tc, u)), u)); }
-  const hit = s[N];
-  for (let i = 0; i <= R; i++) {
-    const u = i / R, q = local(mix(tc, t1, u)), k = 1 - ease(u / 0.4), n = raw(tc);
-    if (m.leg === 'hand') { q[33] = 1 - ease(u / 0.5); q[34] = m.y; q[35] = m.ext; } else {
-      // độ lệch do ép chân lúc chạm tan dần khi thu chân
-      for (let d = 0; d < 9; d++) q[leg + d] += (hit[leg + d] - (d < 3 ? local(tc)[leg + d] : n[leg + d])) * k;
-      q[leg + 1] = Math.min(q[leg + 1], m.y); // thu chân, không vung cao hơn điểm chạm
-      if (c.down) q[leg + 1] = Math.max(G, mix(hit[leg + 1], G, ease(u / 0.45)));
+    if (c.arms) q = setHands(q, ARMS[c.arms[0]], c.arms[1] * w);
+    if (hand) { const k = ease((t - S0 * 0.4) / (S0 * 0.6)) * (1 - ease((t - S1) / (m.recovery * 0.6))); q[33] = k; q[34] = m.y; q[35] = m.ext; }
+    else {
+      q[sup + 1] = Math.min(q[sup + 1], G + 0.03); // chân trụ không rời sàn
+      for (let d = 0; d < 3; d++) {
+        q[leg + d] += (goal[d] - b[leg + d] - (d === 1 ? 0 : ob[d >> 1])) * w;
+        if (c.toe) q[leg + 3 + d] = mix(q[leg + 3 + d], c.toe[d], w);
+        if (c.knee) q[leg + 6 + d] = mix(q[leg + 6 + d], c.knee[d], w);
+      }
+      if (c.path && t < S1) {
+        const u = t / S0, k = [[c.path[0][0] * 0.4, STANCE[leg], STANCE[leg + 1], STANCE[leg + 2]], ...c.path.map(([t, x, y, z]) => [t, x, m.y + y, z]), [1, ...goal], [S1 / S0, goal[0], goal[1] - 0.06, goal[2]]];
+        if (u > k[0][0]) for (let d = 0; d < 3; d++) q[leg + d] = warpFree(k, d + 1, u);
+      }
+      if (c.down && t >= S1) for (let d = 0; d < 3; d++) q[leg + d] = mix(goal[d] - (d === 1 ? 0.06 : 0), end[leg + d], ease((t - S1) / ((T - S1) * 0.6)));
     }
-    r.push(lerpPose(q, end, ease((u - 0.45) / 0.55)));
-  }
-  return { s, hit, r, end };
+    q = lerpPose(STANCE, q, ease(t / (S0 * 0.5)));
+    return lerpPose(q, end, ease((t - S1 - (T - S1) * 0.4) / ((T - S1) * 0.6)));
+  };
+  const n = Math.ceil(T * RATE), list = Array.from({ length: n + 1 }, (_, i) => at((i / n) * T));
+  return { list, n, T, S0, S1, end, land: !!c.land };
+}
+/** Nội suy cong một toạ độ qua các mốc quỹ đạo. */
+function warpFree(k, d, u) {
+  let i = 0; while (i < k.length - 2 && u > k[i + 1][0]) i++;
+  const s = (j) => (j <= 0 || j >= k.length - 1 ? 0 : (k[j + 1][d] - k[j - 1][d]) / (k[j + 1][0] - k[j - 1][0]));
+  const h = k[i + 1][0] - k[i][0], x = clamp((u - k[i][0]) / h), a = x * x * (3 - 2 * x);
+  return k[i][d] * (1 - a) + k[i + 1][d] * a + h * x * (1 - x) * (s(i) * (1 - x) - s(i + 1) * x);
 }
 
 /** Vị trí điểm chạm trong pose (dùng để rút ngắn khi mục tiêu ở gần). */
 export const strikeIndex = (m) => (m.leg === 'hand' ? 33 : m.leg === 'front' ? 9 : 18);
 
-/**
- * Lấy dáng của đòn tại pha hiện tại.
- * @param keys buildKeys(move)  @param from dáng lúc bắt đầu đòn
- * @param ph 'startup'|'active'|'recovery'  @param u tiến độ 0..1 của pha
- */
-export function sampleMove(keys, from, ph, u) {
-  if (ph === 'active') return keys.hit;
-  const l = ph === 'startup' ? keys.s : keys.r, f = clamp(u) * (l.length - 1), i = Math.min(l.length - 2, Math.floor(f)), p = lerpPose(l[i], l[i + 1], f - i);
-  return ph === 'startup' ? lerpPose(from, p, ease(u / 0.4), p) : p;
+/** Dáng của đòn sau `t` giây (giờ trong config, đã bỏ phần kéo dài khởi động/hồi đòn). */
+export function sampleMove(keys, t) {
+  const f = clamp(t / keys.T) * keys.n, i = Math.min(keys.n - 1, Math.floor(f));
+  return lerpPose(keys.list[i], keys.list[i + 1], f - i);
 }

@@ -176,3 +176,14 @@ Nguồn:
 - Không trích audio → không xác định loại gam-jeom cụ thể từng tình huống.
 - 3 frame của M3 bị đen; một số chi đọc bảng điểm chỉ mức tin cậy trung bình (đã cross-check nhiều lần).
 - **Không tải video, không trích chuyển động** — đúng quy định PROMPT.md.
+
+## 6. Bổ sung 23/12/2026 — đo từng khung hình và chọn bộ đòn
+Chung kết nam +80 kg Paris 2024 (YouTube, chỉ xem):
+- Nhấc chân → chạm khoảng 0,36 giây, chạm → đặt chân khoảng 0,36 giây; chân duỗi không bao giờ đứng yên hẳn.
+- Chân trước đá nhiều nhất. Người ngả sau 25–30°, gối trụ hơi chùng. Trúng giáp hầu như không gập người, chỉ xoay vai và lùi nửa bước.
+
+Tần suất đòn trong các nghiên cứu đã đọc:
+- Đá tạt 63–73% tổng số đòn; đá cắt/đạp 7–9%; đá xoay sau khoảng 8%; chẻ 3–9% (PMC6914813, core.ac.uk/download/328026417.pdf).
+- Giải Grand Prix Muju 2025: đá tạt nhiều nhất, sau đó là đá cắt.
+
+→ ĐÁ là nút lớn nhất và tự chọn chân; CẮT và XOAY mỗi thứ một nút; đấm, chẻ, móc gộp vào tổ hợp vì ít dùng.

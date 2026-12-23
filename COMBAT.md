@@ -3,24 +3,35 @@
 Nguồn duy nhất là [`src/combat/config.js`](src/combat/config.js): sửa ở đó, bảng này chỉ để đọc.
 Thời gian tính bằng giây, khoảng cách bằng mét. Mô phỏng chạy bước cố định 1/120 giây.
 
+## Bốn nút, mười đòn
+
+| Nút | Bình thường | Kéo cần lên (MẶT) |
+|---|---|---|
+| ĐÁ | gần hơn 1,75 m: tạt chân trước; xa hơn: tạt chân sau | sát người (dưới 1,15 m): chẻ; gần: tạt mặt chân trước; xa: tạt mặt chân sau |
+| ĐÁ liên tiếp | tạt đổi chân, tối đa 3 cú | tạt mặt đổi chân |
+| CẮT | đá cắt chân trước (đạp chặn) | đá móc |
+| XOAY | đá xoay sau | đá móc xoay |
+| ĐỠ | giữ để đỡ; giữ ĐỠ + ĐÁ = đấm giáp; bấm ngay sau khi nhấc chân = giả đòn | |
+
+Cự ly đổi chân nằm ở `PICK`, luật chọn đòn ở `moveFor()`.
+
 ## Bảng đòn
 
 | Đòn | Tên Hàn | Điểm | Khởi động | Va chạm | Hồi đòn | Hồi khi hụt | Hồi khi bị né hoàn hảo | Tầm trúng | Tầm kể cả lướt |
 |---|---|---|---|---|---|---|---|---|---|
-| Đấm thẳng | Jireugi | 1 | 0,15 | 0,06 | 0,20 | 0,38 | 0,53 | 1,04 | 1,49 |
-| Đá tạt giáp | Dollyo chagi | 2 | 0,28 | 0,08 | 0,34 | 0,52 | 0,67 | 1,42 | 2,37 |
-| Đá tạt mặt | Eolgul dollyo chagi | 3 | 0,33 | 0,08 | 0,40 | 0,58 | 0,73 | 1,21 | 2,21 |
-| Đá cắt giáp | Ap-bal chagi | 2 | 0,20 | 0,07 | 0,24 | 0,42 | 0,57 | 1,36 | 2,16 |
-| Đá cắt mặt | Ap-bal eolgul dollyo | 3 | 0,25 | 0,07 | 0,28 | 0,46 | 0,61 | 1,19 | 2,09 |
-| Đá tống trước | Ap chagi | 2 | 0,26 | 0,08 | 0,32 | 0,50 | 0,65 | 1,44 | 2,04 |
-| Đá tống ngang | Yeop chagi | 2 | 0,32 | 0,08 | 0,38 | 0,56 | 0,71 | 1,46 | 2,41 |
-| Đá móc | Huryeo chagi | 3 | 0,37 | 0,08 | 0,44 | 0,62 | 0,77 | 1,19 | 1,99 |
-| Đá chẻ | Naeryo chagi | 3 | 0,40 | 0,10 | 0,46 | 0,64 | 0,79 | 1,11 | 2,11 |
-| Đá xoay sau | Dwit chagi | 4 | 0,42 | 0,08 | 0,50 | 0,68 | 0,83 | 1,42 | 2,27 |
-| Đá móc xoay | Dwi huryeo chagi | 6 | 0,50 | 0,09 | 0,58 | 0,76 | 0,91 | 1,21 | 2,21 |
+| Đấm thẳng | Jireugi | 1 | 0,20 | 0,06 | 0,24 | 0,42 | 0,57 | 1,04 | 1,49 |
+| Đá tạt chân trước | Ap-bal dollyo chagi | 2 | 0,26 | 0,07 | 0,30 | 0,48 | 0,63 | 1,36 | 2,16 |
+| Đá tạt mặt chân trước | Ap-bal eolgul dollyo | 3 | 0,31 | 0,07 | 0,34 | 0,52 | 0,67 | 1,19 | 2,09 |
+| Đá tạt chân sau | Dollyo chagi | 2 | 0,34 | 0,08 | 0,38 | 0,56 | 0,71 | 1,42 | 2,37 |
+| Đá tạt mặt chân sau | Eolgul dollyo chagi | 3 | 0,39 | 0,08 | 0,44 | 0,62 | 0,77 | 1,21 | 2,21 |
+| Đá chẻ | Naeryo chagi | 3 | 0,42 | 0,10 | 0,46 | 0,64 | 0,79 | 1,11 | 2,11 |
+| Đá cắt (đạp chặn) | Yeop chagi | 2 | 0,28 | 0,08 | 0,34 | 0,52 | 0,67 | 1,44 | 2,14 |
+| Đá móc | Huryeo chagi | 3 | 0,38 | 0,08 | 0,42 | 0,60 | 0,75 | 1,19 | 1,99 |
+| Đá xoay sau | Dwit chagi | 4 | 0,48 | 0,08 | 0,50 | 0,68 | 0,83 | 1,42 | 2,27 |
+| Đá móc xoay | Dwi huryeo chagi | 6 | 0,54 | 0,09 | 0,56 | 0,74 | 0,89 | 1,21 | 2,21 |
 
 "Hồi khi hụt" chính là cửa sổ phản đòn: đòn trả phải **chạm** trong lúc đó mới tính là PHẢN ĐÒN.
-Ví dụ đối thủ tạt giáp hụt (0,52), bạn tạt lại mất 0,28 → còn 0,24 giây để bấm; né hoàn hảo thì còn 0,39.
+Ví dụ đối thủ tạt chân sau hụt (0,56), bạn tạt chân trước lại mất 0,26 → còn 0,30 giây để bấm; né hoàn hảo thì còn 0,45.
 
 ## Lùi nhịp và phản đòn
 
@@ -32,6 +43,9 @@ Ví dụ đối thủ tạt giáp hụt (0,52), bạn tạt lại mất 0,28 →
 | `whiffExtra` | 0,18 | Đá hụt thì hồi đòn lâu thêm |
 | `perfectExtra` | 0,15 | Né hoàn hảo thì cửa sổ dài thêm nữa |
 | `commit` | 0,55 | Sau 55% khởi động, đòn hết đuổi theo mục tiêu → lùi sớm quá sẽ bị đuổi kịp |
+| `overshoot` | 0,1 m | Đòn đi sâu quá mục tiêu; nhiều quá thì hai người dính nhau, chân đá bị co |
+| `hopBack` | 0,3 m | Đứng sát quá thì vừa đá vừa nhảy lùi để có chỗ duỗi chân |
+| `carry` | 0,3 m | Đá hụt thì mất đà lao thêm tới trước, đối thủ mới trả đòn được |
 | `buffer` | 0,2 | Nhớ nút bấm sớm |
 | `comboMax` | 3 | Số cú đá liên hoàn tối đa |
 
@@ -46,11 +60,11 @@ Trung bình 16 trận máy đấu máy, chỉ để so các mức với nhau. Đ
 
 | Cặp | Điểm mỗi hiệp | Độ dài hiệp |
 |---|---|---|
-| Khó – Trung bình | 20,6 – 4,9 | 34 giây |
-| Trung bình – Dễ | 19,9 – 4,2 | 32 giây |
-| Dễ – Dễ | 25,1 – 24,4 | 84 giây |
-| Trung bình – Trung bình | 22,4 – 22,3 | 76 giây |
-| Khó – Khó | 23,9 – 23,2 | 64 giây |
+| Khó – Trung bình | 17,8 – 4,6 | 39 giây |
+| Trung bình – Dễ | 18,3 – 5,9 | 47 giây |
+| Dễ – Dễ | 18,8 – 20,6 | 82 giây |
+| Trung bình – Trung bình | 19,8 – 18,3 | 78 giây |
+| Khó – Khó | 22,8 – 21,5 | 74 giây |
 
 ## Luật trong game
 

@@ -14,7 +14,7 @@ https://tien2114988.github.io/taekwondo-arena/ — dùng làm nền tảng, mở
 | M4 | Hitbox, luật, hiệp, né theo khoảng cách thật, cửa sổ phản đòn, né hoàn hảo, `config.js` + `COMBAT.md` | ✅ |
 | M5 | AI dùng cơ chế lùi nhịp–phản đòn, 2 người (mỗi người nửa màn hình) | ✅ |
 | M6 | UI + chế độ Tập luyện 5 bài + âm thanh + hiệu ứng | ✅ |
-| M7 | Tối ưu điện thoại, test desktop + giả lập (iPhone 14/Pixel 7), deploy, báo cáo | 🟡 còn deploy + thử máy thật |
+| M7 | Tối ưu điện thoại, test desktop + giả lập (iPhone 14/Pixel 7), deploy, báo cáo | 🟡 còn thử máy thật |
 
 ## Quy ước kỹ thuật
 - JS ES modules thuần, Three.js, Vite, Vitest; **GLB + Draco/meshopt + GLTFLoader** (chuyển từ FBX).
@@ -39,7 +39,7 @@ https://tien2114988.github.io/taekwondo-arena/ — dùng làm nền tảng, mở
 ### M1–M6 ✅
 Khác với spec, cần biết:
 - **Rig:** không dùng Mixamo Auto-Rigger; `scripts/build-character.mjs` tự gắn xương nên không phải đặt marker tay.
-- **Đòn và thế đứng:** mocap Mixamo rút vào `src/fighters/motion.json`, chỉnh theo video (tay thấp, đứng cao, chân tới đúng điểm chạm) trong `poses.js`. Chẻ, tống, tống ngang, móc, đạp xoay không có clip riêng nên uốn từ clip gần nhất.
+- **Đòn và thế đứng:** mocap rút vào `src/fighters/motion.json` (đòn: karate B0367; thế thủ, chẻ, trúng đòn: Mixamo), chỉnh theo video (tay thấp, đứng cao, chân tới đúng điểm chạm) trong `poses.js`.
 - **Hitbox:** đặt theo điểm vươn trong `config.js`, IK kéo bàn chân tới đúng điểm đó (không đọc ngược từ xương).
 
 ### M7 🟡
@@ -48,7 +48,8 @@ Khác với spec, cần biết:
 - [ ] Thử trên điện thoại thật (iOS Safari, Android)
 - [x] 22/12: thay nhân vật, sân, khán giả, thêm trọng tài; sửa dáng đòn theo video; luật thắng 2/3 hiệp
 - [x] 22/12 (lần 2): người MakeHuman, động tác từ mocap, trọng tài tách khi ôm sát
-- [ ] Deploy
+- [x] 22/12: deploy GitHub Pages
+- [x] 23/12: đòn lấy từ mocap võ sĩ (B0367, CC0), chuyển động tác không gãy vận tốc, bàn chân ghim sàn (`feet.js`), vạt áo và đai đung đưa; 11 đòn/7 nút → 10 đòn/4 nút (ĐÁ, CẮT, XOAY, ĐỠ)
 
 ---
 ## Tham khảo: milestone bản cũ (đã hoàn thành, spec trước)

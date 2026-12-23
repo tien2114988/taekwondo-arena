@@ -22,12 +22,10 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 | Nhảy bước tới | chạm `W` | chạm `↑` | Gạt nhanh cần tới trước |
 | Nhắm mặt | giữ `W` + đòn | giữ `↑` + đòn | Kéo cần lên + nút |
 | Đỡ | `S` | `↓` | ĐỠ |
-| Đấm | `J` | `Num1` / `6` | ĐẤM |
-| Tạt | `K` | `Num2` / `7` | TẠT |
-| Tống (giữ hướng tới: tống ngang) | `L` | `Num3` / `8` | TỐNG |
-| Cắt | `O` | `Num4` / `9` | CẮT |
-| Chẻ | `I` | `Num5` / `0` | CHẺ |
-| Xoay | `U` | `Num6` / `-` | XOAY |
+| Đá (gần: chân trước, xa: chân sau) | `J` | `Num1` / `8` | ĐÁ |
+| Cắt (nhắm mặt: móc) | `K` | `Num2` / `9` | CẮT |
+| Xoay | `L` | `Num3` / `0` | XOAY |
+| Đấm | giữ `S` + `J` | giữ `↓` + `Num1` | giữ ĐỠ + ĐÁ |
 
 `Esc` tạm dừng, `Enter` bỏ qua giờ nghỉ giữa hiệp.
 

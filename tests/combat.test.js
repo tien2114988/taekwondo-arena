@@ -1,22 +1,35 @@
 import { describe, it, expect } from 'vitest';
 import { bout } from './helpers.js';
-import { CFG, MOVES, moveFor, rangeOf, reachOf } from '../src/combat/config.js';
+import { BUTTONS, CFG, MOVES, moveFor, rangeOf, reachOf } from '../src/combat/config.js';
 
 const BACK = { step: -1 }; // CHUNG đứng bên trái nên lùi là -1
 const atContact = (id, before) => MOVES[id].startup - before;
 
 describe('đòn & mục tiêu', () => {
-  it('đấm không thể nhắm mặt, kể cả khi giữ hướng MẶT', () => {
-    expect(moveFor('dam', true)).toBe('dam');
+  it('giữ ĐỠ + ĐÁ = đấm, không thể nhắm mặt kể cả khi giữ hướng MẶT', () => {
+    expect(moveFor('da', true, 1, true)).toBe('dam');
     expect(MOVES.dam.zone).toBe('body');
   });
   it('mỗi nút đá có đòn MẶT riêng, đòn mặt chậm và hở hơn', () => {
-    for (const b of ['tat', 'cat', 'xoay']) {
-      const body = MOVES[moveFor(b)], head = MOVES[moveFor(b, true)];
+    for (const b of BUTTONS) for (const gap of [1, 1.5, 2.2]) {
+      const body = MOVES[moveFor(b, false, gap)], head = MOVES[moveFor(b, true, gap)];
       expect(head.zone).toBe('head');
       expect(head.startup).toBeGreaterThan(body.startup * 1.1);
       expect(head.recovery).toBeGreaterThan(body.recovery * 1.1);
     }
+  });
+  it('nút ĐÁ tự chọn chân theo cự ly, bấm liền tay thì đổi chân', () => {
+    const near = bout(1.4).run(0.05, { attack: 'da' }), far = bout(2.2).run(0.05, { attack: 'da' });
+    expect(near.chung.move.id).toBe('nhanh');
+    expect(far.chung.move.id).toBe('tat');
+    near.run(0.1, { attack: 'da' }).run(0.4);
+    expect(near.chung.move.id).toBe('tat');
+    expect(near.chung.combo).toBe(1);
+  });
+  it('ba nút bấm ra được mọi đòn', () => {
+    const got = new Set();
+    for (const b of BUTTONS) for (const head of [false, true]) for (const gap of [1, 1.5, 2.2]) for (const block of [false, true]) got.add(moveFor(b, head, gap, block));
+    expect([...got].sort()).toEqual(Object.keys(MOVES).sort());
   });
   it('mọi đòn đều trúng mục tiêu đứng yên trong tầm, và hụt khi ngoài tầm', () => {
     for (const m of Object.values(MOVES)) {
@@ -128,7 +141,7 @@ describe('phản đòn', () => {
     });
   }
   it('lùi nhịp + đá xoay sau vẫn kịp khi đối thủ hụt đòn dài', () => {
-    const b = bout(2.1).run(atContact('ngang', 0.1), {}, { attack: 'ngang' }).run(0.18, BACK).run(0.7, { attack: 'xoay' });
+    const b = bout(2.1).run(atContact('tat', 0.1), {}, { attack: 'tat' }).run(0.18, BACK).run(0.7, { attack: 'xoay' });
     expect(b.events.find((e) => e.type === 'hit' && e.side === 'chung')?.counter).toBe(true);
   });
   it('ngoài cửa sổ thì đỡ được', () => {

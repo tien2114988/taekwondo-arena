@@ -5,12 +5,13 @@
  *
  * state: idle | step | attack | block | hit | down | getup | win | lose
  */
-import { CFG, MOVES, reachOf } from '../combat/config.js';
+import { CFG, MOVES, moveFor, reachOf } from '../combat/config.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const easeOut = (u) => 1 - (1 - u) * (1 - u);
+const ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+const push = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u); // đạp sàn: tăng tốc nhanh nhưng không tức thì, rồi hãm dần
 
-export const NO_INTENT = Object.freeze({ axis: 0, step: 0, block: false, attack: null });
+export const NO_INTENT = Object.freeze({ axis: 0, step: 0, block: false, attack: null, head: false });
 
 export class FighterCore {
   constructor(side) {
@@ -39,6 +40,7 @@ export class FighterCore {
     this.lastBackStep = { t: -99, from: x };
     this.hurtZone = null;
     this.clock = 0;
+    this.hits = 0;
     this.attackNo = 0;    // tăng mỗi cú ra đòn (để AI/trọng tài nhận ra cú mới)
     this.to('idle');
   }
@@ -69,15 +71,15 @@ export class FighterCore {
   }
 
   /* ---------------------------------------------- ý định người chơi / AI */
-  /** @param {{axis:number, step:number, block:boolean, attack:string|null}} it step = -1 trái / +1 phải */
+  /** @param {{axis:number, step:number, block:boolean, attack:string|null, head:boolean}} it step = -1 trái / +1 phải; attack = nút (da|cat|xoay) hoặc id đòn */
   intend(it, opp) {
     this.axis = it.axis || 0;
     this.blockHeld = !!it.block;
-    if (it.attack && MOVES[it.attack]) this.buffer({ attack: it.attack });
+    if (it.attack) this.buffer({ attack: it.attack, head: it.head, block: it.block });
     else if (it.step) this.buffer({ step: Math.sign(it.step) });
 
     // nhấc chân rồi rút về (giả đòn): bấm ĐỠ khi đòn mới khởi động
-    if (this.state === 'attack' && it.block && !this.combo && this.t < this.startup * 0.5) {
+    if (this.state === 'attack' && it.block && this.move.id !== 'dam' && !this.combo && this.t < this.startup * 0.5) {
       this.move = null; this.queued = null; this.buffered = null;
       this.to('idle');
     }
@@ -85,24 +87,28 @@ export class FighterCore {
   }
 
   buffer(b) { this.buffered = b; this.bufT = CFG.buffer; }
+  /** Nút trong bộ đệm → đòn cụ thể, chọn theo cự ly đúng lúc ra đòn. Id đòn (máy, bài tập) giữ nguyên. */
+  resolve(b, opp, combo) {
+    return moveFor(b.attack, b.head, opp ? Math.abs(opp.x - this.x) : 9, b.block, combo) || b.attack;
+  }
 
   flush(opp) {
     const b = this.buffered;
     if (!b) return;
     if (b.attack) {
       const fromStep = this.state === 'step' && this.t >= this.stepTime * CFG.stepCancel;
-      if (this.canAct || fromStep) { this.buffered = null; this.start(b.attack, 0, opp); }
-      else if (this.state === 'attack' && this.canChain(b.attack)) { this.queued = b.attack; this.buffered = null; }
+      if (this.canAct || fromStep) { this.buffered = null; this.start(this.resolve(b, opp, false), 0, opp); }
+      else if (this.state === 'attack' && this.canChain(this.resolve(b, opp, true))) { this.queued = this.resolve(b, opp, true); this.buffered = null; }
     } else if (this.canAct) {
       this.buffered = null;
       this.startStep(b.step);
     }
   }
 
-  /** Liên hoàn (dubal dangsung): đá tạt/cắt nối tiếp bằng đá tạt. */
+  /** Liên hoàn (dubal dangsung): đá tạt nối tiếp bằng đá tạt chân kia. */
   canChain(id) {
     return !this.queued && this.combo < CFG.comboMax - 1 && this.phase !== 'recovery' &&
-      /^(tat|cat)/.test(this.move.id) && /^tat/.test(id);
+      /^(tat|nhanh)/.test(this.move.id) && /^tat/.test(id);
   }
 
   start(id, combo, opp) {
@@ -160,7 +166,7 @@ export class FighterCore {
       }
       case 'step': {
         const u = Math.min(1, this.t / this.stepTime);
-        this.x = this.stepFrom + this.stepDir * this.stepDist * easeOut(u);
+        this.x = this.stepFrom + this.stepDir * this.stepDist * push(u);
         if (u >= 1) this.to('idle');
         break;
       }
@@ -177,16 +183,18 @@ export class FighterCore {
     const m = this.move, st = this.startup;
     if (this.t < st || this.t - dt < st) {
       // lướt tới, bám mục tiêu cho tới lúc "commit" → lùi sớm quá sẽ bị đuổi kịp
-      if (this.t <= st * CFG.commit || !this.lunge) {
+      // (chỉ "lùi 1 nhịp" mới thoát; đi bộ lùi thì vẫn bị bám tới cùng)
+      if (this.t <= st * CFG.commit || opp.state !== 'step') {
         const want = Math.abs(opp.x - this.x0) - Math.max(CFG.minGap, reachOf(m) - CFG.overshoot);
-        this.lunge = clamp(want, 0, m.lunge);
+        this.lunge = clamp(want, m.leg === 'hand' ? 0 : -Math.min(CFG.hopBack, Math.max(0, this.roomBehind)), m.lunge);
       }
-      if (this.t > st * 0.2) {
-        const left = Math.max(dt, st - this.t + dt);
-        const d = Math.max(0, this.lunge - this.moved) * Math.min(1, dt / left);
-        this.moved += d;
-        this.x += this.facing * d;
-      }
+      const d = this.lunge * ease(this.t / st) - this.moved;
+      this.moved += d;
+      this.x += this.facing * d;
+    }
+    if (!this.struck) {
+      const u = (t) => ease((t - st - m.active * 0.5) / 0.16), room = Math.abs(opp.x - this.x) - CFG.minGap;
+      this.x += this.facing * Math.min(Math.max(0, room), CFG.carry * (u(this.t) - u(this.t - dt)));
     }
     if (this.queued && this.t >= st + m.active + CFG.comboGap) {
       const id = this.queued;
@@ -212,6 +220,7 @@ export class FighterCore {
     }
     this.move = null;
     this.combo = 0;
+    this.hits++;
     this.hurtZone = move.zone;
     this.pushV = fromDir * CFG.push[move.zone];
     this.invuln = CFG.invuln;
