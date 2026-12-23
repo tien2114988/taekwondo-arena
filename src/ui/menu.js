@@ -21,22 +21,22 @@ export class Menu {
     const screen = (id, html, cls = '') => `<section class="screen ${cls} hidden" id="menu-${id}">${html}</section>`;
     root.insertAdjacentHTML('beforeend', [
       screen('main', `<h1>Đấu Trường <br>Taekwondo</h1><p class="tag">Giữ nhịp. Lùi nhịp. Phản đòn.</p>
-        <nav>${btn('diff', 'Đấu với máy', 'primary')}${btn('2p', '2 người')}${btn('train', 'Tập luyện')}<div class="pair">${btn('help', 'Hướng dẫn', 'ghost')}${btn('settings', 'Cài đặt', 'ghost')}</div></nav>`, 'home'),
+        <nav>${btn('diff', 'Đấu với máy', 'primary')}${btn('train', 'Tập luyện')}<div class="pair">${btn('help', 'Hướng dẫn', 'ghost')}${btn('settings', 'Cài đặt', 'ghost')}</div></nav>`, 'home'),
       screen('diff', `<h2>Chọn đối thủ</h2><nav>
-        <button class="btn" data-diff="easy">Dễ<small>Ra đòn chậm, hiện vòng nhịp dưới chân</small></button>
-        <button class="btn primary" data-diff="normal">Trung bình<small>Biết né và phản đòn khi bạn đá hụt</small></button>
-        <button class="btn" data-diff="hard">Khó<small>Liên hoàn 3 cú, giả đòn, dồn ra vạch</small></button>${back}</nav>`, 'home'),
+        <button class="btn" data-diff="easy">Dễ<small>Máy ra đòn chậm, hiện vòng nhịp dưới chân</small></button>
+        <button class="btn primary" data-diff="normal">Trung bình<small>Ra đòn dồn dập, đá hụt là bị trả đòn</small></button>
+        <button class="btn" data-diff="hard">Khó<small>Phản xạ rất nhanh, liên hoàn 3 cú, nhiều đòn xoay</small></button>${back}</nav>`, 'home'),
       screen('train', `<h2>Tập luyện</h2><nav class="lessons">${LESSONS.map((l, i) => `<button class="btn" data-lesson="${i}"><b>${i + 1}</b><span>${l.title}</span><em></em></button>`).join('')}${back}</nav>`, 'home'),
       screen('help', `<div class="panel" data-allow-scroll><h2>Hướng dẫn</h2>
         <h3>Né và phản đòn</h3><p>Đối thủ đá bao nhiêu cú thì lùi bấy nhiêu nhịp. Lùi khi chân họ vừa vung ra: sớm quá sẽ bị đuổi kịp, muộn quá thì dính đòn. Đá hụt xong họ không đỡ được trong chốc lát, đó là lúc phản đòn.</p>
         <h3>Các đòn</h3><p>Số trên nút giống số trên bàn phím. Giữ LÊN (cần gạt hoặc phím) trong lúc bấm thì đá vào MẶT.</p>
         <table><tr><th>Nút</th><th>Bụng</th><th>Mặt (giữ LÊN)</th></tr>${[
-          ['1', 'Vòng cầu chân trước', 'Vòng cầu chân trước'], ['2', 'Vòng cầu chân sau', 'Vòng cầu chân sau'], ['3', 'Đạp (gần: chân trước, xa: chân sau)', 'Chẻ (gần: chân trước, xa: chân sau)'], ['4', 'Tuýt', 'Tuýt'], ['5', 'Đấm bụng', 'Luật cấm đấm mặt'],
-          ['6', 'Còn xa: lao vào áp sát. Đã sát: đẩy', ''], ['7', 'Lái', 'Lái'], ['8', 'Xoay 360', 'Xoay 360'], ['9', 'Giữ để đỡ', ''], ['1 hoặc 2 khi áp sát', 'Tạt bụng', 'Tạt mặt']].map(([a, b, c]) => row(/^\d$/.test(a) ? kbd(a) : a, b, c)).join('')}</table>
+          ['1', 'Vòng cầu chân trước', 'Vòng cầu chân trước'], ['2', 'Vòng cầu chân sau', 'Vòng cầu chân sau'], ['3', 'Đạp (gần: chân trước, xa: chân sau)', 'Chẻ (gần: chân trước, xa: chân sau)'], ['4', 'Tuýt: xoay người đạp gót vào bụng', 'Lái: xoay người móc gót vào mặt'], ['5', 'Đấm bụng', 'Luật cấm đấm mặt'],
+          ['6', 'Còn xa: lao vào áp sát. Đã sát: đẩy', ''], ['7', 'Xoay 360', 'Xoay 360'], ['8', 'Giữ để đỡ', ''], ['1 hoặc 2 khi áp sát', 'Tạt bụng', 'Tạt mặt']].map(([a, b, c]) => row(/^\d$/.test(a) ? kbd(a) : a, b, c)).join('')}</table>
         <p>Bấm 1, 2 liên tiếp là liên hoàn đổi chân, tối đa 3 cú. Đẩy xong bấm đá ngay thì cú đá nối luôn. Bấm ĐỠ ngay sau khi ra đòn là giả đòn.</p>
         <h3>Di chuyển</h3><table>${row('Gạt nhanh cần ra sau', 'Lùi 1 nhịp') + row('Gạt nhanh cần tới trước', 'Nhảy bước tới') + row('Giữ cần lên / xuống', 'Đi vòng quanh đối thủ') + row('Toàn màn hình trên iPhone', 'Safari: Chia sẻ → Thêm vào MH chính')}</table>
-        <h3>Bàn phím</h3><table><tr><th></th><th>Người 1</th><th>Người 2</th></tr>${[['Di chuyển (chạm lùi = lùi 1 nhịp)', 'A D', '← →'], ['Đi vòng, nhắm mặt', 'W S', '↑ ↓'], ['Ra đòn', '1 … 8', 'Num1 … Num8'], ['Ra đòn, cách khác', 'J K L U I O P Y', ", . / ; ' Enter [ ]"], ['Đỡ', '9 Space', 'Num9 Shift']].map(([a, b, c]) => row(a, kbd(b), kbd(c))).join('')}</table><p>Tạm dừng: ${kbd('Esc')}. Tay cầm cũng dùng được.</p>
-        <h3>Điểm</h3><table>${row('Đấm bụng', '1') + row('Vòng cầu, đạp, tuýt, tạt vào bụng', '2') + row('Vòng cầu, chẻ, tuýt, tạt vào mặt', '3') + row('Lái, xoay 360 vào bụng', '4') + row('Lái, xoay 360 vào mặt', '6')}</table>
+        <h3>Bàn phím</h3><table>${[['Di chuyển (chạm lùi = lùi 1 nhịp)', 'A D ← →'], ['Đi vòng, nhắm mặt', 'W S ↑ ↓'], ['Ra đòn', '1 … 7'], ['Ra đòn, cách khác', 'J K L U I O P'], ['Đỡ', '8 Space']].map(([a, b]) => row(a, kbd(b))).join('')}</table><p>Tạm dừng: ${kbd('Esc')}. Tay cầm cũng dùng được.</p>
+        <h3>Điểm</h3><table>${row('Đấm bụng', '1') + row('Vòng cầu, đạp, tạt vào bụng', '2') + row('Vòng cầu, chẻ, tạt vào mặt', '3') + row('Tuýt, xoay 360 vào bụng', '4') + row('Lái, xoay 360 vào mặt', '6')}</table>
         <h3>Luật</h3><p>Thắng ${RULES.roundsToWin} hiệp trước là thắng trận. Điểm tính riêng từng hiệp. Chênh ${RULES.pointGap} điểm thì dừng hiệp ngay.</p>
         <p>Hai người đá cùng lúc thì cả hai đều được điểm. Chỉ cú đạp mới chặn được cú đá của đối thủ; đang xoay mà bị đạp trúng thì ngã. Cú đẩy không có điểm.</p>
         <p><b>Luật ${RULES.passiveLimit} giây:</b> ai ${RULES.passiveLimit} giây không ra đòn thì bị phạt 1 gam-jeom, màn hình đếm ngược trước 3 giây. Cả hai đứng im ${RULES.stillWarn} giây thì trọng tài hô "Gong-gyeok" (tấn công), thêm ${RULES.stillLimit} giây nữa thì phạt người lùi, hoặc cả hai. Đẩy không tính là ra đòn.</p>
@@ -81,7 +81,6 @@ export class Menu {
       setSetting(key, JSON.parse(/^[\d]|^(true|false)$/.test(b.dataset.v) ? b.dataset.v : `"${b.dataset.v}"`));
       return this.syncSettings();
     }
-    if (act === '2p') return this.start({ type: '2p' });
     if (act === 'restart') return this.start(this.mode);
     if (act === 'next') return this.start({ type: 'train', lesson: this.mode.lesson + 1 });
     if (act === 'resume') { this.show(null); return this.cb.onResume(); }
@@ -107,8 +106,8 @@ export class Menu {
   passed(i) { this.show('passed'); this.screens.passed.querySelector('[data-act="next"]').hidden = i + 1 >= LESSONS.length; }
 
   result(match) {
-    const t = roundsWon(match), g = (s) => match.rounds.reduce((n, x) => n + x.gamjeom[s], 0), r = this.screens.result, st = match.stats, ai = this.mode.type === 'ai';
-    r.querySelector('#res-title').textContent = ai ? (match.winner === 'chung' ? 'Bạn thắng' : 'Bạn thua') : match.winner === 'chung' ? 'CHUNG thắng' : 'HONG thắng';
+    const t = roundsWon(match), g = (s) => match.rounds.reduce((n, x) => n + x.gamjeom[s], 0), r = this.screens.result, st = match.stats;
+    r.querySelector('#res-title').textContent = match.winner === 'chung' ? 'Bạn thắng' : 'Bạn thua';
     r.querySelector('#res-reason').textContent = match.rounds.at(-1).reason;
     r.querySelector('.final .chung').textContent = t.chung;
     r.querySelector('.final .hong').textContent = t.hong;

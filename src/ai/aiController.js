@@ -8,9 +8,9 @@ import { CFG, RULES, MOVES, PICK, rangeOf } from '../combat/config.js';
 import { outBy } from '../combat/geometry.js';
 
 export const AI_PRESETS = {
-  easy:   { label: 'Dễ', tempo: 1.35, react: 0.33, dodge: 0.25, block: 0.6, counter: 0.2, attack: 0.45, combo: [0.15, 2], head: 0.12, spin: 0.05, feint: 0, think: [2.6, 4.2], sloppy: 0.2 },
-  normal: { label: 'Trung bình', tempo: 1.12, react: 0.23, dodge: 0.38, block: 0.57, counter: 0.35, attack: 0.5, combo: [0.3, 2], head: 0.25, spin: 0.12, feint: 0.05, think: [2.2, 3.6], sloppy: 0.12 },
-  hard:   { label: 'Khó', tempo: 1, react: 0.17, dodge: 0.5, block: 0.45, counter: 0.5, attack: 0.55, combo: [0.4, 3], head: 0.35, spin: 0.18, feint: 0.16, think: [1.6, 2.8], sloppy: 0.05 },
+  easy:   { label: 'Dễ', tempo: 1.35, react: 0.28, dodge: 0.3, block: 0.5, counter: 0.3, attack: 0.5, combo: [0.2, 2], head: 0.15, spin: 0.08, feint: 0, think: [1.8, 3.2], sloppy: 0.16 },
+  normal: { label: 'Trung bình', tempo: 1.1, react: 0.19, dodge: 0.5, block: 0.42, counter: 0.6, attack: 0.65, combo: [0.45, 3], head: 0.3, spin: 0.18, feint: 0.08, think: [1.1, 2.2], sloppy: 0.08 },
+  hard:   { label: 'Khó', tempo: 1, react: 0.13, dodge: 0.62, block: 0.35, counter: 0.85, attack: 0.8, combo: [0.6, 3], head: 0.4, spin: 0.26, feint: 0.18, think: [0.6, 1.4], sloppy: 0.03 },
 };
 
 export class AIController {
@@ -140,7 +140,7 @@ export class AIController {
     this.limit = this.rand(1.5, 2.8);
     this.axisTo = 0;
     this.nextThink = now + (id === 'day' ? 0.3 : this.rand(...this.cfg.think) + 0.3); // lao vào sát rồi thì ra tay ngay
-    this.feinting = this.chance(this.cfg.feint);
+    this.feinting = this.self.feints < RULES.feintLimit - 2 && this.chance(this.cfg.feint); // doạ nhiều quá thì bị phạt
     this.chain = !this.feinting && /^(tat|nhanh)/.test(id) && this.chance(this.cfg.combo[0])
       ? 1 + Math.floor(this.rng() * (this.cfg.combo[1] - 1)) : 0;
     this.chainNo = -1;
@@ -180,8 +180,8 @@ export class AIController {
     if (gap < 1.7) L.push(['day', 1]); // lao vào áp sát
     const near = gap < PICK.front; // cùng cách chọn chân với người chơi
     add(near ? 'nhanh' : 'tat', 2); add(near ? 'dap' : 'dap_sau', 1);
-    add(near ? 'nhanh_mat' : 'tat_mat', 2.6 * c.head); add(near ? 'che_truoc' : 'che_sau', 1.2 * c.head); add('tuyt', 0.5); add('tuyt_mat', 0.8 * c.head);
-    add('lai', 1.5 * c.spin); add('lai_mat', 0.4 * c.spin); add('xoay', 0.9 * c.spin, 0.4); add('xoay_mat', 0.6 * c.spin, 0.4);
+    add(near ? 'nhanh_mat' : 'tat_mat', 2.6 * c.head); add(near ? 'che_truoc' : 'che_sau', 1.2 * c.head);
+    add('tuyt', 1.6 * c.spin); add('lai', 1.1 * c.spin); add('xoay', 0.9 * c.spin, 0.4); add('xoay_mat', 0.6 * c.spin, 0.4);
     return L.length ? this.pick(L) : null;
   }
 
@@ -190,7 +190,7 @@ export class AIController {
     const add = (id, w) => { if (gap <= rangeOf(MOVES[id]) - 0.05) L.push([id, w]); };
     if (gap < 1.4) add('dam', 0.6);
     const near = gap < PICK.front;
-    add(near ? 'nhanh' : 'tat', 2); add(near ? 'dap' : 'dap_sau', 0.6); add(near ? 'nhanh_mat' : 'tat_mat', 3 * c.head); add('lai', 2 * c.spin);
+    add(near ? 'nhanh' : 'tat', 2); add(near ? 'dap' : 'dap_sau', 0.6); add(near ? 'nhanh_mat' : 'tat_mat', 3 * c.head); add('tuyt', 2 * c.spin); add('lai', c.spin);
     return L.length ? this.pick(L) : null;
   }
 }

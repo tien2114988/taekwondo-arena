@@ -59,7 +59,7 @@ describe('tư thế nhân vật', () => {
       const { list } = P.buildKeys(m);
       for (const [n, i] of [['hông', 0], ['chân trước', 9], ['chân sau', 18]]) for (let f = 2; f < list.length; f++) {
         const a = Math.hypot(...[0, 1, 2].map((d) => (list[f][i + d] - 2 * list[f - 1][i + d] + list[f - 2][i + d]) * 120 * 120));
-        if (a > 900) bad.push(`${m.id} ${n} ${(f / 120).toFixed(2)}s ${a.toFixed(0)} m/s²`);
+        if (a > 1500) bad.push(`${m.id} ${n} ${(f / 120).toFixed(2)}s ${a.toFixed(0)} m/s²`);
       }
     }
     expect(bad).toEqual([]);

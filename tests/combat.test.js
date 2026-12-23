@@ -6,9 +6,9 @@ const BACK = { step: -1 }; // CHUNG đứng bên trái nên lùi là -1
 const atContact = (id, before) => MOVES[id].startup - before;
 
 describe('đòn & mục tiêu', () => {
-  it('từng nút ra đúng đòn: 1 vòng cầu trước, 2 vòng cầu sau, 3 chẻ/đạp, 4 tuýt, 5 đấm, 6 đẩy, 7 lái, 8 xoay 360', () => {
+  it('từng nút ra đúng đòn: 1 vòng cầu trước, 2 vòng cầu sau, 3 chẻ/đạp, 4 tuýt/lái, 5 đấm, 6 đẩy, 7 xoay 360', () => {
     expect(BUTTONS.map((b) => [moveFor(b, false, 2.2), moveFor(b, true, 2.2)])).toEqual([
-      ['nhanh', 'nhanh_mat'], ['tat', 'tat_mat'], ['dap_sau', 'che_sau'], ['tuyt', 'tuyt_mat'], ['dam', 'dam'], ['day', 'day'], ['lai', 'lai_mat'], ['xoay', 'xoay_mat']]);
+      ['nhanh', 'nhanh_mat'], ['tat', 'tat_mat'], ['dap_sau', 'che_sau'], ['tuyt', 'lai'], ['dam', 'dam'], ['day', 'day'], ['xoay', 'xoay_mat']]);
     expect([moveFor('che', false, 1.5), moveFor('che', true, 1.5)]).toEqual(['dap', 'che_truoc']);
     expect([moveFor('truoc', false, 1), moveFor('sau', true, 1)]).toEqual(['ap', 'ap_mat']);
   });
@@ -125,8 +125,8 @@ describe('phản đòn', () => {
       expect(hit?.counter).toBe(true);
     });
   }
-  it('lùi nhịp + đá lái vẫn kịp khi đối thủ hụt đòn dài', () => {
-    const b = bout(2.1).run(atContact('tat', 0.1), {}, { attack: 'tat' }).run(0.18, BACK).run(0.7, { attack: 'lai' });
+  it('lùi nhịp + tuýt vẫn kịp khi đối thủ hụt đòn dài', () => {
+    const b = bout(2.1).run(atContact('tat', 0.1), {}, { attack: 'tat' }).run(0.18, BACK).run(0.7, { attack: 'tuyt' });
     expect(b.events.find((e) => e.type === 'hit' && e.side === 'chung')?.counter).toBe(true);
   });
   it('ngoài cửa sổ thì đỡ được', () => {

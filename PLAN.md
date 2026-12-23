@@ -12,7 +12,7 @@ https://tien2114988.github.io/taekwondo-arena/ — dùng làm nền tảng, mở
 | M2 | Nhân vật: người MakeHuman (`scripts/human.mjs`) + võ phục dựng bằng code (`scripts/model.mjs`) → rig tự động lên skeleton Mixamo → GLB | ✅ |
 | M3 | NHỊP, lùi 1 nhịp, đòn, giáp/mặt, điều khiển **cảm ứng + bàn phím** | ✅ |
 | M4 | Hitbox, luật, hiệp, né theo khoảng cách thật, cửa sổ phản đòn, né hoàn hảo, `config.js` + `COMBAT.md` | ✅ |
-| M5 | AI dùng cơ chế lùi nhịp–phản đòn, 2 người (mỗi người nửa màn hình) | ✅ |
+| M5 | AI dùng cơ chế lùi nhịp–phản đòn (chế độ 2 người đã bỏ ngày 23/12) | ✅ |
 | M6 | UI + chế độ Tập luyện 5 bài + âm thanh + hiệu ứng | ✅ |
 | M7 | Tối ưu điện thoại, test desktop + giả lập (iPhone 14/Pixel 7), deploy, báo cáo | 🟡 còn thử máy thật |
 
@@ -39,7 +39,7 @@ https://tien2114988.github.io/taekwondo-arena/ — dùng làm nền tảng, mở
 ### M1–M6 ✅
 Khác với spec, cần biết:
 - **Rig:** không dùng Mixamo Auto-Rigger; `scripts/build-character.mjs` tự gắn xương nên không phải đặt marker tay.
-- **Đòn và thế đứng:** mocap rút vào `src/fighters/motion.json` (đòn: karate B0367; thế thủ, chẻ, trúng đòn: Mixamo), chỉnh theo video (tay thấp, đứng cao, chân tới đúng điểm chạm) trong `poses.js`.
+- **Đòn và thế đứng:** mocap rút vào `src/fighters/motion.json` (đòn: karate B0367; thế thủ, trúng đòn: Mixamo; đạp, chẻ, đẩy: dựng tay theo video), chỉnh theo video (tay thấp, đứng cao, chân tới đúng điểm chạm) trong `poses.js`.
 - **Hitbox:** đặt theo điểm vươn trong `config.js`, IK kéo bàn chân tới đúng điểm đó (không đọc ngược từ xương).
 
 ### M7 🟡
@@ -52,6 +52,7 @@ Khác với spec, cần biết:
 - [x] 23/12: đòn lấy từ mocap võ sĩ (B0367, CC0), chuyển động tác không gãy vận tốc, bàn chân ghim sàn (`feet.js`), vạt áo và đai đung đưa; 11 đòn/7 nút → 10 đòn/4 nút (ĐÁ, CẮT, XOAY, ĐỠ)
 - [x] 23/12 (lần 2): đi lại hai chiều và đi vòng, ra vạch bị phạt, cùng đá cùng ghi điểm, trọng tài dừng trận để phạt, màn vào sân, bảng điểm và thống kê kiểu truyền hình, thảm tím, xoá phông khán đài
 - [x] 23/12 (lần 3): 8 nút đòn theo tên ở phòng tập (vòng cầu, chẻ/đạp, tuýt, đấm, áp sát/đẩy, lái, 360), luật 5 giây và lỗi đẩy, thế thủ và dáng đi thẳng, khuôn mặt vẽ trên GPU, 8 bài tập
+- [x] 23/12 (lần 4): bỏ chiếu chậm và đứng hình, đòn nhanh hơn ~20%, gộp tuýt/lái thành 1 nút (còn 7 nút đòn), dựng lại đạp và chẻ theo video, bỏ chế độ 2 người, máy phản xạ nhanh và trả đòn nhiều hơn
 
 ---
 ## Tham khảo: milestone bản cũ (đã hoàn thành, spec trước)

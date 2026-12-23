@@ -240,9 +240,7 @@ export class Combat {
     if (hit.counter || move.spin || head) sfx.kiap();
     const down = out === 'down' || out === 'fall';
     const power = down ? 3 : hit.counter ? 2 : head ? 1.5 : 1;
-    fx.hitStop(0.045 + power * 0.025);
     fx.shake(0.15 + power * 0.18);
-    if (power > 1) fx.slowMo(0.12 + power * 0.12, 0.35);
     fx.sparks(hit.x, hit.y, hit.z, head ? 0xffd166 : 0xffffff, Math.round(8 * power));
     fx.floatScore(hit.x, hit.y + 0.3, hit.z, '+' + pts, head ? '#ffd166' : '#eaf2ff');
     this.hud.tag(att.side, move.spin ? (head ? 'XOAY MẶT' : 'XOAY GIÁP') : head ? 'MẶT' : move.kind === 'punch' ? 'ĐẤM' : 'GIÁP', pts);
@@ -298,7 +296,6 @@ export class Combat {
       if (perfect) {
         st.perfects++;
         att.extraRec += CFG.perfectExtra;
-        this.fx.slowMo(0.22, 0.4);
         this.fx.buzz(def.side, 18);
         this.hud.callout('NÉ HOÀN HẢO', def.side);
       }

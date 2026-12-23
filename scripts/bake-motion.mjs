@@ -29,7 +29,7 @@ function euler(D, prev) {
   while (yaw - prev > Math.PI) yaw -= Math.PI * 2; while (yaw - prev < -Math.PI) yaw += Math.PI * 2;
   return [yaw, tz, tx];
 }
-const out = {}, CLIPS = ['fighting_idle', 'axe_kick', 'body_hit', 'head_hit'];
+const out = {}, CLIPS = ['fighting_idle', 'body_hit', 'head_hit'];
 for (const f of CLIPS) {
   const o = load(f), B = bonesOf(o), clip = o.animations[0], m = new THREE.AnimationMixer(o), frames = [], n = Math.round(clip.duration * FPS);
   m.clipAction(clip).play();
@@ -59,7 +59,7 @@ for (const f of CLIPS) {
 /* ---------------------------------------------------------------- võ sĩ thật (C3D) */
 // Hệ Vicon: Z lên, đá về phía -Y. Hệ game: Y lên, Z tới đối thủ, X bên trái.
 const KFPS = 60, KARATE = { // tên: [file, giây bắt đầu, giây kết thúc]
-  k_dam: ['S01-E01-T01', 1, 3], k_tong: ['S02-E01-T01', 3.3, 4.9], k_thap: ['S03-E01-T01', 3.3, 4.9], k_cao: ['S04-E01-T02', 1.05, 2.6], k_xoay: ['S05-E01-T02', 1.2, 2.75],
+  k_dam: ['S01-E01-T01', 1, 3], k_thap: ['S03-E01-T01', 3.3, 4.9], k_cao: ['S04-E01-T02', 1.05, 2.6], k_xoay: ['S05-E01-T02', 1.2, 2.75],
 };
 const G = 0.09, mid = (a, b) => a.clone().add(b).multiplyScalar(0.5), unit = (a) => a.normalize();
 const frameQ = (left, up) => { const x = unit(left.clone()), z = unit(V().crossVectors(x, up)), y = V().crossVectors(z, x); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); };

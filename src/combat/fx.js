@@ -4,14 +4,9 @@ import { settings } from '../core/settings.js';
 
 /**
  * Hiệu ứng chiến đấu:
- *  - hit-stop: đóng băng gameplay một thoáng (timeScale = 0)
- *  - slow-mo: chậm lại khi trúng đầu / knockdown
  *  - rung camera (qua CameraRig)
  *  - hạt tia sáng (THREE.Points, additive)
  *  - điểm bay lên (DOM qua Hud)
- *
- * `timeScale` đọc mỗi frame rồi nhân vào dt trước khi đưa vào Fighter/Combat.
- * Hiệu ứng thời gian chạy theo thời gian THẬT để vẫn tan khi game đóng băng.
  */
 const MAX = 320;
 
@@ -29,10 +24,6 @@ export class CombatFX {
     this.hud = hud;
 
     this.buzzSides = ['chung'];
-    this.timeScale = 1;
-    this._hitStop = 0;
-    this._slow = 0;
-    this._slowScale = 0.3;
 
     // --- hạt tia sáng ---
     this.pos = new Float32Array(MAX * 3);
@@ -59,19 +50,6 @@ export class CombatFX {
 
     this._cursor = 0;
     this._v = new THREE.Vector3();
-  }
-
-  reset() { this._hitStop = this._slow = 0; }
-
-  /** Đóng băng gameplay trong `d` giây. */
-  hitStop(d = 0.07) {
-    this._hitStop = Math.max(this._hitStop, d);
-  }
-
-  /** Chạy chậm `d` giây với hệ số `scale`. */
-  slowMo(d = 0.4, scale = 0.3) {
-    this._slow = Math.max(this._slow, d);
-    this._slowScale = scale;
   }
 
   /** Rung điện thoại — chỉ khi `side` là người đang cầm máy. */
@@ -118,20 +96,9 @@ export class CombatFX {
   }
 
   /**
-   * Cập nhật theo thời gian THẬT.
    * @param {number} dtReal
    */
   update(dtReal) {
-    if (this._hitStop > 0) {
-      this._hitStop -= dtReal;
-      this.timeScale = 0;
-    } else if (this._slow > 0) {
-      this._slow -= dtReal;
-      this.timeScale = this._slowScale;
-    } else {
-      this.timeScale = 1;
-    }
-
     let dirty = false;
     for (let i = 0; i < MAX; i++) {
       if (this.life[i] <= 0) continue;

@@ -7,8 +7,8 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 
 ## Có gì
 
-- **Đấu với máy** 3 mức, **2 người** chung máy, **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
-- 8 nút đòn, bụng hoặc mặt: vòng cầu chân trước/sau, chẻ/đạp, tuýt, đấm, áp sát/đẩy, lái, xoay 360; áp sát thì có đá tạt.
+- **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
+- 7 nút đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, đấm, áp sát/đẩy, xoay 360; áp sát thì có đá tạt.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
 - Hai người đá cùng lúc thì cùng được điểm; chỉ cú đạp chặn được cú đá của đối thủ.
 - Màn vào sân (vẫy tay, đi vào, chào, đội mũ), bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
@@ -18,22 +18,21 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 
 ## Điều khiển
 
-| | Người 1 | Người 2 | Cảm ứng |
-|---|---|---|---|
-| Di chuyển | `A` `D` | `←` `→` | Cần trái |
-| Đi vòng quanh đối thủ | `W` `S` | `↑` `↓` | Giữ cần lên / xuống |
-| Lùi 1 nhịp | chạm phím lùi | chạm phím lùi | Gạt nhanh cần ra sau |
-| Nhảy bước tới | chạm hai lần phím tới | chạm hai lần phím tới | Gạt nhanh cần tới trước |
-| Nhắm mặt | giữ `W` + đòn | giữ `↑` + đòn | Kéo cần lên + nút |
-| 1 Vòng cầu chân trước | `1` `J` | `Num1` `,` | TRƯỚC |
-| 2 Vòng cầu chân sau | `2` `K` | `Num2` `.` | SAU |
-| 3 Đạp (nhắm mặt: chẻ) | `3` `L` | `Num3` `/` | ĐẠP / CHẺ |
-| 4 Tuýt | `4` `U` | `Num4` `;` | TUÝT |
-| 5 Đấm bụng | `5` `I` | `Num5` `'` | ĐẤM |
-| 6 Áp sát, đẩy | `6` `O` | `Num6` `Enter` | ÁP SÁT / ĐẨY |
-| 7 Lái | `7` `P` | `Num7` `[` | LÁI |
-| 8 Xoay 360 | `8` `Y` | `Num8` `]` | 360 |
-| 9 Đỡ | `9` `Space` | `Num9` `Num0` `Shift` | ĐỠ |
+| | Bàn phím | Cảm ứng |
+|---|---|---|
+| Di chuyển | `A` `D` hoặc `←` `→` | Cần trái |
+| Đi vòng quanh đối thủ | `W` `S` hoặc `↑` `↓` | Giữ cần lên / xuống |
+| Lùi 1 nhịp | chạm phím lùi | Gạt nhanh cần ra sau |
+| Nhảy bước tới | chạm hai lần phím tới | Gạt nhanh cần tới trước |
+| Nhắm mặt | giữ `W` hoặc `↑` + đòn | Kéo cần lên + nút |
+| 1 Vòng cầu chân trước | `1` `J` | TRƯỚC |
+| 2 Vòng cầu chân sau | `2` `K` | SAU |
+| 3 Đạp (nhắm mặt: chẻ) | `3` `L` | ĐẠP / CHẺ |
+| 4 Tuýt (nhắm mặt: lái) | `4` `U` | TUÝT / LÁI |
+| 5 Đấm bụng | `5` `I` | ĐẤM |
+| 6 Áp sát, đẩy | `6` `O` | ÁP SÁT / ĐẨY |
+| 7 Xoay 360 | `7` `P` | 360 |
+| 8 Đỡ | `8` `Space` | ĐỠ |
 
 `Esc` tạm dừng, `Enter` bỏ qua màn vào sân và giờ nghỉ giữa hiệp.
 

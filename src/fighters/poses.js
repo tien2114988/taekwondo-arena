@@ -90,7 +90,7 @@ export function hitPose(zone, u) {
 /**
  * t = [bắt đầu, chạm, đặt chân] (giây trong clip). mixWith: [clip, giây chạm, tỉ lệ] trộn thêm clip khác.
  * flip: lật gương để đá chân trước. land: đá chân sau xong đặt chân xuống phía trước (đổi thế).
- * yaw/lean/toe/knee: chỉnh lúc chạm. arms: tay lúc chạm. path: ép quỹ đạo bàn chân [phần của khởi động, x, y so với điểm chạm, z].
+ * lean/toe/knee: chỉnh lúc chạm. arms: tay lúc chạm.
  */
 const ARMS = { // [tay trước, tay sau, khuỷu…] theo video: tay cùng bên chân đá vung ra sau giữ thăng bằng
   rear: [0.24, -0.05, 0.3, -0.36, -0.2, -0.1, 0.6, -0.5, -0.4, -0.5, 0.1, -0.9],
@@ -102,13 +102,10 @@ export const SRC = {
   tat_mat: { clip: 'k_cao', t: [0.2, 0.65, 1.2], land: 1, arms: ['rear', 0.4] },
   nhanh: { clip: 'k_thap', mixWith: ['k_cao', 0.65, 0.3], flip: 1, t: [0.36, 0.655, 1.1], arms: ['front', 0.6] },
   nhanh_mat: { clip: 'k_cao', flip: 1, t: [0.34, 0.65, 1.1], arms: ['front', 0.6] },
-  dap: { clip: 'k_tong', flip: 1, t: [0.46, 0.73, 1.16], arms: ['front', 0.7], yaw: -1.35, far: 0.1, lean: -0.16, toe: [-0.85, 0.45, 0.25], knee: [-0.35, 0.9, 0] },
   ap: { clip: 'k_thap', mixWith: ['k_cao', 0.65, 0.3], t: [0.3, 0.655, 1.2], land: 1, arms: ['rear', 0.4] },
   ap_mat: { clip: 'k_cao', t: [0.26, 0.65, 1.2], land: 1, arms: ['rear', 0.4] },
-  dap_sau: { clip: 'k_tong', t: [0.4, 0.73, 1.16], land: 1, arms: ['rear', 0.4], yaw: 0.2, lean: -0.1, toe: [0, 0.95, 0.3], knee: [-0.15, 1, 0] },
-  che_truoc: { clip: 'axe_kick', flip: 1, t: [0.14, 0.62, 1.5], upright: 0.75, yaw: -0.7, arms: ['front', 0.5], toe: [0, 0.55, 0.85], knee: [0, 1, 0.3], path: [[0.42, 0.16, -0.72, 0.42], [0.74, 0.02, 0.3, 0.5], [0.86, 0, 0.3, 0.62]], down: 1 },
-  che_sau: { clip: 'axe_kick', t: [0.14, 0.62, 1.5], land: 1, upright: 0.75, yaw: 0.5, arms: ['rear', 0.5], toe: [0, 0.55, 0.85], knee: [0, 1, 0.3], path: [[0.42, -0.16, -0.72, 0.36], [0.74, -0.02, 0.3, 0.5], [0.86, 0, 0.3, 0.62]], down: 1 },
-  lai: { clip: 'k_xoay', t: [0.3, 0.88, 1.45], turn: 1, hold: 0.79, lean: 0.05, toe: [0.1, -0.9, 0.35], knee: [0.2, -1, 0] },
+  tuyt: { clip: 'k_xoay', t: [0.3, 0.88, 1.45], turn: 1, hold: 0.79, lean: 0.05, toe: [0.1, -0.9, 0.35], knee: [0.2, -1, 0] }, // đạp gót thẳng ra sau
+  lai: { clip: 'k_xoay', t: [0.3, 0.93, 1.45], turn: 1 }, // móc gót ngang mặt
 };
 const RATE = 120, LEG = 0.862; // LEG: chân duỗi gần thẳng
 
@@ -128,6 +125,9 @@ function warp(k) {
  * Đòn không có mocap, dựng bằng dáng mốc theo video hướng dẫn (RESEARCH §7).
  * Mốc: 0 = thế thủ, 1 = chạm, 2 = hết khung va chạm, 3 = về thế. y, z = điểm chạm; H = đá mặt.
  */
+const SUP = [[0.04, G, 0.1], [0.75, -0.72, 0.7], [0.6, 0.1, 0.85]]; // chân trụ, mũi chân mở ra ngoài
+const BAL = { hF: [0.25, -0.02, 0.27], hB: [-0.33, -0.17, 0.02], eF: [0.6, -0.6, -0.4], eB: [-0.6, -0.4, -0.7] }; // tay cùng bên chân đá buông xuống giữ thăng bằng
+/** Viết cho CHÂN SAU đá; đòn chân trước thì lật gương. */
 const KEYED = {
   // tay chống lên giáp, dồn hông đẩy một cái rồi thu về
   day: () => [
@@ -137,25 +137,56 @@ const KEYED = {
     [2, { hip: [0, 0.945, 0.16], hipR: [-0.35, 0.16, 0], ch: [0, 0.24, 0], hF: [0.13, 0.27, 0.5], hB: [-0.13, 0.27, 0.5], eF: [0.6, -0.8, 0], eB: [-0.6, -0.8, 0] }],
     [3, {}],
   ],
-  // tuýt: gối sau nâng lên trước ngực, cẳng chân nằm ngang gập vào trong, rồi hông mở, bàn chân quét từ trong ra ngoài
-  tuyt: (y, z, H) => {
-    const F = [[0.04, G, 0.1], [0.15, -0.72, 1], [0.1, 0.1, 1]], F2 = [[0.04, G, 0.1], [0.75, -0.72, 0.8], [0.6, 0.1, 0.9]], hz = z - (H ? 0.55 : 0.78);
+  // chẻ: chân vung thẳng lên quá đầu, rồi gót bổ một mạch qua mặt xuống tới sàn, thân gập theo
+  che_sau: (y, z) => {
+    const hz = z - 0.6;
     return [
       [0, {}],
-      [0.34, { hip: [0, 0.965, 0.08], hipR: [-0.35, -0.03, 0], ch: [-0.3, 0, 0], F, B: [[-0.1, 0.38, 0.06], [0, -0.9, 0.4], [-0.1, 0.4, 1]], hF: [0.25, -0.1, 0.24], hB: [-0.16, 0, 0.3], eF: [0.6, -0.7, -0.3], eB: [-0.6, -0.8, -0.2] }],
-      [0.68, { hip: [0.03, 0.975, 0.1], hipR: [0.3, -0.14, -0.08], ch: [0.1, -0.12, -0.04], F, B: [[0.2, H ? 1.06 : 0.92, 0.42], [0.75, -0.2, 0.55], [-0.75, 0.75, 0.35]], hF: [0.26, 0, 0.24], hB: [-0.18, 0.02, 0.26], eF: [0.6, -0.7, -0.3], eB: [-0.6, -0.8, -0.2] }],
-      [1, { hip: [0.04, 0.975, hz], hipR: [-0.1, H ? -0.5 : -0.3, H ? -0.3 : -0.16], ch: [0.35, H ? -0.42 : -0.24, 0], F: F2, B: [[0, y, z], [-0.72, 0.42, 0.55], [-0.55, 0.85, 0.1]], hF: [0.3, -0.04, 0.16], hB: [-0.28, -0.12, 0.14], eF: [0.6, -0.6, -0.5], eB: [-0.6, -0.8, -0.3] }],
-      [2, { hip: [0.04, 0.975, hz], hipR: [-0.35, H ? -0.46 : -0.28, H ? -0.26 : -0.14], ch: [0.3, H ? -0.4 : -0.22, 0], F: F2, B: [[-0.17, y - 0.02, z - 0.05], [-0.85, 0.3, 0.4], [-0.6, 0.8, 0.1]], hF: [0.3, -0.04, 0.16], hB: [-0.28, -0.14, 0.12], eF: [0.6, -0.6, -0.5], eB: [-0.6, -0.8, -0.3] }],
-      [2.35, { hip: [0.02, 0.965, hz * 0.6], hipR: [0.1, -0.12, -0.04], ch: [0.2, -0.08, 0], F, B: [[-0.2, 0.62, 0.4], [-0.3, -0.6, 0.7], [-0.45, 0.7, 0.7]] }],
+      [0.3, { hip: [0, 0.965, 0.06], hipR: [-0.3, 0, 0], ch: [-0.2, 0.02, 0], F: SUP, B: [[-0.1, 0.46, 0.16], [0, -0.5, 0.8], [-0.1, 0.5, 1]], ...BAL }],
+      [0.52, { hip: [0, 0.985, 0.1], hipR: [0, -0.12, 0], ch: [0, -0.04, 0], F: SUP, B: [[-0.12, 1.3, 0.78], [0, 0.8, 0.5], [-0.1, 1, 0.2]], ...BAL }],
+      [0.76, { hip: [0, 1.0, 0.12], hipR: [0.1, -0.2, 0], ch: [0.1, -0.02, 0], F: SUP, B: [[-0.06, 1.83, 0.34], [0, 0.8, -0.5], [-0.1, 0.6, 0.8]], ...BAL }],
+      [1, { hip: [0, 0.99, hz], hipR: [0.15, -0.14, 0], ch: [0.12, 0.08, 0], F: SUP, B: [[0, y, z], [0, 0.95, 0.15], [0, 1, 0.3]], ...BAL }],
+      [2, { hip: [0, 0.965, hz + 0.03], hipR: [0.2, 0, 0], ch: [0.15, 0.22, 0], F: SUP, B: [[-0.01, 1.08, z + 0.02], [0, 0.7, 0.7], [0, 1, 0.3]], ...BAL }],
+      [2.28, { hip: [0, 0.95, hz + 0.02], hipR: [0.35, 0.06, 0], ch: [0.3, 0.2, 0], F: SUP, B: [[-0.03, 0.42, 0.68], [-0.1, 0.1, 1], [-0.05, 0.8, 0.8]] }],
+      [2.55, { hip: [0, 0.94, 0.08], hipR: [0.7, 0.03, 0], ch: [0.6, 0.08, 0], F: [[0.06, G, -0.05], [0.6, -0.72, 0.7], [0.6, 0.1, 0.8]], B: [[-0.05, G + 0.01, 0.3], [0.2, -0.65, 1], [0.1, 0.2, 1]] }],
+      [3, null],
+    ];
+  },
+  // đạp chân sau: gối kéo lên sát ngực, bàn chân ngửa ra trước, rồi tống thẳng vào giáp, hông đi theo
+  dap_sau: (y, z) => {
+    const hz = z - 0.8;
+    return [
+      [0, {}],
+      [0.32, { hip: [0, 0.96, 0.05], hipR: [-0.4, 0, 0], ch: [-0.3, 0.02, 0], F: SUP, B: [[-0.1, 0.55, 0.16], [0, -0.3, 0.9], [-0.1, 0.6, 1]], ...BAL }],
+      [0.64, { hip: [0, 0.965, 0.1], hipR: [0, -0.12, 0], ch: [0, -0.04, 0], F: SUP, B: [[-0.05, 1.02, 0.46], [0, 0.85, 0.5], [-0.05, 1, 0.35]], ...BAL }],
+      [1, { hip: [0, 0.97, hz], hipR: [0.15, -0.28, 0], ch: [0.12, -0.2, 0], F: SUP, B: [[0, y, z], [0, 1, 0.15], [-0.05, 1, 0]], ...BAL }],
+      [2, { hip: [0, 0.965, hz + 0.05], hipR: [0.15, -0.26, 0], ch: [0.12, -0.16, 0], F: SUP, B: [[0, y, z + 0.05], [0, 1, 0.15], [-0.05, 1, 0]], ...BAL }],
+      [2.3, { hip: [0, 0.96, hz], hipR: [0.2, -0.1, 0], ch: [0.2, -0.04, 0], F: SUP, B: [[-0.04, 0.92, 0.6], [0, 0.6, 0.7], [-0.05, 1, 0.4]], ...BAL }],
+      [2.6, { hip: [0, 0.95, 0.1], hipR: [0.6, 0, 0], ch: [0.5, 0.04, 0], F: [[0.06, G, -0.05], [0.6, -0.72, 0.7], [0.6, 0.1, 0.8]], B: [[-0.05, 0.22, 0.36], [0.2, -0.4, 1], [0.1, 0.4, 1]] }],
+      [3, null],
+    ];
+  },
+  // đạp chân trước (cut kick): đứng nghiêng, gối co lên trước ngực, thân ngả sau, cạnh bàn chân tống thẳng ra
+  dap: (y, z) => {
+    const hz = z - 0.86;
+    return [
+      [0, {}],
+      [0.36, { hip: [0, 0.96, 0.04], hipR: [0.95, -0.04, 0], ch: [0.85, 0, 0], F: SUP, B: [[-0.05, 0.6, 0.3], [0.4, -0.2, 0.9], [-0.05, 0.8, 0.8]], ...BAL }],
+      [0.66, { hip: [0, 0.965, 0.06], hipR: [1.15, -0.28, 0], ch: [0.95, -0.24, 0], F: SUP, B: [[-0.03, 1.04, 0.46], [0.6, 0.7, 0.35], [0.1, 1, 0.3]], ...BAL }],
+      [1, { hip: [0, 0.965, hz], hipR: [1.35, -0.52, 0], ch: [1.1, -0.55, 0], F: SUP, B: [[0, y, z], [0.65, 0.75, 0.15], [0.25, 1, 0]], ...BAL }],
+      [2, { hip: [0, 0.96, hz + 0.05], hipR: [1.35, -0.5, 0], ch: [1.1, -0.5, 0], F: SUP, B: [[0, y, z + 0.05], [0.65, 0.75, 0.15], [0.25, 1, 0]], ...BAL }],
+      [2.34, { hip: [0, 0.96, hz * 0.6], hipR: [1.15, -0.16, 0], ch: [0.95, -0.1, 0], F: SUP, B: [[-0.03, 0.94, 0.52], [0.5, 0.4, 0.7], [0.1, 1, 0.4]], ...BAL }],
+      [2.66, { hip: [0, 0.955, 0.02], hipR: [1, -0.02, 0], ch: [0.9, 0, 0], F: [[0.06, G, -0.1], [1, -0.72, 0.45], [0.95, 0.1, 0.5]], B: [[-0.05, 0.26, 0.34], [0.4, -0.4, 1], [0.3, 0.4, 1]] }],
       [3, null],
     ];
   },
 };
+KEYED.che_truoc = KEYED.che_sau;
 /** Nối các dáng mốc bằng đường cong. */
 function buildKeyed(m) {
   const S0 = m.startup, S1 = S0 + m.active, T = S1 + m.recovery, land = m.leg === 'back', end = land ? flipPose(STANCE) : STANCE;
   const time = (u) => (u <= 1 ? u * S0 : u <= 2 ? S0 + (u - 1) * m.active : S1 + (u - 2) * m.recovery);
-  const keys = KEYED[m.id.replace('_mat', '')](m.y, m.ext - 0.03, m.zone === 'head').map(([u, o]) => [time(u), ...(o ? pose(o) : end)]);
+  const keys = KEYED[m.id](m.y, m.ext - 0.03).map(([u, o]) => [time(u), ...(!o ? end : u && m.leg === 'front' ? flipPose(pose(o)) : pose(o))]);
   const n = Math.ceil(T * RATE), list = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: POSE_LEN }, (_, d) => warpFree(keys, d + 1, (i / n) * T)));
   return { list, n, T, S0, S1, end, land };
 }
@@ -187,7 +218,7 @@ function buildDolgae(m) {
 
 /** Dựng sẵn cả đòn thành dãy dáng 120 khung/giây. Điểm chạm lấy từ config nên hình khớp với va chạm. */
 export function buildKeys(m) {
-  if (KEYED[m.id.replace('_mat', '')]) return buildKeyed(m);
+  if (KEYED[m.id]) return buildKeyed(m);
   if (/^xoay/.test(m.id)) return buildDolgae(m);
   const c = SRC[m.id] || SRC[m.id.replace('_mat', '')], hand = m.leg === 'hand', leg = m.leg === 'front' ? 9 : 18, sup = 27 - leg, [t0, tc, t1] = c.t;
   const S0 = m.startup, S1 = S0 + m.active, T = S1 + m.recovery, clock = warp([[0, t0], [S0, tc], [S1, tc + 0.045], [T, t1]]);
@@ -195,21 +226,19 @@ export function buildKeys(m) {
     let p = mocap(c.clip, t);
     if (c.mixWith) p = lerpPose(p, mocap(c.mixWith[0], t - tc + c.mixWith[1]), c.mixWith[2]);
     if (c.flip) p = flipPose(p);
-    return c.unturn ? turned(p, c.unturn) : p;
+    return p;
   };
   const a = raw(t0), b = raw(tc), z = raw(t1), held = c.hold && raw(c.hold);
   const spin = c.turn ? Math.round((z[3] - STANCE[3]) / TURN) * TURN : 0, end = c.land ? flipPose(STANCE) : turned(STANCE, spin);
   const goal = hand ? null : [0, m.y, m.ext - 0.03];
   // hông đứng ở chỗ chân đá duỗi tự nhiên vừa tới điểm chạm
-  const reach = hand ? 0 : Math.min(Math.sqrt(LEG ** 2 - Math.min(0.6, (m.y - b[1]) ** 2)), Math.max(0.74, b[leg + 2] - b[2]) + 0.06) + (c.far || 0);
+  const reach = hand ? 0 : Math.min(Math.sqrt(LEG ** 2 - Math.min(0.6, (m.y - b[1]) ** 2)), Math.max(0.74, b[leg + 2] - b[2]) + 0.06);
   const off = (p, to) => [to[0] - p[0], to[2] - p[2]], oa = off(a, STANCE), ob = off(b, hand ? [0, 0, 0.1] : [0, 0, goal[2] - reach]), oz = off(z, end);
   const at = (t) => {
     const up = ease(t / S0), dn = ease((t - S1) / (T - S1)), w = ease((t - S0 * 0.4) / (S0 * 0.6)) * (1 - ease((t - S1) / ((T - S1) * 0.45)));
     let q = raw(clock(t));
     q = shift(q, mix(mix(oa[0], ob[0], up), oz[0], dn), 0, mix(mix(oa[1], ob[1], up), oz[1], dn));
     if (held) for (const i of [3, 6]) q[i] = mix(q[i], held[i], w);
-    if (c.yaw !== undefined) { q[3] = mix(q[3], c.yaw, w); q[6] = mix(q[6], c.yaw * 0.85, w); }
-    if (c.upright) for (const i of [4, 5, 7, 8]) q[i] *= 1 - c.upright * ease(t / S0) * (1 - ease((t - T + 0.12) / 0.12));
     if (c.lean) { q[4] += c.lean * w; q[7] += c.lean * 1.4 * w; }
     if (c.arms) q = setHands(q, ARMS[c.arms[0]], c.arms[1] * w);
     if (hand) { const k = ease((t - S0 * 0.4) / (S0 * 0.6)) * (1 - ease((t - S1) / (m.recovery * 0.6))); q[33] = k; q[34] = m.y; q[35] = m.ext; }
@@ -220,11 +249,6 @@ export function buildKeys(m) {
         if (c.toe) q[leg + 3 + d] = mix(q[leg + 3 + d], c.toe[d], w);
         if (c.knee) q[leg + 6 + d] = mix(q[leg + 6 + d], c.knee[d], w);
       }
-      if (c.path && t < S1) {
-        const u = t / S0, k = [...[0, c.path[0][0] * 0.4].map((v) => [v, STANCE[leg], STANCE[leg + 1], STANCE[leg + 2]]), ...c.path.map(([t, x, y, z]) => [t, x, m.y + y, z]), [1, ...goal], [S1 / S0, goal[0], goal[1] - 0.06, goal[2]]];
-        for (let d = 0; d < 3; d++) q[leg + d] = warpFree(k, d + 1, u);
-      }
-      if (c.down && t >= S1) for (let d = 0; d < 3; d++) q[leg + d] = mix(goal[d] - (d === 1 ? 0.06 : 0), end[leg + d], ease((t - S1) / ((T - S1) * 0.6)));
     }
     q = lerpPose(STANCE, q, ease(t / (S0 * 0.5)));
     return lerpPose(q, end, ease((t - S1 - (T - S1) * 0.4) / ((T - S1) * 0.6)));

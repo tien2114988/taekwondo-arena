@@ -7,15 +7,14 @@ import { settings, onSettings } from '../core/settings.js';
 import { vibrate } from './index.js';
 
 /** Nút: [số, chữ thường, chữ khi áp sát, chữ khi nhắm mặt]. */
-const BTN = { truoc: [1, 'TRƯỚC', 'TẠT'], sau: [2, 'SAU', 'TẠT'], che: [3, 'ĐẠP', 'ĐẠP', 'CHẺ'], tuyt: [4, 'TUÝT'], dam: [5, 'ĐẤM'], day: [6, 'ÁP SÁT', 'ĐẨY'], lai: [7, 'LÁI'], xoay: [8, '360'], do: [9, 'ĐỠ'] };
+const BTN = { truoc: [1, 'TRƯỚC', 'TẠT'], sau: [2, 'SAU', 'TẠT'], che: [3, 'ĐẠP', 'ĐẠP', 'CHẺ'], tuyt: [4, 'TUÝT', 'TUÝT', 'LÁI'], dam: [5, 'ĐẤM'], day: [6, 'ÁP SÁT', 'ĐẨY'], xoay: [7, '360'], do: [8, 'ĐỠ'] };
 const FLICK = 140; // ms từ lúc chạm/đứng giữa tới lúc gạt hết cỡ
 
 export class TouchPad {
-  /** @param {HTMLElement} root  @param {'full'|'left'|'right'} area  @param {1|-1} facing */
-  constructor(root, area, facing) {
-    this.facing = facing;
+  /** @param {HTMLElement} root */
+  constructor(root) {
     this.el = document.createElement('div');
-    this.el.className = `touch ${area}`;
+    this.el.className = 'touch';
     this.el.innerHTML = `
       <div class="zone stick-zone"><div class="stick"><i></i><b>MẶT</b></div></div>
       <div class="zone act-zone"><div class="pads">${Object.entries(BTN).map(([k, [n, v]]) => `<div class="pad ${k}" data-k="${k}" role="button" aria-label="${v}"><small>${n}</small><span>${v}</span></div>`).join('')}</div>
@@ -40,7 +39,7 @@ export class TouchPad {
     this.stick.classList.remove('on', 'head');
     this.knob.style.transform = '';
   }
-  /** Chữ trên nút đổi theo tình huống: áp sát thì vòng cầu thành tạt, nhắm mặt thì đạp thành chẻ. */
+  /** Chữ trên nút đổi theo tình huống: áp sát thì vòng cầu thành tạt, nhắm mặt thì đạp thành chẻ, tuýt thành lái. */
   label(near) {
     const high = this.head, now = (near ? 2 : 0) + (high ? 1 : 0);
     if (now === this.shown) return;
@@ -121,8 +120,8 @@ export class TouchPad {
       swipes.delete(e.pointerId);
       clearTimeout(s.hold);
       if (s.held || e.type === 'pointercancel') return;
-      const g = classifySwipe(s.pts, this.facing);
-      if (g === 'back') this.step = -this.facing;
+      const g = classifySwipe(s.pts);
+      if (g === 'back') this.step = -1;
       else if (g) { this.attack = g.replace('_mat', ''); this.high = g.endsWith('_mat'); }
       this.buzz(8);
     };
@@ -142,7 +141,7 @@ export class TouchPad {
 const travel = (p) => { let d = 0; for (let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return d; };
 
 /** Nhận dạng cử chỉ → nút đòn (đuôi _mat = nhắm mặt), hoặc 'back' (lùi 1 nhịp). */
-export function classifySwipe(pts, facing) {
+export function classifySwipe(pts) {
   const len = travel(pts);
   if (len < 14) return 'truoc';
   let turn = 0;
@@ -151,7 +150,7 @@ export function classifySwipe(pts, facing) {
     turn += Math.atan2(Math.sin(b - a), Math.cos(b - a));
   }
   if (Math.abs(turn) > 4 && len > 90) return 'xoay';
-  const [a, b] = [pts[0], pts[pts.length - 1]], fx = (b[0] - a[0]) * facing, up = a[1] - b[1];
+  const [a, b] = [pts[0], pts[pts.length - 1]], fx = b[0] - a[0], up = a[1] - b[1];
   const deg = (Math.atan2(up, fx) * 180) / Math.PI; // 0 = về phía đối thủ, 90 = lên
   if (Math.abs(deg) > 150) return 'back';
   if (deg > 67) return 'che_mat';

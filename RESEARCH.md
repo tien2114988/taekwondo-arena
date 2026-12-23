@@ -62,7 +62,8 @@ Hai trận xem thêm (chỉ xem): [chung kết nam −54kg VĐTG 2025](https://w
   [Luật WT 1/11/2026](https://www.taekwondobond.nl/wp-content/uploads/WT-Competition-Rules-and-Interpretation-November-1-2026.pdf), Điều 14: 3 giây thì "Gong-gyeok", thêm 3 giây thì phạt. → Game: một người 5 giây không ra đòn là gam-jeom; cả hai đứng im thì nhắc ở giây thứ 3, phạt ở giây thứ 5.
 - **Đẩy** được phép khi áp sát nếu tách ra ngay; phạt khi đẩy đối thủ ra vạch, đẩy lúc đối thủ đang đá, đẩy liên tục. Ngã sau khi ăn điểm đòn xoay thì không phạt.
 - 10 giây cuối chỉ ra vạch, ngã, né tránh mới cho đối thủ 2 điểm.
-- **Tên đòn:** vòng cầu = dollyo chagi, chẻ = naeryo chagi, tuýt = biteureo chagi ([mô tả](https://www.taekwondopreschool.com/twisting_kick.html), [video](https://www.youtube.com/watch?v=wuFrOhw35CA)), lái = dwi chagi ([video](https://www.youtube.com/watch?v=EDgDyGmmYCw)), xoay 360 = dolgae chagi ([video](https://www.youtube.com/watch?v=NMICZNCv4hE)).
+- **Tên đòn:** vòng cầu = dollyo chagi, chẻ = naeryo chagi ([video](https://www.youtube.com/watch?v=u0zcmcmsLXQ)), đạp = mireo chagi / cut kick ([video](https://www.youtube.com/watch?v=hZmUds5N79c)), tuýt = xoay người đạp gót vào bụng, dwi chagi ([video](https://www.youtube.com/watch?v=EDgDyGmmYCw)), lái = xoay người móc gót vào mặt, dwi huryeo chagi ([video tiếng Việt](https://www.youtube.com/watch?v=Hfy4_h0lBfY)), xoay 360 = dolgae chagi ([video](https://www.youtube.com/watch?v=NMICZNCv4hE)).
+- **Xem từng khung.** Chẻ: chân vung gần thẳng lên quá đầu trong ~0,24 giây rồi bổ một mạch xuống sàn trong ~0,24 giây. Đạp chân trước: đứng nghiêng, gối co lên trước ngực, tống thẳng ra trong ~0,2 giây, thân ngả sau. Lái: từ lúc nhấc chân tới lúc chạm ~0,3 giây.
 - **Thế thủ** xem lại chung kết −68 kg Paris: người thẳng, gối gần thẳng, tay thấp; đi thì chân trụ duỗi thẳng. Trọng tài mặc sơ mi trắng, cà vạt đỏ, quần sẫm.
 
 ---
@@ -163,7 +164,7 @@ Nguồn:
 | Hồi đòn = không đỡ được | **Cửa sổ phản đòn 0,3–0,5 s** sau cú hụt: đối thủ không block được, chữ "PHẢN ĐÒN!" |
 | Lùi vừa đủ | Bước lùi cố định **0,6–0,8 tầm chân** (≈ 0,9–1,2 m), thời gian **0,25–0,4 s** |
 | Né bằng khoảng cách thật | Hitbox của đối thủ đuổi theo; **lùi đúng lúc → cú đá đi qua chỗ mình vừa đứng** |
-| Lùi sớm/muộn | Sớm → đối thủ chỉnh hướng đuổi; muộn → dính đòn. Né hoàn hảo = **lùi trong ~0,1 s cuối** → slow-mo + cửa sổ phản đòn +0,15 s |
+| Lùi sớm/muộn | Sớm → đối thủ chỉnh hướng đuổi; muộn → dính đòn. Né hoàn hảo = **lùi trong ~0,1 s cuối** → cửa sổ phản đòn +0,15 s |
 | Liên hoàn N cú = N nhịp | Nhịp đều 0,3–0,5 s/cú → đếm 1–2 rồi lùi 2 bước |
 | Cut kick chặn giữa đòn | Đòn **cut kick** khởi động ngắn → phản nhanh, khó bị chặn |
 
