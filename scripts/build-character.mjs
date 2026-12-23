@@ -48,7 +48,8 @@ const skeleton = new THREE.Skeleton(names.map((n) => bones[n]), names.map((n) =>
 
 /* ---------- 2. lưới dựng trong Blender (scripts/blender/build.sh) ---------- */
 const read = (n) => JSON.parse(readFileSync(`raw/blender/${n}.json`)), cloth = read('cloth');
-const head = (p) => spineW(p[1]), S = (p) => (p[0] >= 0 ? 'Left' : 'Right');
+const head = (p) => spineW(p[1] + 0.075 * smooth(0, 0.06, p[2]) * smooth(1.52, 1.56, p[1])), // cằm và hàm dưới thấp ngang cổ nhưng phải theo đầu
+   S = (p) => (p[0] >= 0 ? 'Left' : 'Right');
 const flap = (p) => (Math.abs(p[0]) < 0.32 ? smooth(1.03, 0.97, p[1]) : 0); // phần áo dưới đai
 const W = {
   jacket: (p) => { const k = flap(p); return k ? mixW(jacketW(p), skirtW(p), k) : jacketW(p); }, shirt: jacketW, pants: pantsW, trousers: pantsW, belt: skirtW, strapbelt: torsoW, tie: torsoW, collar: torsoW,

@@ -1,7 +1,15 @@
 import * as THREE from 'three';
+import { NodeMaterial, QuadMesh, WebGPURenderer } from 'three/webgpu';
+import { float, screenUV, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 
 const MAX_PX = 3e6; // số điểm ảnh tối đa mỗi khung ở mức Tự động: màn hình to, nét cũng không phải vẽ hết
-const quad = (fragmentShader, uniforms) => new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D map; ' + fragmentShader }));
+/** Xoá phông: 24 mẫu rải theo góc vàng trong vòng tròn nhoè, lấy ở mức thu nhỏ vừa khít khoảng cách giữa các mẫu nên không lộ hạt. */
+const TAPS = [...Array(24)].map((_, i) => [Math.cos(i * 2.39996) * Math.sqrt((i + 0.5) / 24), Math.sin(i * 2.39996) * Math.sqrt((i + 0.5) / 24)]);
+const bokeh = (map, r, level) => {
+  let sum = vec3(0), n = float(0);
+  for (const [x, y] of TAPS) { const c = texture(map, screenUV.add(vec2(x, y).mul(r))).level(level).rgb.min(6), w = c.dot(vec3(0.5)).add(1); sum = sum.add(c.mul(w)); n = n.add(w); } // điểm sáng nặng hơn để thành đốm tròn
+  return vec4(sum.div(n), 1);
+};
 
 /** Khung hình lệch nhịp vài phần nghìn giây thì coi như đúng nhịp màn hình: mỗi khung chạy số bước bằng nhau nên người không rung. */
 export const steady = (raw) => [1 / 60, 1 / 120, 1 / 30].find((p) => Math.abs(raw - p) < p * 0.12) ?? raw;
@@ -14,13 +22,10 @@ export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
     this.idle = () => false; // main.js: màn hình đang bị menu che kín, khỏi vẽ
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    // máy không có WebGPU thì three.js tự chuyển sang WebGL 2; thêm ?webgl vào địa chỉ để ép
+    this.renderer = new WebGPURenderer({ canvas, antialias: true, powerPreference: 'high-performance', forceWebGL: /[?&]webgl\b/.test(location.search) });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1;
@@ -35,17 +40,13 @@ export class Engine {
 
     this.renderer.setClearColor(0x0a0818);
     this.renderer.info.autoReset = false;
-    const rt = (samples) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples });
+    const rt = (samples) => new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, samples });
     this.farRT = rt(4); this.blurRT = rt(0); this.blurRT.texture.generateMipmaps = false;
-    this.flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    // 24 mẫu rải theo góc vàng trong vòng tròn nhoè, điểm sáng nặng hơn để thành đốm tròn
-    this.blur = quad(`uniform vec2 r; void main() { vec3 s = vec3(0.); float n = 0.;
-      for (int i = 0; i < 24; i++) { float a = float(i) * 2.39996, d = sqrt((float(i) + .5) / 24.); vec3 c = min(texture2D(map, u + vec2(cos(a), sin(a)) * d * r).rgb, 6.); float w = 1. + dot(c, vec3(.5)); s += c * w; n += w; }
-      gl_FragColor = vec4(s / n, 1.); }`, { map: { value: this.farRT.texture }, r: { value: new THREE.Vector2() } });
-    this.back = quad(`void main() { gl_FragColor = vec4(texture2D(map, u).rgb, 1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-      }`, { map: { value: this.blurRT.texture } });
+    this.farRT.texture.generateMipmaps = true; this.farRT.texture.minFilter = THREE.LinearMipmapLinearFilter;
+    this.coc = uniform(new THREE.Vector2()); this.mip = uniform(0);
+    const m = new NodeMaterial(); m.fragmentNode = bokeh(this.farRT.texture, this.coc, this.mip);
+    this.blur = new QuadMesh(m);
+    this.scene.backgroundNode = texture(this.blurRT.texture, screenUV);
     this.focus = 6;                       // khoảng cách lấy nét (m)
 
     this.timer = new THREE.Timer();
@@ -61,6 +62,9 @@ export class Engine {
     window.addEventListener('resize', this._resize);
     this._resize();
   }
+
+  /** Xin quyền dùng card đồ hoạ; phải xong mới vẽ được. */
+  init() { return this.renderer.init(); }
 
   /** @param {'auto'|'low'|'medium'|'high'} q */
   setQuality(q) {
@@ -115,21 +119,19 @@ export class Engine {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Vẽ khán đài ở nửa độ phân giải → làm nhoè theo độ sâu ảnh trường → vẽ sàn và người lên trên. */
+  /** Vẽ khán đài ở nửa độ phân giải → làm nhoè theo độ sâu ảnh trường → làm nền cho sàn và người. */
   render() {
-    const { renderer: r, scene, camera: cam } = this, D = 15;
+    const { renderer: r, camera: cam } = this, D = 15;
     r.info.reset();
     const coc = (0.026 * Math.max(0, D - this.focus)) / (D * this.focus * 2 * Math.tan((cam.fov * Math.PI) / 360));
-    this.blur.material.uniforms.r.value.set(coc / cam.aspect, coc);
+    this.coc.value.set(coc / cam.aspect, coc);
+    this.mip.value = Math.max(0, Math.log2((coc * this.farRT.height) / 3.2));
     r.setRenderTarget(this.farRT);
     r.render(this.farScene, cam);
     r.setRenderTarget(this.blurRT);
-    r.render(this.blur, this.flat);
+    this.blur.render(r);
     r.setRenderTarget(null);
-    r.render(this.back, this.flat);
-    r.autoClearColor = false;
-    r.render(scene, cam);
-    r.autoClearColor = true;
+    r.render(this.scene, cam);
   }
 
   /** Đăng ký một hàm được gọi mỗi frame với (dt, elapsed). */

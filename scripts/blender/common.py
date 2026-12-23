@@ -91,7 +91,7 @@ def conform(base, parts):
         for v in ob.data.vertices:
             for g in v.groups:
                 if g.group in gi: W[v.index, names.index(gi[g.group])] += g.weight
-        W[W.sum(1) == 0, names.index('Hips' if gi else 'Head')] = 1  # mắt, mày, tóc không có xương riêng: theo đầu
+        W[W.sum(1) == 0, names.index('Hips' if gi else 'Head')] = 1  # mắt, mày không có xương riêng: theo đầu
         W /= W.sum(1, keepdims=True)
         out = np.zeros_like(q)
         for i, n in enumerate(names):

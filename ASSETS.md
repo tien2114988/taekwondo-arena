@@ -2,7 +2,7 @@
 
 | File trong game | Làm từ | Công cụ |
 |---|---|---|
-| `src/assets/fighter.glb`, `src/assets/*.webp` (võ sĩ + trọng tài) | Người, da, mắt, mày, tóc: MakeHuman qua tiện ích MPFB. Võ phục: mô phỏng vải trong Blender. Giáp, mũ, đai, găng, tất: tự dựng bằng code. Xương + 4 clip: `raw/mixamo/*.fbx` | `scripts/blender/build.sh` |
+| `src/assets/fighter.glb`, `src/assets/*.webp` (võ sĩ + trọng tài) | Người, da, mắt, mày: MakeHuman qua tiện ích MPFB. Tóc: thẻ sợi tự vẽ bằng code (`scripts/blender/hair.py`). Võ phục: mô phỏng vải trong Blender. Giáp, mũ, đai, găng, tất: tự dựng bằng code. Xương + 4 clip: `raw/mixamo/*.fbx` | `scripts/blender/build.sh` |
 | `src/fighters/motion.json` (thế thủ, đòn, trúng đòn) | 4 bản ghi karate B0367 (`raw/karate/*.c3d`) cho vòng cầu, tuýt, lái, xoay 360, đấm; 3 clip `raw/mixamo/*.fbx` cho thế thủ, trúng đòn | `node scripts/bake-motion.mjs` |
 | Nhà thi đấu, khán giả | Dựng bằng code trong `src/core/arena.js`, không có file | – |
 | `public/icon.svg` | Tự vẽ | – |
@@ -18,7 +18,7 @@ File gốc vẫn nằm trong `raw/character/`, không được đóng gói vào 
 Tải 23/12/2026, chỉ dùng trên máy để dựng, không nằm trong repo hay bản build:
 - Blender 5.2.6 LTS (GPL, kết quả làm ra thuộc về người dùng): https://www.blender.org
 - Tiện ích MPFB 2: https://extensions.blender.org/add-ons/mpfb/
-- Gói `makehuman_system_assets` (CC0): lưới người, dáng, da, tóc, mắt, lông mày. Đã trộn và nướng lại thành ảnh trong `src/assets/`.
+- Gói `makehuman_system_assets` (CC0): lưới người, dáng, da, mắt, lông mày. Đã trộn và nướng lại thành ảnh trong `src/assets/`.
 
 Ba khuôn mặt là dáng trộn từ các thông số trong `scripts/blender/people.py`, không phải người thật nào. Giáp và mũ không có logo hãng hay liên đoàn.
 Video trên YouTube chỉ xem để tham khảo dáng, trang phục; không lấy hình hay lưới từ đó.

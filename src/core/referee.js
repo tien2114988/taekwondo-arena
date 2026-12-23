@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Rig } from '../fighters/rig.js';
-import { dress } from '../fighters/fighter.js';
-import { dressSkin, keepOnly } from '../fighters/skin.js';
+import { dress, dressSkin, keepOnly } from '../fighters/surface.js';
 import { stand, lerpPose } from '../fighters/poses.js';
 
 const L = [0.27, -0.37, 0.08], R = [-0.27, -0.37, 0.08];
@@ -60,7 +59,7 @@ export class Official {
 /** Trọng tài chính: theo giữa hai võ sĩ, ra hiệu theo sự kiện trận đấu. */
 export class Referee extends Official {
   constructor(scene, store) {
-    super(scene, store, ['suit'], 'referee', { roughness: 0.78, wrinkle: 0.25 });
+    super(scene, store, ['suit'], 'referee', { roughness: 0.78, wrinkle: 0.06 });
     this.reset();
   }
 

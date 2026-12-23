@@ -28,11 +28,6 @@ for who in sys.argv[sys.argv.index('--') + 1:]:
     for k, o in parts.items(): out[k + '_f'], out[k + '_uv'] = faces(o); out[k + '_img'] = images(o)
     out['body_img'] = images(base)
     pos, W = c.conform(base, parts)
-    flat = people.PEOPLE[who].get('flat', 0)
-    if flat:  # ép tóc bớt phồng nhưng luôn nằm trên da đầu
-        o = np.array([0, 1.7, 0.02]); h, s = pos['hair'] - o, pos['body'][np.unique(out['body_f'][out['body_f'] >= 0])] - o; s = s[(s[:, 1] > -0.1) & (np.abs(s[:, 0]) < 0.1)]
-        rh, rs = np.linalg.norm(h, axis=1), np.linalg.norm(s, axis=1); dirs = (h / rh[:, None]) @ (s / rs[:, None]).T; skull = np.array([rs[np.argsort(-q)[:4]].max() for q in dirs])
-        k = flat * c.smooth(1.68, 1.76, pos['hair'][:, 1]); up = c.smooth(1.66, 1.70, pos['hair'][:, 1]); pos['hair'] = o + h * (np.maximum(rh * (1 - k), (skull + 0.005) * up) / rh)[:, None]
     for k, v in pos.items(): out[k] = v
     digit = {g.index: 1.0 for g in base.vertex_groups if 'HandThumb' in g.name and g.name[-1] != '1' or 'Hand' in g.name and g.name[-1] in '23' and 'Thumb' not in g.name}
     digit.update({g.index: 0.75 for g in base.vertex_groups if g.name.endswith('HandThumb1')})

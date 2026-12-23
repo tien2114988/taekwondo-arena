@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import { PointsNodeMaterial } from 'three/webgpu';
+import { instancedBufferAttribute, uv } from 'three/tsl';
 import { vibrate } from '../input/index.js';
 import { settings } from '../core/settings.js';
 
 /**
  * Hiệu ứng chiến đấu:
  *  - rung camera (qua CameraRig)
- *  - hạt tia sáng (THREE.Points, additive)
+ *  - hạt tia sáng (tấm vuông theo instance, additive)
  *  - điểm bay lên (DOM qua Hud)
  */
 const MAX = 320;
@@ -33,18 +35,13 @@ export class CombatFX {
     this.life = new Float32Array(MAX);
     for (let i = 0; i < MAX; i++) this.pos[i * 3 + 1] = -999;
 
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
-    this.mat = new THREE.PointsMaterial({
-      size: 0.075,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.95,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    this.points = new THREE.Points(geo, this.mat);
+    this.buffers = [this.pos, this.col].map((a) => new THREE.InstancedBufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage));
+    this.mat = new PointsNodeMaterial({ size: 0.075, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.mat.positionNode = instancedBufferAttribute(this.buffers[0]);
+    this.mat.colorNode = instancedBufferAttribute(this.buffers[1]);
+    this.mat.opacityNode = uv().sub(0.5).length().mul(2).oneMinus().saturate().mul(1.6);
+    this.points = new THREE.Sprite(this.mat);
+    this.points.count = MAX;
     this.points.frustumCulled = false;
     scene.add(this.points);
 
@@ -119,15 +116,11 @@ export class CombatFX {
       this.col[i3 + 1] = this.base[i3 + 1] * f;
       this.col[i3 + 2] = this.base[i3 + 2] * f;
     }
-    if (dirty) {
-      this.points.geometry.attributes.position.needsUpdate = true;
-      this.points.geometry.attributes.color.needsUpdate = true;
-    }
+    if (dirty) for (const b of this.buffers) b.needsUpdate = true;
   }
 
   dispose() {
     this.scene.remove(this.points);
-    this.points.geometry.dispose();
     this.mat.dispose();
   }
 }

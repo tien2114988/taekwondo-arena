@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { MeshBasicNodeMaterial, MeshLambertNodeMaterial, PMREMGenerator, PointsNodeMaterial } from 'three/webgpu';
+import { attribute, float, floor, fract, instancedBufferAttribute, mix, normalView, positionGeometry, positionLocal, positionViewDirection, sin, smoothstep, step, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OCTAGON } from '../combat/geometry.js';
 
@@ -29,8 +31,8 @@ export class Arena {
   constructor(scene, far) {
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.time = { value: 0 };
-    this.excite = { value: 0.15 };
+    this.time = uniform(0);
+    this.excite = uniform(0.15);
     this.level = 0.15;
     this.rng = seeded(11);
     this.stage();
@@ -112,7 +114,7 @@ export class Arena {
     const room = new THREE.Scene(), box = (w, h, d, x, y, z, c, k = 1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); room.add(m); };
     box(30, 14, 30, 0, 5, 0, 0x1a1638); box(29, 0.1, 29, 0, -1.4, 0, 0x5a4fb8, 0.7);
     for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; box(6, 0.2, 1.6, Math.cos(a) * 5, 9, Math.sin(a) * 5, 0xffffff, 14); box(1.6, 1.4, 0.2, Math.cos(a + 0.8) * 11, 5, Math.sin(a + 0.8) * 11, 0xfff2dd, 6); }
-    const gen = new THREE.PMREMGenerator(renderer);
+    const gen = new PMREMGenerator(renderer);
     const env = gen.fromScene(room, 0.03).texture;
     for (const s of scenes) { s.environment = env; s.environmentIntensity = 0.55; }
     gen.dispose();
@@ -168,8 +170,8 @@ export class Arena {
         }
       }
       const split = people.findIndex((p) => p[1] > FLOOR + 1.5 + 3.5 * RISE);
-      this.crowd(people.slice(0, split), 0.16);
-      this.crowd(people.slice(split), 0.16, true);
+      this.crowd(people.slice(0, split), 0.6);
+      this.crowd(people.slice(split), 0.6, true);
       for (const p of people) if (this.rng() < 0.05) flashes.push(p[0], p[1] + 1.1, p[2]);
     };
     bank(0, -11, 0, 30);
@@ -190,15 +192,14 @@ export class Arena {
 
   /** Đèn máy ảnh chớp lác đác trên khán đài, dày hơn khi khán giả ồ lên. */
   cameras(at) {
-    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: this.time, uExcite: this.excite }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `uniform float uTime, uExcite; varying float on;
-        void main() { float n = floor(uTime * 11.); on = step(.9975 - .02 * uExcite, fract(sin(dot(position.xz + n * .37, vec2(12.9898, 78.233))) * 43758.5453));
-          vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = on * 420. / -p.z; }`,
-      fragmentShader: 'varying float on; void main() { float d = length(gl_PointCoord - .5) * 2.; if (on < .5 || d > 1.) discard; gl_FragColor = vec4(vec3(1.), pow(1. - d, 3.)); }',
-    });
-    const m = new THREE.Points(geo, mat);
+    const p = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(at), 3)), n = floor(this.time.mul(11)).mul(0.37);
+    const on = step(float(0.9975).sub(this.excite.mul(0.02)), fract(sin(p.xz.add(n).dot(vec2(12.9898, 78.233))).mul(43758.5453)));
+    const mat = new PointsNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    mat.positionNode = p;
+    mat.sizeNode = on.mul(0.8);
+    mat.opacityNode = uv().sub(0.5).length().mul(2).oneMinus().saturate().pow(3);
+    const m = new THREE.Sprite(mat); // WebGPU chỉ có chấm 1 điểm ảnh nên đèn chớp là tấm vuông xoay theo máy quay
+    m.count = at.length / 3;
     m.frustumCulled = false;
     this.group.add(m);
   }
@@ -206,27 +207,22 @@ export class Arena {
   /** Người ngồi: một lưới gọn dùng chung, màu áo theo instance, da/tóc chọn trong shader. */
   crowd(list, light, far = false) {
     const person = (this.persons ??= {})[far] ??= personGeometry(far);
-    const mat = new THREE.MeshLambertMaterial();
-    mat.onBeforeCompile = (s) => {
-      s.uniforms.uTime = this.time; s.uniforms.uExcite = this.excite;
-      s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float part; attribute float arm; uniform float uTime; uniform float uExcite;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-          float h = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h * 57.31);
-          float ex = smoothstep(h2, h2 + .25, uExcite - .12), w = uTime * (5. + 4. * h) + h * 40.;
-          transformed.y += abs(sin(w)) * .16 * ex * step(.3, position.y);
-          transformed.x += sin(uTime * .8 + h * 30.) * .02 * position.y;
-          transformed += arm * ex * vec3(sign(position.x) * .16, .8 + .1 * sin(w * 1.7), -.1);`)
-        .replace('#include <color_vertex>', `#include <color_vertex>
-          float k = fract(sin(dot(instanceMatrix[3].xz, vec2(39.34, 11.13))) * 24634.63);
-          vec3 skin = mix(vec3(.72, .46, .33), vec3(.3, .16, .1), smoothstep(.45, 1., k)), hair = k < .12 ? vec3(.5, .34, .16) : k > .9 ? vec3(.4) : vec3(.035, .027, .025);
-          if (part > 2.5) vColor.rgb = vec3(.05, .055, .09); else if (part > 1.5) vColor.rgb = hair; else if (part > .5) vColor.rgb = skin;
-          vColor.rgb *= ${light.toFixed(2)} * (light1 ? 1. : mix(1.5, .45, smoothstep(0., 7., instanceMatrix[3].y))) * vec3(.93, .9, 1.08);`.replace('light1', light > 0.5 ? 'true' : 'false'));
-    };
-    const m = new THREE.InstancedMesh(person, mat, list.length), d = new THREE.Object3D(), c = new THREE.Color();
-    list.forEach(([x, y, z, ry, shirt], i) => {
+    const mat = new MeshLambertNodeMaterial(), info = new Float32Array(list.length * 4), tint = new Float32Array(list.length * 3), c = new THREE.Color(), rnd = (x, z, a, b, c) => { const v = Math.sin(x * a + z * b) * c; return v - Math.floor(v); };
+    list.forEach(([x, , z, ry], i) => info.set([rnd(x, z, 12.9898, 78.233, 43758.5453), rnd(x, z, 39.34, 11.13, 24634.63), Math.sin(ry), Math.cos(ry)], i * 4));
+    list.forEach((p, i) => c.setHex(p[4]).toArray(tint, i * 3));
+    const who = instancedBufferAttribute(new THREE.InstancedBufferAttribute(info, 4)), h = who.x, k = who.y, arm = attribute('arm', 'float'), part = attribute('part', 'float');
+    const h2 = fract(h.mul(57.31)), ex = smoothstep(h2, h2.add(0.25), this.excite.sub(0.12)), w = this.time.mul(h.mul(4).add(5)).add(h.mul(40)), p = positionGeometry;
+    // nhún, đung đưa, giơ tay: tính theo hướng ngồi của từng người
+    const x = sin(this.time.mul(0.8).add(h.mul(30))).mul(0.02).mul(p.y).add(arm.mul(ex).mul(p.x.sign()).mul(0.16)), z = arm.mul(ex).mul(-0.1);
+    const y = sin(w).abs().mul(0.16).mul(ex).mul(step(0.3, p.y)).add(arm.mul(ex).mul(sin(w.mul(1.7)).mul(0.1).add(0.8)));
+    mat.positionNode = positionLocal.add(vec3(x.mul(who.w).add(z.mul(who.z)), y, z.mul(who.w).sub(x.mul(who.z))));
+    const skin = mix(vec3(0.72, 0.46, 0.33), vec3(0.3, 0.16, 0.1), smoothstep(0.45, 1, k)), hair = k.lessThan(0.12).select(vec3(0.5, 0.34, 0.16), k.greaterThan(0.9).select(vec3(0.4), vec3(0.035, 0.027, 0.025)));
+    const dim = light > 0.5 ? 1 : mix(1.5, 0.45, smoothstep(0, 7, positionLocal.y));
+    mat.colorNode = varying(part.greaterThan(2.5).select(vec3(0.05, 0.055, 0.09), part.greaterThan(1.5).select(hair, part.greaterThan(0.5).select(skin, instancedBufferAttribute(new THREE.InstancedBufferAttribute(tint, 3))))).mul(light).mul(dim).mul(vec3(0.93, 0.9, 1.08)));
+    const m = new THREE.InstancedMesh(person, mat, list.length), d = new THREE.Object3D();
+    list.forEach(([x, y, z, ry], i) => {
       d.position.set(x, y, z); d.rotation.y = ry; d.scale.setScalar(0.94 + this.rng() * 0.14); d.updateMatrix();
-      m.setMatrixAt(i, d.matrix); m.setColorAt(i, c.setHex(shirt));
+      m.setMatrixAt(i, d.matrix);
     });
     this.group.add(m);
   }
@@ -234,11 +230,8 @@ export class Arena {
   /* ---------------- giàn đèn, cột sáng, màn hình ---------------- */
   roof() {
     const steel = std({ color: 0x2a2c40, roughness: 0.5, metalness: 0.6 }), lamp = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const beam = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      vertexShader: 'varying float h; varying vec3 n, e; void main() { h = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.); e = -normalize(p.xyz); n = normalMatrix * normal; gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'varying float h; varying vec3 n, e; void main() { gl_FragColor = vec4(.72, .7, 1., pow(max(h, 0.), 2.2) * .13 * pow(abs(dot(normalize(n + 1e-5), e)) + 1e-4, 1.5)); }',
-    });
+    const beam = new MeshBasicNodeMaterial({ color: new THREE.Color(0.72, 0.7, 1), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+    beam.opacityNode = uv().y.max(0).pow(2.2).mul(0.13).mul(normalView.dot(positionViewDirection).abs().add(1e-4).pow(1.5));
     const cone = new THREE.CylinderGeometry(0.16, 1.5, 7.4, 20, 1, true).translate(0, -3.7, 0);
     for (let k = 0; k < 4; k++) { // khung vuông treo trên sàn
       const a = (k * Math.PI) / 2, g = new THREE.Group();

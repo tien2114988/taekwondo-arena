@@ -5,50 +5,13 @@ import { Rig } from './rig.js';
 import { CFG, MOVES } from '../combat/config.js';
 import { STANCE, LIMP, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex } from './poses.js';
 import { Feet } from './feet.js';
-import { dressSkin, keepOnly } from './skin.js';
+import { dress, dressSkin, keepOnly } from './surface.js';
 
 const _v = new THREE.Vector3();
 const KEYS = Object.fromEntries(Object.values(MOVES).map((m) => [m.id, buildKeys(m)]));
 const COLOR = { chung: 0x1f5fe0, hong: 0xd8203a };
 const FALL = 0.6; // giây từ lúc trúng đòn tới lúc lưng chạm sàn
 const CLIP = { down: ['knocked_down', CFG.downTime], getup: ['getting_up', CFG.getupTime], win: ['victory', 0], lose: ['defeated', 0] };
-
-/**
- * Nếp nhăn nhỏ của vải: nhiễu tính ngay trên GPU theo toạ độ lúc bind nên dính chặt vào áo.
- * sway: vạt áo và đuôi đai trễ theo hông (xyz = lệch, w = góc xoáy khi người xoay).
- */
-export const NOISE = `varying vec3 vBind;
-    float hsh(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-    float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
-      return mix(mix(mix(hsh(i), hsh(i + vec3(1,0,0)), f.x), mix(hsh(i + vec3(0,1,0)), hsh(i + vec3(1,1,0)), f.x), f.y),
-                 mix(mix(hsh(i + vec3(0,0,1)), hsh(i + vec3(1,0,1)), f.x), mix(hsh(i + vec3(0,1,1)), hsh(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
-const WRINKLE = {
-  vertex: ['#include <begin_vertex>', `#include <begin_vertex>
-vBind = position;
-{ float k = _loose;
-  transformed += k * (sway.xyz + vec3(position.z, 0., -position.x) * sway.w + vec3(position.x, .12, position.z) * min(.3, sway.w * sway.w * 2.)); }`],
-  noise: `${NOISE}
-    float fold(vec3 p) { vec3 q = p + .035 * vn(p * 9.); q.xz += q.y * .45; float a = vn(q * vec3(19., 7., 19.)), b = vn(q.zyx * vec3(37., 15., 37.) + 7.); return a * .009 + b * .0028; }`,
-  normal: `#include <normal_fragment_maps>
-    { float h = fold(vBind); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
-      float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-      normal = normalize(abs(det) * normal - g * WR); }`,
-};
-/** Gắn vật liệu cho trang phục (ảnh màu + nếp vải nướng từ Blender); `wrinkle` = độ sâu sớ vải nhỏ thêm vào (0 = trơn). */
-export function dress(mesh, store, { wrinkle = 0, ...opt }) {
-  const m = mesh.material = new THREE.MeshStandardMaterial({ map: store.tex.cloth, normalMap: store.tex.cloth_n, vertexColors: !!mesh.geometry.attributes.color, side: THREE.DoubleSide, ...opt });
-  m.userData.sway = { value: new THREE.Vector4() };
-  const loose = !!mesh.geometry.attributes._loose;
-  if (wrinkle) m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vBind;\nuniform vec4 sway; ${loose ? 'attribute float _loose;' : 'const float _loose = 0.;'}`).replace(...WRINKLE.vertex);
-    s.uniforms.sway = m.userData.sway;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WRINKLE.noise).replace('#include <normal_fragment_maps>', WRINKLE.normal.replace('WR', wrinkle.toFixed(2)));
-  };
-  m.customProgramCacheKey = () => 'w' + wrinkle + loose;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
-}
 
 /** Phần nhìn của võ sĩ: đọc FighterCore → dáng IK (hoặc clip Mixamo khi ngã / ăn mừng). */
 export class Fighter extends FighterCore {
@@ -80,7 +43,7 @@ export class Fighter extends FighterCore {
     this.ring.visible = false;
     scene.add(this.ring);
 
-    this.sway = this.model.getObjectByName('body').material.userData.sway.value;
+    this.sway = this.model.getObjectByName('body').material.sway.value;
     this.feet = new Feet();
     this.mirHome = side === 'hong'; // vào hiệp hai bên đều quay ngực về phía khán giả
     this.beatOff = side === 'hong' ? 0.5 : 0;

@@ -30,7 +30,6 @@ sfx.loadVolume();
 sfx.prepare();
 const engine = new Engine(document.getElementById('game-canvas'));
 const arena = new Arena(engine.scene, engine.farScene);
-arena.reflections(engine.renderer, engine.scene, engine.farScene);
 const rig = new CameraRig(engine.camera);
 const root = document.getElementById('ui-root');
 const loading = document.getElementById('loading');
@@ -39,10 +38,12 @@ const SILENT = 8000;  // mili giây không nghe thấy đối thủ thì coi nh�
 const STEP = 1 / 120; // bước mô phỏng cố định: khung hình tụt cũng không đổi kết quả né/trúng
 
 async function boot() {
+  const gpu = engine.init().then(() => arena.reflections(engine.renderer, engine.scene, engine.farScene));
   const store = await new AssetStore().load((p) => {
     loading.querySelector('.bar > i').style.width = Math.round(p * 100) + '%';
     loading.querySelector('.txt').textContent = `Đang tải ${Math.round(p * 100)}%`;
   });
+  await gpu;
   const chung = new Fighter(engine.scene, store, 'chung'), hong = new Fighter(engine.scene, store, 'hong');
   const referee = new Referee(engine.scene, store), medics = new Medics(engine.scene, store);
   const hud = new Hud(root, { onPause: () => pause(), onSkip: () => skip() });

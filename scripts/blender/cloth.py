@@ -13,7 +13,7 @@ SIZE, AO_N = 2048, int(os.environ.get('AO', 64))
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; c.gpu()
 G, H = np.load(os.path.join(c.OUT, 'gear.npz')), json.load(open(os.path.join(c.OUT, 'helmet.json')))
-WHITE, BLACK = (0.86, 0.87, 0.88), (0.022, 0.022, 0.025)
+WHITE, BLACK = (0.77, 0.78, 0.8), (0.022, 0.022, 0.025)
 COL = dict(jacket=WHITE, pants=WHITE, vest=(0.88, 0.88, 0.89), glove=(0.84, 0.84, 0.85), sock=(0.62, 0.63, 0.65), panel=(0.9,) * 3, helmet=(0.9,) * 3, chin=(0.05,) * 3, belt=BLACK, shirt=(0.8, 0.83, 0.87), collar=(0.82, 0.85, 0.89), tie=(0.42, 0.02, 0.03), strapbelt=BLACK, shoe=(0.02, 0.02, 0.022))
 REF = ('shirt', 'collar', 'tie', 'strapbelt', 'shoe')
 low, high = {}, {}
@@ -52,7 +52,11 @@ J = coords(low['jacket']); rim = {i for k, v in e.items() if v == 1 for i in k i
 def to_rim(p):
     a, d = seg[:, 0], seg[:, 1] - seg[:, 0]; t = np.clip(((p - a) * d).sum(1) / (d * d).sum(1), 0, 1); return np.sqrt((((a + t[:, None] * d) - p) ** 2).sum(1).min())
 at = low['jacket'].data.attributes.new('neck', 'FLOAT', 'POINT'); at.data.foreach_set('value', [to_rim(p) for p in J])
-for n in ('vest', 'belt', 'glove', 'sock', 'panel') + REF: low[n] = new_mesh(n, G[n], faces_of(G[n + '_f'])); high[n] = None
+for n in ('vest', 'belt', 'glove', 'sock', 'panel') + REF: low[n] = new_mesh(n, G[n], faces_of(G[n + '_f'])); high.setdefault(n)
+# giáp: hai đường may dọc ngực, hai đường bên sườn, một đường ngang trên bụng; cạnh rãnh có mũi chỉ
+hp = high['panel'] = new_mesh('panel_h', G['panel'], faces_of(G['panel_f'])); mod(hp, 'SUBSURF', levels=3, subdivision_type='SIMPLE'); p = coords(hp); th, y = np.arctan2(p[:, 0], p[:, 2]), p[:, 1]; r = np.hypot(p[:, 0], p[:, 2])
+line_x = np.min([np.abs(np.abs(th) - a - b * (y - 1.05)) * r for a, b in ((0.62, 0.25), (1.38, 0.0), (2.1, 0.0))], 0); line_y = np.where(np.abs(th) < 0.62 + 0.25 * (y - 1.05), np.abs(y - 1.135), 1); gap = np.minimum(line_x, line_y); run = np.where(line_x < line_y, y, th * r)
+c.set_coords(hp, p - normals(hp) * (0.0024 * np.exp(-(gap / 0.0026) ** 2) - 0.0012 * np.exp(-(((gap - 0.0075) / 0.0011) ** 2)) * (np.sin(run * 1100) > -0.3))[:, None])
 high['helmet'] = new_mesh('helmet_h', H['helmet']['v'], H['helmet']['f']); mod(high['helmet'], 'SMOOTH', iterations=3)
 def light(src, name, faces):
     o = bpy.data.objects.new(name, src.data.copy()); sc.collection.objects.link(o); mod(o, 'DECIMATE', ratio=faces / len(o.data.polygons)); return o
@@ -110,7 +114,7 @@ for n in names:
 
 
 def px(k): a = np.empty(SIZE * SIZE * 4, np.float32); img[k].pixels.foreach_get(a); return a.reshape(SIZE, SIZE, 4)
-ao = px('ao')[..., :3].mean(-1, keepdims=True); out = px('col').copy(); lin = 0.56 + 0.44 * np.clip(ao * 1.1, 0, 1)
+ao = px('ao')[..., :3].mean(-1, keepdims=True); out = px('col').copy(); lin = 0.42 + 0.58 * np.clip(ao * 1.1, 0, 1)
 out[..., :3] *= lin ** [0.92, 0.96, 1.0]; out[..., 3] = 1
 nrm = px('n').copy(); nrm[..., 3] = 1
 for k, a in (('cloth', out), ('cloth_n', nrm)):

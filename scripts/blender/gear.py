@@ -137,8 +137,8 @@ sock = finish(bm, 'sock'); q = c.coords(sock); q = q + normals(sock) * (0.0035 -
 q[:, 1] = np.maximum(q[:, 1], 0.0165); c.set_coords(sock, q); keep('sock', sock)
 
 # ---------- trọng tài: cổ áo, cà vạt, thắt lưng, giày ----------
-v0, f0 = A['v'][:len(A['v0'])], faces_of(A['f0']); shirt = c.new_mesh('shirt', v0, [q for q in f0 if (v0[q, 1] > 0.985).all()])
-bib = finish(piece(P, F, lambda p: 1.3 < p[1] < 1.545 and abs(p[0]) < 0.125 and p[2] > -0.09), 'bib'); q = c.coords(bib); c.set_coords(bib, q + normals(bib) * 0.006); keep('shirt', shirt, bib)
+v0, f0 = A['v'][:len(A['v0'])], faces_of(A['f0']); shirt = c.new_mesh('shirt', v0, [q for q in f0 if (v0[q, 1] > 0.998).all()])
+bib = finish(piece(P, F, lambda p: 1.3 < p[1] < 1.545 and abs(p[0]) < 0.125 and p[2] > -0.09), 'bib'); q = c.coords(bib); c.set_coords(bib, q + normals(bib) * 0.002); keep('shirt', shirt, bib)
 tree = BVHTree.FromPolygons([Vector(p) for p in A['v']], [q.tolist() for q in A['f'] if (np.abs(A['v'][q][:, 0]) < 0.24).all()])
 def flap(u, v):  # cổ áo gập
     th = 0.16 + (2 * np.pi - 0.32) * u; fr = np.exp(-((np.minimum(th, 2 * np.pi - th) / 0.75) ** 2)); r = 0.066 + 0.036 * v
@@ -150,7 +150,7 @@ tp, tf = grid(tie, 7, 40); tp = tp.reshape(40, 7, 3)
 for _ in range(4): tp[1:-1, :, 2] = tp[1:-1, :, 2] * 0.5 + (tp[:-2, :, 2] + tp[2:, :, 2]) * 0.25
 kn = lambda u, v: np.stack([(u - 0.5) * (0.046 - 0.02 * v), 1.512 - 0.036 * v, 0.002 + tp[0, 3, 2] + 0.011 * np.sqrt(np.clip(1 - (2 * u - 1) ** 2 * 0.9, 0, 1))], 1)
 keep('collar', slab('collar', *grid(flap, 41, 5), 0.0022, 0.0008, 1)); keep('tie', slab('tie', tp.reshape(-1, 3), tf, 0.0035, 0.0012, 2), slab('knot', *grid(kn, 9, 5), 0.004, 0.0015, 2))
-RB = np.array([np.hypot(*(cast(np.array([0, 1.015, 0.004]), np.array([np.sin(t), 0, np.cos(t)])) - [0, 1.015, 0.004])[[0, 2]]) for t in TH]); RB += 0.003
+RB = np.array([np.hypot(*(cast(np.array([0, 1.015, 0.004]), np.array([np.sin(t), 0, np.cos(t)])) - [0, 1.015, 0.004])[[0, 2]]) for t in TH]); RB += 0.007
 for _ in range(4): RB[:-1] = np.maximum(RB[:-1], (np.roll(RB[:-1], 1) + np.roll(RB[:-1], -1)) / 2)
 RB[-1] = RB[0]
 keep('strapbelt', beltwrap(0, 0, 0))

@@ -32,7 +32,7 @@ const POSE = {
 export class Medics {
   constructor(scene, store) {
     this.people = ['hong', 'chung'].map((who, i) => {
-      const o = new Official(scene, store, ['suit'], who, { roughness: 0.86, wrinkle: 0.25, color: 0x3fc4b8 });
+      const o = new Official(scene, store, ['suit'], who, { roughness: 0.86, wrinkle: 0.06, color: 0x3fc4b8 });
       this.gear(o);
       o.model.getObjectByName('hair_' + who).material.color.setHex(i ? 0x6b4a35 : 0x9a9a9a);
       return o;

@@ -77,7 +77,7 @@ q[:, 0] = np.where(np.abs(p[:, 0]) < 0.004, p[:, 0], np.where(side > 0, np.maxim
 c.set_coords(pants, q)
 if WHAT == 'pants':
     sub(pants, 1); low = pants.data.copy(); sub(pants, 1)
-    q = c.coords(pants); drape(pants, [body], np.maximum(smooth(0.99, 1.02, q[:, 1]), 0.7 * (1 - smooth(0.0, 0.05, edge_dist(pants))) * (q[:, 1] < 0.3)), 0.05, 1.2); save(pants, low)
+    q = c.coords(pants); drape(pants, [body], np.maximum(smooth(0.99, 1.02, q[:, 1]), 0.7 * (1 - smooth(0.0, 0.05, edge_dist(pants))) * (q[:, 1] < 0.3)), 0.085, 0.5); save(pants, low)
 
 # ---------- áo ----------
 bm = piece(P, F, lambda p: p[1] > 0.93 and p[1] < 1.62 and (abs(p[0]) > 0.24 or p[1] > 0.96))
@@ -115,10 +115,10 @@ q = p + n * (0.012 * smooth(1.0, 1.06, p[:, 1]) + 0.004)[:, None]
 up = (ax - K['LeftForeArm']) @ unit(D1 + D2) < 0
 arm = smooth(0.03, 0.11, (ax - K['LeftArm']) @ D1) * (ax[:, 0] > 0.19)
 sl = ax.copy()
-for sel, a, b, r0, r1 in ((up, K['LeftArm'], K['LeftForeArm'], 0.066, 0.059), (~up, K['LeftForeArm'], K['LeftHand'], 0.059, 0.052)):
+for sel, a, b, r0, r1 in ((up, K['LeftArm'], K['LeftForeArm'], 0.062, 0.056), (~up, K['LeftForeArm'], K['LeftHand'], 0.056, 0.051)):
     t, o, v = axis(ax[sel], a, b); r = np.linalg.norm(v, axis=1); sl[sel] = o + unit(v) * np.maximum(r + 0.012, r0 + (r1 - r0) * np.clip(t, 0, 1))[:, None]
 sl[:, 0] *= sg; q = q * (1 - arm[:, None]) + sl * arm[:, None]
 c.set_coords(jacket, q); even(jacket, 5600); low = jacket.data.copy(); sub(jacket, 1)
 q = c.coords(jacket)
 pin = (1 - smooth(0.014, 0.024, np.abs(q[:, 1] - 1.012))) * (np.abs(q[:, 0]) < 0.26)
-drape(jacket, [body, pants], pin, 0.05, 1.2); save(jacket, low)
+drape(jacket, [body, pants], pin, 0.085, 0.5); save(jacket, low)
