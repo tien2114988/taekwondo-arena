@@ -13,6 +13,14 @@ export const AI_PRESETS = {
   hard:   { label: 'Khó', tempo: 1, react: 0.13, dodge: 0.62, block: 0.35, counter: 0.85, attack: 0.8, combo: [0.6, 3], head: 0.4, spin: 0.26, feint: 0.18, think: [0.6, 1.4], sloppy: 0.03 },
 };
 
+const RUNGS = [[800, 'easy'], [1150, 'normal'], [1600, 'hard']]; // điểm xếp hạng ứng với từng mức
+/** Mức máy cùng trình với người có `pts` điểm: pha giữa hai mức gần nhất. */
+export function presetFor(pts) {
+  const i = pts < RUNGS[1][0] ? 0 : 1, [[p0, a], [p1, b]] = [RUNGS[i], RUNGS[i + 1]], k = Math.min(1, Math.max(0, (pts - p0) / (p1 - p0))), A = AI_PRESETS[a], B = AI_PRESETS[b];
+  const mix = (x, y) => (Array.isArray(x) ? x.map((v, j) => mix(v, y[j])) : x + (y - x) * k);
+  return Object.fromEntries(Object.keys(A).filter((n) => n !== 'label').map((n) => [n, mix(A[n], B[n])]));
+}
+
 export class AIController {
   constructor(fighter, difficulty = 'normal', rng = Math.random) {
     this.self = fighter;
@@ -20,10 +28,9 @@ export class AIController {
     this.setDifficulty(difficulty);
   }
 
+  /** @param {string|object} d tên mức, hoặc thông số từ presetFor */
   setDifficulty(d) {
-    if (!AI_PRESETS[d]) return;
-    this.difficulty = d;
-    this.cfg = AI_PRESETS[d];
+    this.cfg = AI_PRESETS[d] || d;
     this.reset();
   }
 

@@ -3,6 +3,7 @@ import { roundsWon } from '../combat/scoring.js';
 import { RULES } from '../combat/config.js';
 
 const SIDES = ['chung', 'hong'];
+const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`); // tên người chơi tự đặt
 const row = (s) => `<div class="sb-row ${s}"><span class="sb-name" data-name="${s}"></span><span class="sb-rounds" data-rounds="${s}"></span><b class="sb-pts" data-pts="${s}">0</b><span class="sb-gj" data-gj="${s}"></span><span class="sb-tag" data-tag="${s}"></span></div>`;
 /** Dòng thống kê hai bên, thanh dài theo tỉ lệ. */
 const bar = (label, a, b, text = (v) => v) => { const t = a + b || 1; return `<div class="st"><b>${text(a)}</b><span>${label}<i><u style="width:${(a / t) * 100}%"></u><u style="width:${(b / t) * 100}%"></u></i></span><b>${text(b)}</b></div>`; };
@@ -85,26 +86,26 @@ export class Hud {
   versus(n) {
     this.el.versus.hidden = !n;
     this.el.board.classList.toggle('off', !!n);
-    this.el.skip.hidden = !n;
-    if (n) this.el.versus.innerHTML = `<h3>${n.title}</h3>${SIDES.map((s) => `<div class="${s}"><b>${n[s][0]}</b><span>${n[s][1]}</span></div>`).join('')}`;
+    this.el.skip.hidden = !n || this.noSkip;
+    if (n) this.el.versus.innerHTML = `<h3>${n.title}</h3>${SIDES.map((s) => `<div class="${s}"><b>${esc(n[s][0])}</b><span>${n[s][1]}</span></div>`).join('')}`;
   }
   athlete(n, s) {
     this.el.athlete.hidden = !n;
     if (!n) return;
     this.el.versus.hidden = true;
     this.el.athlete.className = 'athlete ' + s;
-    this.el.athlete.innerHTML = `<b>${n[s][0]}</b><span>${n[s][1]}</span>`;
+    this.el.athlete.innerHTML = `<b>${esc(n[s][0])}</b><span>${n[s][1]}</span>`;
   }
   /** Thống kê lúc nghỉ giữa hiệp. */
   roundStats(r, w, secs) {
     const el = this.el.rstats;
     el.hidden = !r;
     this.el.board.classList.toggle('off', !!r);
-    this.el.skip.hidden = !r;
+    this.el.skip.hidden = !r || this.noSkip;
     clearInterval(this.timers.rest);
     if (!r) return;
     let left = secs;
-    el.innerHTML = `<h3>Hết hiệp ${r.index} · ${this.el.name[r.winner].textContent} thắng hiệp<small>${r.reason}</small></h3><div class="rs-score"><b class="chung">${r.scores.chung}</b><span>Tỉ số hiệp ${w.chung}–${w.hong}<em></em></span><b class="hong">${r.scores.hong}</b></div>${techRows(r.tech, r.gamjeom)}`;
+    el.innerHTML = `<h3>Hết hiệp ${r.index} · ${esc(this.el.name[r.winner].textContent)} thắng hiệp<small>${r.reason}</small></h3><div class="rs-score"><b class="chung">${r.scores.chung}</b><span>Tỉ số hiệp ${w.chung}–${w.hong}<em></em></span><b class="hong">${r.scores.hong}</b></div>${techRows(r.tech, r.gamjeom)}`;
     const tick = () => { el.querySelector('em').textContent = `Hiệp ${r.index + 1} sau ${Math.max(0, left--)} giây`; };
     tick();
     this.timers.rest = setInterval(tick, 1000);
@@ -130,6 +131,8 @@ export class Hud {
     this.root.appendChild(d);
   }
 
+  /** Đấu online: `side` là người cầm máy này, luôn hiện bên trái màn hình. */
+  online(side) { this.noSkip = !!side; this.el.hud.classList.toggle('flip', side === 'hong'); }
   names(title, a, b) { this.el.title.textContent = title; this.el.name.chung.textContent = a; this.el.name.hong.textContent = b; }
   show(b) { this.el.hud.classList.toggle('hidden', !b); if (!b) this.clear(); }
 }

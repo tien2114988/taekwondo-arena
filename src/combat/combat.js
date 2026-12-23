@@ -1,6 +1,6 @@
 import { CFG, RULES, reachOf } from './config.js';
 import { createMatch, awardHit, awardGamJeom, endRound, trackPassive, scoreFor, resetCombo, roundsWon, opponentOf } from './scoring.js';
-import { spheresOverlap } from './geometry.js';
+import { spheresOverlap, len } from './geometry.js';
 import { NO_INTENT } from '../fighters/fighterCore.js';
 import { sfx } from '../audio/sfx.js';
 
@@ -22,6 +22,7 @@ export class Combat {
     this.onEvent = onEvent;
     this.match = createMatch();
     this.phaseT = 0;
+    this.rng = Math.random; // đấu online thay bằng số do máy chủ phát, hai máy như nhau
   }
 
   /** Trận mới. `intro`: chờ màn vào sân xong mới gọi enterReady(). */
@@ -150,7 +151,7 @@ export class Combat {
    */
   halt(offences, sub = 'Dừng giờ') {
     const { chung, hong } = this.f, mid = [(chung.x + hong.x) / 2, (chung.z + hong.z) / 2];
-    const k = offences.length ? 0 : Math.min(1, 2 / (Math.hypot(...mid) || 1)); // chỉ tách ra thì đấu tiếp gần chỗ cũ
+    const k = offences.length ? 0 : Math.min(1, 2 / (len(mid[0], mid[1]) || 1)); // chỉ tách ra thì đấu tiếp gần chỗ cũ
     this.match.current.running = false;
     this.halted = { t: 0, offences, said: !offences.length };
     this.clinchT = 0;
@@ -287,7 +288,7 @@ export class Combat {
     att.extraRec = CFG.whiffExtra;
     sfx.whoosh();
     const contactAt = att.clock - att.move.active, lead = contactAt - def.lastBackStep.t;
-    const wouldHit = Math.hypot(def.lastBackStep.x - att.x, def.lastBackStep.z - att.z) <= reachOf(att.move) + 0.05;
+    const wouldHit = len(def.lastBackStep.x - att.x, def.lastBackStep.z - att.z) <= reachOf(att.move) + 0.05;
     const dodged = lead > -0.03 && lead < 0.5 && wouldHit;
     if (dodged) {
       const perfect = lead <= CFG.perfectWindow, st = this.match.stats[def.side];
@@ -316,7 +317,7 @@ export class Combat {
   }
 
   endRound() {
-    const m = this.match, n = m.round, res = endRound(m), r = m.rounds[n - 1], w = roundsWon(m);
+    const m = this.match, n = m.round, res = endRound(m, this.rng), r = m.rounds[n - 1], w = roundsWon(m);
     this.count = this.halted = null;
     this.toMarks(0, 0);
     sfx.whistle();

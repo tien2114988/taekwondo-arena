@@ -21,3 +21,4 @@ research/wt*.txt
 # kết quả trung gian của Blender, dựng lại bằng scripts/blender/build.sh
 raw/blender/
 __pycache__/
+.wrangler/

@@ -5,6 +5,8 @@ import { techRows } from './hud.js';
 import { MOVES, RULES } from '../combat/config.js';
 import { LESSONS } from '../ai/training.js';
 import { settings, setSetting } from '../core/settings.js';
+import { SERVER } from '../net/online.js';
+import { LOBBY_SCREENS } from './lobby.js';
 
 const kbd = (s) => s.split(' ').map((k) => (k === '…' ? k : `<kbd>${k}</kbd>`)).join('');
 const row = (...c) => `<tr>${c.map((x) => `<td>${x}</td>`).join('')}</tr>`;
@@ -14,14 +16,14 @@ const seg = (key, opts) => `<div class="seg" data-set="${key}">${opts.map(([v, l
 const range = (id, min, max, unit) => `<input type="range" id="${id}" min="${min}" max="${max}" aria-label="${id}"><output data-out="${id}" data-unit="${unit}"></output>`;
 
 export class Menu {
-  /** @param {HTMLElement} root  @param {{onStart:(mode:object)=>void, onResume:()=>void, onMenu:()=>void}} cb */
+  /** @param {HTMLElement} root  @param {{onStart:(mode:object)=>void, onResume:()=>void, onMenu:()=>void, onAct:(act:string, data:object)=>boolean}} cb */
   constructor(root, cb) {
     this.cb = cb;
     this.mode = { type: 'ai', difficulty: 'normal' };
     const screen = (id, html, cls = '') => `<section class="screen ${cls} hidden" id="menu-${id}">${html}</section>`;
     root.insertAdjacentHTML('beforeend', [
-      screen('main', `<h1>Đấu Trường <br>Taekwondo</h1><p class="tag">Giữ nhịp. Lùi nhịp. Phản đòn.</p>
-        <nav>${btn('diff', 'Đấu với máy', 'primary')}${btn('train', 'Tập luyện')}<div class="pair">${btn('help', 'Hướng dẫn', 'ghost')}${btn('settings', 'Cài đặt', 'ghost')}</div></nav>`, 'home'),
+      screen('main', `<h1>Taekwondo <br>Tournament</h1><p class="tag">Giữ nhịp. Lùi nhịp. Phản đòn.</p>
+        <nav>${SERVER ? btn('online', 'Đấu online', 'primary') : ''}${btn('diff', 'Đấu với máy', SERVER ? '' : 'primary')}${btn('train', 'Tập luyện')}<div class="pair">${btn('help', 'Hướng dẫn', 'ghost')}${btn('settings', 'Cài đặt', 'ghost')}</div></nav>`, 'home'),
       screen('diff', `<h2>Chọn đối thủ</h2><nav>
         <button class="btn" data-diff="easy">Dễ<small>Máy ra đòn chậm, hiện vòng nhịp dưới chân</small></button>
         <button class="btn primary" data-diff="normal">Trung bình<small>Ra đòn dồn dập, đá hụt là bị trả đòn</small></button>
@@ -53,7 +55,8 @@ export class Menu {
         <span>Độ rõ nút</span><div>${range('btnOpacity', 20, 100, '%')}</div>
         <span>Rung</span>${seg('vibrate', [[true, 'Bật'], [false, 'Tắt']])}</div>${back}</div>`),
       screen('pause', `<h2>Tạm dừng</h2><nav>${btn('resume', 'Tiếp tục', 'primary')}${btn('restart', 'Chơi lại')}${btn('quit', 'Về menu', 'ghost')}</nav>`),
-      screen('result', `<div class="panel result" data-allow-scroll><h2 id="res-title"></h2><p id="res-reason"></p><div class="final"><b class="chung"></b><i></i><b class="hong"></b></div><div id="res-stats"></div><div class="pair">${btn('restart', 'Đấu lại', 'primary')}${btn('quit', 'Về menu', 'ghost')}</div></div>`),
+      screen('result', `<div class="panel result" data-allow-scroll><h2 id="res-title"></h2><p id="res-reason"></p><p id="res-pts" hidden></p><div class="final"><b class="chung"></b><i></i><b class="hong"></b></div><div id="res-stats"></div><div class="pair">${btn('restart', 'Đấu lại', 'primary')}${btn('quit', 'Về menu', 'ghost')}</div></div>`),
+      ...LOBBY_SCREENS.map((s) => screen(...s)),
       screen('passed', `<h2>Hoàn thành bài tập</h2><nav>${btn('next', 'Bài tiếp theo', 'primary')}${btn('restart', 'Tập lại')}${btn('quit', 'Về menu', 'ghost')}</nav>`),
     ].join(''));
     this.root = root;
@@ -63,6 +66,7 @@ export class Menu {
   }
 
   show(name) {
+    this.current = name;
     for (const k in this.screens) this.screens[k].classList.toggle('hidden', k !== name);
     if (name === 'train') this.root.querySelectorAll('[data-lesson]').forEach((b, i) => { b.querySelector('em').textContent = settings.lessons.includes(i) ? 'Đạt' : ''; });
     if (name) this.screens[name].querySelector('.primary, .btn')?.focus({ preventScroll: true });
@@ -81,6 +85,10 @@ export class Menu {
       setSetting(key, JSON.parse(/^[\d]|^(true|false)$/.test(b.dataset.v) ? b.dataset.v : `"${b.dataset.v}"`));
       return this.syncSettings();
     }
+    this.act(act, b.dataset);
+  }
+  act(act, data) {
+    if (this.cb.onAct(act, data)) return;
     if (act === 'restart') return this.start(this.mode);
     if (act === 'next') return this.start({ type: 'train', lesson: this.mode.lesson + 1 });
     if (act === 'resume') { this.show(null); return this.cb.onResume(); }
@@ -105,10 +113,13 @@ export class Menu {
 
   passed(i) { this.show('passed'); this.screens.passed.querySelector('[data-act="next"]').hidden = i + 1 >= LESSONS.length; }
 
-  result(match) {
+  /** @param {{side:string, room:boolean}|null} net trận online: mình là bên nào, có đang trong phòng không */
+  result(match, net = null) {
     const t = roundsWon(match), g = (s) => match.rounds.reduce((n, x) => n + x.gamjeom[s], 0), r = this.screens.result, st = match.stats;
-    r.querySelector('#res-title').textContent = match.winner === 'chung' ? 'Bạn thắng' : 'Bạn thua';
+    r.querySelector('#res-title').textContent = match.winner === (net?.side || 'chung') ? 'Bạn thắng' : 'Bạn thua';
+    this.resultButtons(net);
     r.querySelector('#res-reason').textContent = match.rounds.at(-1).reason;
+    r.querySelector('.final').hidden = false;
     r.querySelector('.final .chung').textContent = t.chung;
     r.querySelector('.final .hong').textContent = t.hong;
     // cộng thông số các hiệp
@@ -116,6 +127,25 @@ export class Menu {
     const line = (l, a, b) => `<div class="st"><b>${a}</b><span>${l}</span><b>${b}</b></div>`;
     r.querySelector('#res-stats').innerHTML = match.rounds.map((x) => line(`Hiệp ${x.index}`, x.scores.chung, x.scores.hong)).join('') + techRows({ chung: sum('chung'), hong: sum('hong') }, { chung: g('chung'), hong: g('hong') })
       + line('Né đòn (hoàn hảo)', ...['chung', 'hong'].map((s) => `${st[s].dodges} (${st[s].perfects})`)) + line('Phản đòn', st.chung.counters, st.hong.counters) + line('Đỡ được', st.chung.blocked, st.hong.blocked);
+    this.show('result');
+  }
+
+  resultButtons(net) {
+    const b = this.screens.result.querySelector('.pair .btn');
+    b.dataset.act = !net ? 'restart' : net.room ? 'backroom' : 'find';
+    b.textContent = !net ? 'Đấu lại' : net.room ? 'Về phòng' : 'Tìm trận mới';
+    this.points(net && (net.room ? '' : 'Đang tính điểm…'));
+  }
+  /** Dòng điểm xếp hạng trên màn kết quả. */
+  points(text) { const p = this.screens.result.querySelector('#res-pts'); p.hidden = !text; p.textContent = text || ''; }
+  /** Trận online dừng giữa chừng: không có bảng thống kê. */
+  stopped(title, reason, net) {
+    const r = this.screens.result;
+    r.querySelector('#res-title').textContent = title;
+    r.querySelector('#res-reason').textContent = reason;
+    r.querySelector('.final').hidden = true;
+    r.querySelector('#res-stats').replaceChildren();
+    this.resultButtons(net);
     this.show('result');
   }
 }

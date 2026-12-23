@@ -1,0 +1,93 @@
+import { describe, it, expect } from 'vitest';
+import { Lockstep, pack, unpack, stateHash, TICK } from '../src/net/lockstep.js';
+import { bout, DT } from './helpers.js';
+import { BUTTONS } from '../src/combat/config.js';
+import { FLOOR, change, cleanCode, cleanName, roomCode, verdict } from '../server/rules.js';
+
+const seeded = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+
+/** Hai máy đấu qua mạng giả: trễ `lag` ms, lắc `jitter` ms, mất `loss` phần gói. fps khác nhau. */
+function network({ lag, jitter, loss, seconds, fps = [60, 60], cut = () => false }) {
+  let time = 0;
+  const r = seeded(7), wire = [], now = () => time;
+  const side = (n) => {
+    const b = bout(2.4), press = seeded(n + 1);
+    const p = { b, log: [], held: { axis: 0, side: 0, step: 0, block: false, attack: null, head: false }, next: 0, stall: 0 };
+    p.net = new Lockstep({ now, send: (x) => { if (r() >= loss && !cut(time)) wire.push({ at: time + lag + r() * jitter, to: 1 - n, x: x.slice().buffer }); } });
+    p.frame = () => {
+      const it = { ...p.held };
+      const calm = time - (p.pressed ?? -99) > 90; // không ai bấm hai nút trong 90 ms
+      if (calm && press() < 0.05) it.attack = BUTTONS[Math.floor(press() * 7)]; else if (calm && press() < 0.03) it.step = press() < 0.5 ? 1 : -1;
+      if (press() < 0.04) p.held = { ...p.held, axis: Math.floor(press() * 3) - 1, side: Math.floor(press() * 3) - 1, block: press() < 0.15 };
+      if (it.attack || it.step) p.pressed = time;
+      if (it.attack) p.sent = (p.sent || 0) + 1;
+      const t0 = p.net.tick;
+      p.net.update(1 / fps[n], it, (mine, theirs) => {
+        if (mine.attack) p.used = (p.used || 0) + 1;
+        b.combat.update(DT, n ? { chung: theirs, hong: mine } : { chung: mine, hong: theirs });
+      }, () => stateHash(b.combat));
+      if (!p.net.odd) p.log[p.net.tick] = stateHash(b.combat);
+      if (p.net.tick === t0) p.stall++;
+    };
+    return p;
+  };
+  const P = [side(0), side(1)];
+  while (time < seconds * 1000) {
+    time += 1;
+    for (let i = wire.length - 1; i >= 0; i--) if (wire[i].at <= time) { const [w] = wire.splice(i, 1); P[w.to].net.receive(w.x); }
+    P.forEach((p, i) => { if (time >= p.next) { p.next += 1000 / fps[i]; p.frame(); } });
+  }
+  return P;
+}
+const same = ([a, b]) => { let n = 0; a.log.forEach((h, t) => { if (b.log[t] !== undefined) { n++; expect(b.log[t], `nhịp ${t}`).toBe(h); } }); return n; };
+
+describe('đấu online khoá bước', () => {
+  it('nén nút bấm không mất gì, giá trị lạ vẫn hợp lệ', () => {
+    for (const attack of [null, ...BUTTONS]) for (const axis of [-1, 0, 1]) { const i = { axis, side: axis, step: axis, block: true, head: !axis, attack }; expect(unpack(pack(i))).toEqual(i); }
+    for (let v = 0; v < 65536; v += 7) { const i = unpack(v); expect(Math.abs(i.axis) <= 1 && Math.abs(i.side) <= 1 && Math.abs(i.step) <= 1 && (i.attack === null || BUTTONS.includes(i.attack))).toBe(true); }
+  });
+  it('mạng tốt: hai máy ra cùng một trận, gần như không khựng', () => {
+    const P = network({ lag: 15, jitter: 6, loss: 0, seconds: 40 });
+    expect(same(P)).toBeGreaterThan(40);
+    for (const p of P) { expect(p.net.desync).toBe(false); expect(p.net.tick).toBeGreaterThan(38 / TICK); expect(p.net.delay).toBeLessThanOrEqual(4); expect(p.stall).toBeLessThan(40); }
+    expect(P[0].b.events.filter((e) => e.type === 'hit').length).toBeGreaterThan(3);
+  });
+  it('mạng xấu (trễ 90ms, lắc 60ms, mất 15% gói), máy 144Hz gặp máy 30Hz: vẫn khớp', () => {
+    const P = network({ lag: 90, jitter: 60, loss: 0.15, seconds: 40, fps: [144, 30] });
+    expect(same(P)).toBeGreaterThan(30);
+    for (const p of P) { expect(p.net.desync).toBe(false); expect(p.net.tick).toBeGreaterThan(33 / TICK); expect(p.sent - p.used).toBeLessThan(6); }
+  });
+  it('đứt mạng 2 giây rồi có lại: đứng chờ rồi đấu tiếp, không lệch', () => {
+    const P = network({ lag: 30, jitter: 10, loss: 0, seconds: 20, cut: (t) => t > 8000 && t < 10000 });
+    expect(same(P)).toBeGreaterThan(15);
+    expect(Math.abs(P[0].net.tick - P[1].net.tick)).toBeLessThan(20);
+    expect(P[0].net.tick).toBeGreaterThan(16 / TICK);
+  });
+  it('phát hiện khi hai máy tính ra khác nhau; bỏ gói rác', () => {
+    const [a, b] = network({ lag: 10, jitter: 0, loss: 0, seconds: 3 });
+    const t = a.net.tick;
+    for (const n of [0, 5, 31, 33, 4000]) a.net.receive(new ArrayBuffer(n));
+    const junk = new Uint8Array(40).fill(255); a.net.receive(junk.buffer);
+    expect(a.net.tick).toBe(t); expect(a.net.desync).toBe(false);
+    b.net.myHash = [60, 1]; b.net.send = (x) => a.net.receive(x.slice().buffer); b.net.flush();
+    expect(a.net.desync).toBe(true);
+  });
+});
+
+describe('máy chủ: điểm, tên, xử kết quả', () => {
+  it('thắng người mạnh hơn được nhiều hơn; đấu máy được nửa; không tụt dưới sàn', () => {
+    expect([change(1000, 1000, true), change(1000, 1000, false), change(1000, 1000, true, true)]).toEqual([16, -16, 8]);
+    expect(change(1000, 1300, true)).toBeGreaterThan(25); expect(change(1300, 1000, true)).toBeLessThan(7);
+    expect(change(2500, 1000, true)).toBe(1); expect(change(FLOOR, FLOOR, false)).toBe(0);
+  });
+  it('tên và mã phòng', () => {
+    expect(cleanName('  Bảo\u200b   Tiên\n ')).toBe('Bảo Tiên'); expect(cleanName('a')).toBe(null); expect(cleanName(null)).toBe(null); expect([...cleanName('x'.repeat(40))].length).toBe(16);
+    for (let i = 0; i < 50; i++) expect(cleanCode(roomCode())).not.toBe(null);
+    expect(cleanCode(' ab-c2d ')).toBe('ABC2D'); expect(cleanCode('ABC')).toBe(null);
+  });
+  it('hai bên báo giống nhau thì tính; cãi nhau thì huỷ; gian báo sớm thì tin bên kia', () => {
+    expect(verdict({ ra: 'a', rb: 'a' })).toBe('a'); expect(verdict({ ra: 'a', rb: 'b' })).toBe('void');
+    expect(verdict({ ra: 'a', rb: 'b', first: 'a', early: 1 })).toBe('b');
+    expect(verdict({ ra: 'a' })).toBe(null); expect(verdict({ ra: 'a', timeout: true })).toBe('a'); expect(verdict({ ra: 'a', early: 1, timeout: true })).toBe('void'); expect(verdict({ timeout: true })).toBe('void');
+  });
+});

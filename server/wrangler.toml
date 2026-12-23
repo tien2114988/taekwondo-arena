@@ -1,0 +1,19 @@
+name = "taekwondo-arena"
+main = "worker.js"
+compatibility_date = "2026-05-01"
+
+[dev]
+port = 5190
+ip = "127.0.0.1"
+
+[vars]
+# trang được phép nối vào, cách nhau bằng dấu cách
+ORIGINS = "https://tien2114988.github.io http://127.0.0.1:5173 http://localhost:5173 http://127.0.0.1:4173"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Lobby"]

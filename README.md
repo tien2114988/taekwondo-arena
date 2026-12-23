@@ -1,4 +1,4 @@
-# 🥋 Đấu Trường Taekwondo 3D
+# 🥋 Taekwondo Tournament
 
 Game đối kháng Taekwondo 3D trên trình duyệt, ưu tiên điện thoại cầm ngang. Three.js + Vite, JS thuần, chơi offline được (PWA).
 Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phản đòn**.
@@ -7,6 +7,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 
 ## Có gì
 
+- **Đấu online**: nhập tên là chơi, tự ghép trận (quá 5 giây chưa có ai thì gặp máy cùng trình), tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm.
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
 - 7 nút đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, đấm, áp sát/đẩy, xoay 360; áp sát thì có đá tạt.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
@@ -44,6 +45,9 @@ npm run dev                 # http://127.0.0.1:5173/
 npm run dev -- --host       # mở thêm cho điện thoại cùng Wi-Fi
 npm test
 npm run build && npm run preview
+npx wrangler dev -c server/wrangler.toml    # máy chủ đấu online, cổng 5190
+node --experimental-websocket server/try.mjs # thử máy chủ
+npx wrangler deploy -c server/wrangler.toml  # đưa máy chủ lên; địa chỉ của nó nằm trong .env.production
 ```
 
 ## Cấu trúc
@@ -55,8 +59,10 @@ src/
   fighters/  fighterCore (logic, không đồ hoạ), poses + rig (dáng, IK), face (khuôn mặt, tóc), fighter (hiển thị)
   ai/        aiController (3 mức), training (8 bài tập)
   input/     keyboard (+ tay cầm), touch
-  ui/        hud, menu, shell (xoay ngang, PWA)
+  net/       lockstep (hai máy cùng chạy một trận), online (WebSocket + WebRTC)
+  ui/        hud, menu, lobby (đấu online), shell (xoay ngang, PWA)
   audio/     sfx (tổng hợp Web Audio)
+server/      máy chủ ghép trận, phòng, xếp hạng (Cloudflare Worker + Durable Object); rules.js tính điểm
 scripts/     dựng lại nhân vật: blender/build.sh (người, võ phục, giáp, ảnh bề mặt bằng Blender), model.mjs (khớp, trọng số da), build-character.mjs (gắn xương, xuất GLB), bake-motion.mjs (mocap → motion.json), video/ (quay video demo)
 ```
 

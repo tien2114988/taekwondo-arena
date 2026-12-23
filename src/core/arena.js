@@ -125,7 +125,7 @@ export class Arena {
       g.fillStyle = b; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 16; i++) { g.fillStyle = ['#6151da', '#38299f', '#1d1562'][i % 3]; g.beginPath(); g.arc(i * 128 + 64, i % 2 ? 0 : h, 64, 0, 7); g.fill(); }
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e9e6ff'; g.font = '800 66px "Avenir Next Condensed","Arial Narrow",sans-serif';
-      ['TAEKWONDO', 'ĐẤU TRƯỜNG', 'TAEKWONDO', '태권도'].forEach((t, i) => g.fillText(t, (i + 0.5) * (w / 4), h / 2 + 4));
+      ['TAEKWONDO', 'TOURNAMENT', 'TAEKWONDO', '태권도'].forEach((t, i) => g.fillText(t, (i + 0.5) * (w / 4), h / 2 + 4));
     });
     led.wrapS = THREE.RepeatWrapping;
     const mat = new THREE.MeshBasicMaterial({ map: led, color: 0x9a98b4 });

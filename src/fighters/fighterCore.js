@@ -7,11 +7,11 @@
  * state: idle | step | attack | block | hit | down | getup | win | lose | act (dáng nghi thức, xem `act`)
  */
 import { CFG, MOVES, RULES, moveFor, reachOf } from '../combat/config.js';
-import { roomTo, outBy } from '../combat/geometry.js';
+import { roomTo, outBy, len } from '../combat/geometry.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-const spring = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u); // đạp sàn: tăng tốc nhanh nhưng không tức thì, rồi hãm dần
+const spring = (u) => 1 - (1 - u) * (1 - u) * (1 - u) * (1 + 3 * u); // đạp sàn: tăng tốc nhanh nhưng không tức thì, rồi hãm dần
 
 export const NO_INTENT = Object.freeze({ axis: 0, side: 0, step: 0, block: false, attack: null, head: false });
 
@@ -77,7 +77,7 @@ export class FighterCore {
   get roomBehind() { return Math.max(0, roomTo(this.x, this.z, -this.fx, -this.fz) - CFG.foot); }
   /** Có bàn chân nào chạm ra ngoài vạch không. */
   get outside() { const k = CFG.foot; return Math.max(outBy(this.x + this.fx * k, this.z + this.fz * k), outBy(this.x - this.fx * k, this.z - this.fz * k)) > 0; }
-  gapTo(o) { return Math.hypot(o.x - this.x, o.z - this.z); }
+  gapTo(o) { return len(o.x - this.x, o.z - this.z); }
   /** Tiến d mét về phía trước (âm = lùi), l mét sang ngang (dương = vào sâu trong màn hình). */
   go(d, l = 0) { const k = l * this.facing; this.x += this.fx * d + this.fz * k; this.z += this.fz * d - this.fx * k; }
   face(o) { const d = this.gapTo(o); if (d > 1e-3) { this.fx = (o.x - this.x) / d; this.fz = (o.z - this.z) / d; } }
@@ -289,11 +289,11 @@ export class FighterCore {
 
   /** Trọng tài dừng trận: bỏ đòn đang bấm, đi về vị trí. */
   toMark(dt) {
-    const dx = this.mark.x - this.x, dz = this.mark.z - this.z, d = Math.hypot(dx, dz), k = Math.min(1, (CFG.markSpeed * dt) / (d || 1));
+    const dx = this.mark.x - this.x, dz = this.mark.z - this.z, d = len(dx, dz), k = Math.min(1, (CFG.markSpeed * dt) / (d || 1));
     this.x += dx * k;
     this.z += dz * k;
   }
-  get onMark() { return !this.mark || (this.canAct && Math.hypot(this.mark.x - this.x, this.mark.z - this.z) < 0.02); }
+  get onMark() { return !this.mark || (this.canAct && len(this.mark.x - this.x, this.mark.z - this.z) < 0.02); }
 
   celebrate(win) { this.move = null; this.queued = null; this.to(win ? 'win' : 'lose'); }
 }

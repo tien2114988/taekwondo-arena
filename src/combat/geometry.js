@@ -19,6 +19,9 @@ export const OCTAGON = (() => {
   return { half, cut: a, points: pts.map(([x, z]) => ({ x, z })) };
 })();
 
+/** Độ dài véc tơ. Không dùng Math.hypot / ** trong lõi trận: mỗi trình duyệt làm tròn một kiểu, đấu online sẽ lệch nhau. */
+export const len = (x, z) => Math.sqrt(x * x + z * z);
+
 /* ---------------- Va chạm hình cầu ---------------- */
 
 /** Hai hình cầu có giao nhau không. */
