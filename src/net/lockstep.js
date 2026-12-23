@@ -39,6 +39,7 @@ export class Lockstep {
     this.peer = { tick: 0, at: now(), stamp: 0 };
     this.lastAt = now();           // lần cuối nghe được máy kia
     this.heard = false;
+    this.deaf = Infinity;          // máy kia không nghe thấy mình đã bao nhiêu ms (theo gói mới nhất của họ)
     this.easeAt = 0;
     this.hashes = new Map(); this.theirHash = [0, 0]; this.myHash = [0, 0];
     this.desync = false;
@@ -87,7 +88,7 @@ export class Lockstep {
     this.lastAt = now;
     this.acked = Math.max(this.acked, have);
     for (let i = this.theirs.length - from; i < (buf.byteLength - HEAD) / 2; i++) this.theirs.push(v.getUint16(HEAD + i * 2));
-    if (tick >= this.peer.tick) this.peer = { tick, at: now, stamp };
+    if (tick >= this.peer.tick) { this.peer = { tick, at: now, stamp }; this.deaf = echo ? held : Infinity; }
     if (hTick) { this.theirHash = [hTick, h]; this.compare(); }
     if (echo) this.measure(((now >>> 0) - echo) - held, now);
   }

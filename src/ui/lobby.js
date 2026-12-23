@@ -34,7 +34,7 @@ export class Lobby {
     this.room = null; // tình trạng phòng
     const $ = (this.$ = (s) => document.getElementById('on-' + s));
     $('name').value = settings.name;
-    for (const [id, act] of [['name', 'find'], ['code', 'join']]) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.menu.act(act); } });
+    for (const [id, act] of [['name', 'find'], ['code', 'join']]) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.menu.act(this.$('code').value.trim() ? 'join' : act); } }); // có mã phòng sẵn (mở từ link mời) thì vào phòng
     const code = new URLSearchParams(location.search).get('phong');
     if (code) { // mở từ link mời
       history.replaceState(null, '', location.pathname);

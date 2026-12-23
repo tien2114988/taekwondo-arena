@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { Lockstep, pack, unpack, stateHash, TICK } from '../src/net/lockstep.js';
 import { bout, DT } from './helpers.js';
 import { BUTTONS } from '../src/combat/config.js';
@@ -90,4 +90,27 @@ describe('máy chủ: điểm, tên, xử kết quả', () => {
     expect(verdict({ ra: 'a', rb: 'b', first: 'a', early: 1 })).toBe('b');
     expect(verdict({ ra: 'a' })).toBe(null); expect(verdict({ ra: 'a', timeout: true })).toBe('a'); expect(verdict({ ra: 'a', early: 1, timeout: true })).toBe('void'); expect(verdict({ timeout: true })).toBe('void');
   });
+});
+
+it('đường thẳng chết một chiều thì nút vẫn tới máy kia qua máy chủ', async () => {
+  const had = globalThis.WebSocket;
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'setTimeout'] });
+  globalThis.WebSocket = { OPEN: 1 };
+  try {
+    const { Online } = await import('../src/net/online.js');
+    let cut = false, relayed = 0;
+    const P = [0, 1].map(() => { const o = new Online({}); o.stop(); o.relayAt = 0; o.net = new Lockstep({ send: (b) => o.send(b) }); return o; });
+    P.forEach((o, n) => {
+      const to = P[1 - n];
+      o.dc = { readyState: 'open', send: (b) => { if (n === 0 && cut) return; to.direct = performance.now(); to.net.receive(b.slice().buffer); } };
+      o.ws = { readyState: 1, send: (b) => { relayed++; to.net.receive(b.slice().buffer); } };
+    });
+    const run = (s) => { for (let i = 0; i < s * 60; i++) { for (const o of P) o.net.update(1 / 60, { axis: 0, side: 0, step: 0, block: false, head: false, attack: null }, () => {}, () => 1); vi.advanceTimersByTime(1000 / 60); } };
+    run(3); relayed = 0; run(3);
+    expect(relayed).toBe(0); // thông hai chiều: không tốn máy chủ
+    cut = true; run(1);
+    const at = P[1].net.tick; run(5);
+    expect(P[1].net.tick - at).toBeGreaterThan(280);
+    expect(P[1].net.silent).toBeLessThan(200);
+  } finally { vi.useRealTimers(); globalThis.WebSocket = had; }
 });

@@ -44,6 +44,7 @@ export class Online {
     this.stop();
     this.match = id;
     this.relayAt = 0;
+    this.oneWay = false;
     this.net = new Lockstep({ send: (b) => this.send(b) });
     try {
       const pc = (this.pc = new RTCPeerConnection({ iceServers: ICE }));
@@ -67,11 +68,16 @@ export class Online {
     }).catch(() => { /* không nối thẳng được thì vẫn còn đường qua máy chủ */ });
   }
 
-  /** Đi thẳng nếu đường thẳng đang thông (vừa nghe được máy kia qua đó), không thì qua máy chủ, tối đa 30 gói/giây. */
+  /**
+   * Đi thẳng nếu đường thẳng đang thông cả hai chiều, không thì gửi thêm qua máy chủ, tối đa 30 gói/giây.
+   * Đường thẳng có thể chết một chiều: mình vẫn nghe mà máy kia điếc. Đã bị một lần thì gửi cả hai đường tới hết trận.
+   */
   send(b) {
     const now = performance.now(), dc = this.dc?.readyState === 'open';
     if (dc) try { this.dc.send(b); } catch { /* nghẽn: gói sau bù */ }
-    if ((dc && now - this.direct < 500) || now - this.relayAt < 30 || !this.open) return;
+    const heard = dc && now - this.direct < 500, deaf = this.net?.deaf ?? Infinity;
+    if (heard && deaf > 400 && deaf < Infinity) this.oneWay = true;
+    if ((heard && deaf < Infinity && !this.oneWay) || now - this.relayAt < 30 || !this.open) return;
     this.relayAt = now;
     this.ws.send(b);
   }
