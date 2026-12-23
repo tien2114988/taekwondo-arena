@@ -11,6 +11,7 @@ for (const [s, k] of [['Left', 1], ['Right', -1]]) Object.assign(J, {
 });
 export const K = structuredClone(J);
 export const D1 = norm([0.64, -0.77, 0.02]), D2 = norm([0.52, -0.84, 0.16]); // hướng bắp tay, cẳng tay trái
+const ARMPIT = norm([D1[1], -D1[0], 0]); // vuông góc bắp tay, chỉ vào sườn
 const L1 = 0.283, L2 = 0.256;
 const LEGD = norm([0.1, -1, 0]);
 {
@@ -32,10 +33,12 @@ export function armW(p) {
 const legW = (p, s) => chain(-p[1], [[s + 'UpLeg', -9, 1], [s + 'Leg', -K.LeftLeg[1], 0.065], [s + 'Foot', -K.LeftFoot[1], 0.025]]);
 export const torsoW = (p) => spineW(p[1]);
 export function jacketW(p) {
-  const q = abs(p), t = dot(sub(q, K.LeftArm), D1), s = S(p);
+  const q = abs(p), a = sub(q, K.LeftArm), t = dot(a, D1), s = S(p);
+  // lệch khỏi trục tay về phía sườn: tay áo < 0.12, sườn áo > 0.17; thiếu bước này thì giơ tay là kéo theo cả sườn áo
+  const side = dot(a, ARMPIT), far = 0.1 * smooth(0.3, 0.42, t), sleeve = 1 - smooth(0.07 + 0.05 * smooth(0.12, 0.2, t) + far, 0.19 + far, side);
   let w = torsoW(p);
   if (p[1] > 1.2) w = blend(w, { [s + 'Shoulder']: 1 }, 0.5 * smooth(0.07, 0.16, q[0]) * smooth(1.36, 1.44, p[1]));
-  return blend(w, armW(p), smooth(-0.045, 0.085, t) * smooth(0.13, 0.19, q[0]));
+  return blend(w, armW(p), smooth(-0.045, 0.085, t) * smooth(0.13, 0.19, q[0]) * sleeve);
 }
 export function pantsW(p) {
   const l = blend(legW(p, 'Right'), legW(p, 'Left'), smooth(-0.03, 0.03, p[0]));

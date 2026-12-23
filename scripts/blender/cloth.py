@@ -41,7 +41,7 @@ def tuck(v, f):
 
 for n in ('jacket', 'pants'):
     d = np.load(os.path.join(c.OUT, n + '.npz')); f0 = faces_of(d['f0']); vh = d['v'] if n == 'pants' else press(d['v']); vl = vh[:len(d['v0'])]
-    if n == 'jacket': u = under(vl); w = np.array([min(u[q]) for q in f0]); f0 = [q for q, k in zip(f0, w) if k < 0.98]  # khuất hẳn dưới giáp thì bỏ
+    if n == 'jacket': u = np.minimum(under(vl), under(vl + [0, 0.05, 0])); w = np.array([min(u[q]) for q in f0]); f0 = [q for q, k in zip(f0, w) if k < 0.98]  # khuất hẳn dưới giáp thì bỏ, chừa 5 cm sát mép cho lúc giơ tay
     else: f0 = [q for q in f0 if vl[q, 1].min() < 0.985]; vh = tuck(vh, d['f']); vl = vh[:len(vl)]
     low[n] = new_mesh(n, vl, f0); high[n] = new_mesh(n + '_h', vh, d['f']); mod(high[n], 'SUBSURF', levels=1)
 e = {}

@@ -56,14 +56,27 @@ const W = {
   head, hand: armW, foot: footW, eyes: head, brows: head, lashes: head, hair: head,
 };
 const mixW = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k] * (1 - t); for (const k in b) o[k] = (o[k] || 0) + b[k] * t; return o; };
+/** Trọng số từng đỉnh; quanh nách thì san đều theo lưới để giơ tay không gãy khúc. */
+function weights(kind, m) {
+  let w = m.p.map((q, i) => W[m.tag?.[i] ?? kind](q));
+  if (kind !== 'jacket') return w; // sơ mi có nếp gấp trong nách, san là lòi ra ngoài
+  const id = new Map(), key = m.p.map((q) => { const k = q.map((v) => v.toFixed(5)).join(); if (!id.has(k)) id.set(k, id.size); return id.get(k); }), near = [...id].map(() => new Set()), at = []; // đỉnh trùng chỗ (đường cắt UV) tính là một
+  key.forEach((k, i) => { at[k] = i; });
+  for (const t of m.f) for (let e = 0; e < 3; e++) { const a = key[t[e]], b = key[t[(e + 1) % 3]]; near[a].add(b); near[b].add(a); }
+  const pit = at.map((i) => { const [x, y] = m.p[i]; return smooth(0.08, 0.13, Math.abs(x)) * smooth(0.36, 0.3, Math.abs(x)) * smooth(1.12, 1.2, y) * smooth(1.46, 1.4, y); });
+  let u = at.map((i) => w[i]);
+  for (let n = 0; n < 14; n++) u = u.map((a, k) => { if (!pit[k]) return a; const o = {}, z = near[k].size; for (const j of near[k]) for (const b in u[j]) o[b] = (o[b] || 0) + u[j][b] / z; return mixW(a, o, 0.7 * pit[k]); });
+  return key.map((k) => u[k]);
+}
 const NAVY = [0.05, 0.06, 0.1];
 /** Ghép các mảnh thành một lưới có da. parts: [[tên trọng số, dữ liệu, màu nhân]] */
 function build(name, parts) {
   const p = [], n = [], uv = [], c = [], si = [], sw = [], f = [], loose = [], mo = [], blink = parts.some(([, m]) => m.morph);
   for (const [kind, m, tint = [1, 1, 1]] of parts) {
     const at = p.length / 3;
+    const all = weights(kind, m);
     m.p.forEach((q, i) => {
-      const w = Object.entries(W[m.tag?.[i] ?? kind](q)).filter(([, v]) => v > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((a, [, v]) => a + v, 0);
+      const w = Object.entries(all[i]).filter(([, v]) => v > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((a, [, v]) => a + v, 0);
       while (w.length < 4) w.push(['Hips', 0]);
       const k = w.map(([, v]) => Math.round((v / t) * 255)); k[0] += 255 - k.reduce((a, v) => a + v, 0);
       si.push(...w.map(([b]) => bi[b])); sw.push(...k);

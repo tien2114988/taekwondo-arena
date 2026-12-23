@@ -181,10 +181,15 @@ def hull(y, th):
     return np.stack([r * np.sin(th), y, r * np.cos(th) + cz], -1)
 
 
+ARMHOLE = 0.155  # nách giáp khoét sâu bao nhiêu; nông hơn nách áo thì vải thò ra ngoài giáp
+
+
 def under(p):
     """0..1: điểm nằm dưới tấm giáp sâu bao nhiêu (1 = khuất hẳn)."""
     th = np.abs(np.arctan2(p[:, 0], p[:, 2])); y = p[:, 1]
-    return smooth(1.04, 1.075, y) * smooth(1.43, 1.40, y + 0.105 * np.exp(-(((th - 1.52) / 0.42) ** 2)) * 1.0) * smooth(2.66, 2.5, th) * (np.abs(p[:, 0]) < 0.24)
+    ax, ay = np.abs(p[:, 0]) - K['LeftArm'][0], y - K['LeftArm'][1]  # ống tay sát nách nằm ngoài giáp, chừa ra
+    sleeve = smooth(0.02, 0.07, ax * D1[0] + ay * D1[1]) * smooth(0.13, 0.16, np.abs(p[:, 0])) * smooth(0.145, 0.115, ax * D1[1] - ay * D1[0])
+    return (1 - sleeve) * smooth(1.04, 1.075, y) * smooth(1.43, 1.40, y + ARMHOLE * np.exp(-(((th - 1.52) / 0.42) ** 2))) * smooth(2.66, 2.5, th) * (np.abs(p[:, 0]) < 0.24)
 
 
 def press(p):

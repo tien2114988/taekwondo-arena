@@ -6,7 +6,7 @@ import bpy
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 import common as c
-from common import K, D2, cut, faces_of, finish, hull, normals, press, piece, smooth, sub, unit
+from common import ARMHOLE, K, D2, cut, faces_of, finish, hull, normals, press, piece, smooth, sub, unit
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -58,7 +58,7 @@ def keep(name, *obs):
 
 # ---------- giáp: tấm màu ôm trước và hai bên sườn, hở lưng ----------
 END = 2.62  # góc dừng ở lưng
-top_y = lambda th: 1.412 - 0.105 * near(np.abs(th), 1.52, 0.42) - 0.012 * smooth(2.0, 2.5, np.abs(th))
+top_y = lambda th: 1.412 - ARMHOLE * near(np.abs(th), 1.52, 0.42) - 0.012 * smooth(2.0, 2.5, np.abs(th))
 bot_y = lambda th: 1.048 + 0.02 * smooth(0.5, 1.6, np.abs(th)) + 0.008 * smooth(1.8, 2.6, np.abs(th))
 def panel(u, v, off=0.012):
     th = (u * 2 - 1) * END; y = bot_y(th) + (top_y(th) - bot_y(th)) * v
@@ -145,7 +145,7 @@ def flap(u, v):  # cổ áo gập
     return np.stack([np.sin(th) * (r + 0.004), 1.55 - 0.034 * v - 0.03 * fr - 0.034 * v * fr + 0.006 * np.cos(th - np.pi), np.cos(th) * (r + 0.004 * v) - 0.004 + 0.006 * fr], 1)
 def tie(u, v):
     y = 1.488 - 0.42 * v; w = (0.018 + 0.026 * smooth(0.05, 0.85, v)) * (1 - smooth(0.93, 1.0, v) * 0.9); x = (u - 0.5) * 2 * w
-    z = np.array([cast(np.array([0, yy, 0.02]), np.array([0, 0, 1.0]))[2] for yy in y]); return np.stack([x, y, z + 0.013 - 3 * x ** 2 + 0.008 * smooth(0.06, 0.0, v)], 1)
+    z = np.array([max(cast(np.array([k * ww, yy, 0.02]), np.array([0, 0, 1.0]))[2] for k in (-0.9, 0, 0.9)) for yy, ww in zip(y, w)]); return np.stack([x, y, z + 0.014 - 1.5 * x ** 2 + 0.008 * smooth(0.06, 0.0, v)], 1)
 tp, tf = grid(tie, 7, 40); tp = tp.reshape(40, 7, 3)
 for _ in range(4): tp[1:-1, :, 2] = tp[1:-1, :, 2] * 0.5 + (tp[:-2, :, 2] + tp[2:, :, 2]) * 0.25
 kn = lambda u, v: np.stack([(u - 0.5) * (0.046 - 0.02 * v), 1.512 - 0.036 * v, 0.002 + tp[0, 3, 2] + 0.011 * np.sqrt(np.clip(1 - (2 * u - 1) ** 2 * 0.9, 0, 1))], 1)
