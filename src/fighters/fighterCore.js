@@ -20,6 +20,7 @@ export class FighterCore {
     this.side = side;
     this.facing = side === 'chung' ? 1 : -1;
     this.tempo = 1; // >1: khởi động chậm hơn (AI mức Dễ)
+    this.auto = false; // người chơi điều khiển: tự đỡ, tự áp sát, tự đẩy
     this.reset(side === 'chung' ? -CFG.startGap / 2 : CFG.startGap / 2);
   }
 
@@ -37,6 +38,8 @@ export class FighterCore {
     this.shoves = [];     // các lần đẩy gần đây (giây)
     this.shovedAt = -9;   // lúc vừa bị đẩy
     this.blockHeld = false;
+    this.guardAt = 0;     // từ lúc này mới đỡ được cú tiếp theo
+    this.lean = 0;        // đã giữ cần tới bao lâu khi đang áp sát
     this.move = null;     // đòn đang đánh
     this.struck = false;  // đòn này đã chạm (trúng/bị đỡ)
     this.checkedDodge = false;
@@ -110,7 +113,7 @@ export class FighterCore {
   /** Nút trong bộ đệm → đòn cụ thể, chọn theo cự ly đúng lúc ra đòn. Id đòn (máy, bài tập) giữ nguyên. */
   resolve(b, opp, combo) {
     const shoving = this.move?.id === 'day'; // vừa đẩy: đối thủ đang bật ra, tính cự ly sau khi bật
-    return moveFor(b.attack, b.head, shoving ? CFG.minGap + CFG.push.shove : opp ? this.gapTo(opp) : 9, combo && !shoving) || b.attack;
+    return moveFor(b.attack, b.head, shoving ? CFG.minGap + CFG.push.shove : opp ? this.gapTo(opp) : 9, combo && !shoving, this.axis === this.facing) || b.attack;
   }
 
   flush(opp) {
@@ -141,6 +144,7 @@ export class FighterCore {
     this.move = MOVES[id];
     this.attackNo++;
     this.combo = combo;
+    this.leaning = false; // cú đẩy tự động: đối thủ vừa ra đòn thì rút tay về, khỏi bị phạt
     if (this.move.kind !== 'push') this.evade = 0;
     this.struck = false;
     this.checkedDodge = false;
@@ -162,6 +166,21 @@ export class FighterCore {
     this.to('step');
   }
 
+  /**
+   * Việc người chơi khỏi phải bấm. Buông cần thì tự đỡ cú đang tới; giữ cần tới khi đã gần thì tự lao vào sát,
+   * giữ tiếp thì tự đẩy. Chỉ đẩy lúc đúng luật: đối thủ không ra đòn, không sát vạch, cú đẩy trước đã qua lâu.
+   */
+  assist(dt, opp) {
+    const kicking = opp.state === 'attack' && opp.move.kind !== 'push' && opp.phase !== 'recovery';
+    if (this.state === 'attack' && this.move.id === 'day' && this.leaning && this.phase === 'startup' && opp.state === 'attack') { this.move = null; this.to('idle'); }
+    if (!this.axis && !this.lat && kicking) this.blockHeld = true;
+    const gap = this.gapTo(opp), want = this.canAct && !this.mark && !this.lat && this.axis === this.facing && opp.canBeHit && !this.buffered;
+    this.lean = want && gap < CFG.clinch ? this.lean + dt : 0;
+    if (!want) return;
+    if (gap >= CFG.clinch && gap < CFG.autoClose && !kicking) this.startStep(this.facing, gap - CFG.minGap);
+    else if (this.lean > CFG.autoPush && opp.state !== 'attack' && opp.roomBehind > CFG.push.shove && this.clock - (this.shoves.at(-1) ?? -9) > RULES.pushAgain) { this.lean = 0; this.start('day', 0, opp); this.leaning = true; }
+  }
+
   /* ---------------------------------------------- mỗi frame */
   update(dt, opp) {
     if (dt <= 0) return;
@@ -180,10 +199,12 @@ export class FighterCore {
     }
     if (this.state !== 'step' && this.axis !== -this.facing) this.evade = Math.max(0, this.evade - RULES.evadeFade * dt);
 
+    if (this.auto) this.assist(dt, opp);
+
     switch (this.state) {
       case 'idle':
       case 'block': {
-        const want = this.blockHeld ? 'block' : 'idle';
+        const want = this.blockHeld && (this.clock >= this.guardAt || (this.state === 'block' && this.t < CFG.stun.block)) ? 'block' : 'idle';
         if (want !== this.state) this.to(want);
         const adv = this.axis * this.facing;
         const sp = this.blockHeld ? CFG.walkBlock : adv >= 0 ? CFG.walk : CFG.walkBack;
@@ -260,7 +281,8 @@ export class FighterCore {
       this.to('hit');
       return 'shoved';
     }
-    if (this.state === 'block') {
+    if (this.state === 'block' && this.clock >= this.guardAt) {
+      this.guardAt = this.clock + CFG.guardGap;
       this.buffered = null;
       this.push = CFG.push.block;
       this.invuln = CFG.stun.block;

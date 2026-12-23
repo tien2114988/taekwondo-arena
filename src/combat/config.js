@@ -17,6 +17,9 @@ export const CFG = {
   walkSide: 1.7,          // đi vòng quanh đối thủ
   stepCancel: 0.55,       // sau bao nhiêu phần bước lùi thì được ra đòn
   clinch: 1.05,           // gần hơn mức này là đang áp sát: đẩy được, vòng cầu thành đá tạt
+  guardGap: 1.0,          // đỡ xong một cú thì tay chưa kịp về: cú liền sau trong khoảng này là trúng
+  autoClose: 1.35,        // người chơi giữ cần tới mà gần hơn mức này thì tự lao vào áp sát…
+  autoPush: 0.35,         // …đã sát mà vẫn giữ thêm bấy nhiêu giây thì tự đẩy
   minGap: 0.75,           // hai người không áp sát hơn mức này
   startGap: 2.4,          // khoảng cách khi vào hiệp
   foot: 0.3,              // mỗi bàn chân cách tâm người bao xa theo hướng nhìn → xét chạm vạch
@@ -101,17 +104,21 @@ export const MOVES = {
 };
 for (const id in MOVES) MOVES[id].id = id;
 
-/** Mỗi nút một đòn, đánh số theo tên gọi ở phòng tập. */
+/** Trên màn hình chỉ có 4 nút đầu; ba đòn sau ra từ cần gạt và cự ly (moveFor), bàn phím vẫn có phím tắt 5–7. */
 export const BUTTONS = ['truoc', 'sau', 'che', 'tuyt', 'dam', 'day', 'xoay'];
 export const PICK = { front: 1.75 }; // gần hơn mức này thì chẻ / đạp bằng chân trước
 
 /**
  * Nút bấm → đòn. @param btn một trong BUTTONS  @param head đang nhắm MẶT
- * @param gap khoảng cách hai người  @param combo đang nối liên hoàn (đổi chân)
+ * @param gap khoảng cách hai người  @param combo đang nối liên hoàn (đổi chân)  @param fwd đang giữ cần về phía đối thủ
  */
-export function moveFor(btn, head = false, gap = 9, combo = false) {
+export function moveFor(btn, head = false, gap = 9, combo = false, fwd = false) {
   const m = head ? '_mat' : '';
-  if (btn === 'truoc' || btn === 'sau') return (combo ? 'tat' : gap < CFG.clinch ? 'ap' : btn === 'truoc' ? 'nhanh' : 'tat') + m;
+  if (btn === 'truoc' || btn === 'sau') {
+    if (combo) return 'tat' + m;
+    if (gap < CFG.clinch) return btn === 'truoc' && !head ? 'dam' : 'ap' + m;
+    return (btn === 'truoc' ? 'nhanh' : fwd ? 'xoay' : 'tat') + m;
+  }
   if (btn === 'che') return head ? (gap < PICK.front ? 'che_truoc' : 'che_sau') : gap < PICK.front ? 'dap' : 'dap_sau';
   if (btn === 'tuyt') return head ? 'lai' : 'tuyt';
   if (btn === 'xoay') return btn + m;

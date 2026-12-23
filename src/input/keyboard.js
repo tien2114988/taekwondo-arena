@@ -1,7 +1,7 @@
 /** Bàn phím + tay cầm → ý định { axis, side, step, block, attack, head } cho võ sĩ. */
 import { BUTTONS } from '../combat/config.js';
 
-/** Số phím đúng số trên nút: 1 vòng cầu trước, 2 vòng cầu sau, 3 đạp/chẻ, 4 tuýt/lái, 5 đấm, 6 áp sát/đẩy, 7 xoay 360, 8 đỡ. */
+/** Phím 1–4 đúng số trên nút: 1 vòng cầu trước, 2 vòng cầu sau, 3 đạp/chẻ, 4 tuýt/lái. Phím tắt chỉ có trên bàn phím: 5 đấm, 6 áp sát/đẩy, 7 xoay 360, 8 đỡ. */
 export const KEYS = {
   left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], block: ['Digit8', 'Space'],
   truoc: ['Digit1', 'KeyJ'], sau: ['Digit2', 'KeyK'], che: ['Digit3', 'KeyL'], tuyt: ['Digit4', 'KeyU'], dam: ['Digit5', 'KeyI'], day: ['Digit6', 'KeyO'], xoay: ['Digit7', 'KeyP'],

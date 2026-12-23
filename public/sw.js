@@ -5,7 +5,7 @@
    - Tài nguyên cùng nguồn (JS/CSS/ảnh/GLB/âm): cache-first, tải mới rồi cập nhật cache.
    Đường dẫn đều tương đối → hoạt động với base path của GitHub Pages. */
 
-const CACHE = 'tkd-arena-v11';
+const CACHE = 'tkd-arena-v12';
 const CORE = ['./manifest.webmanifest', './icon.svg', './icon-180.png'];
 
 /** JS/CSS/GLB/WebP có mã băm trong tên nên phải đọc từ trang chính; nhờ vậy mở 1 lần là chơi offline được. */

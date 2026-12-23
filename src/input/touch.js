@@ -5,9 +5,13 @@
  */
 import { settings, onSettings } from '../core/settings.js';
 import { vibrate } from './index.js';
+import { moveFor } from '../combat/config.js';
 
-/** Nút: [số, chữ thường, chữ khi áp sát, chữ khi nhắm mặt]. */
-const BTN = { truoc: [1, 'TRƯỚC', 'TẠT'], sau: [2, 'SAU', 'TẠT'], che: [3, 'ĐẠP', 'ĐẠP', 'CHẺ'], tuyt: [4, 'TUÝT', 'TUÝT', 'LÁI'], dam: [5, 'ĐẤM'], day: [6, 'ÁP SÁT', 'ĐẨY'], xoay: [7, '360'], do: [8, 'ĐỠ'] };
+/** Bốn nút, xếp hai hàng; nút hay dùng nằm hàng dưới, gần ngón cái. */
+const PADS = [['che', 3], ['tuyt', 4], ['truoc', 1], ['sau', 2]];
+/** Chữ trên nút = đòn sẽ ra nếu bấm ngay lúc này. */
+const LABEL = { nhanh: 'TRƯỚC', tat: 'SAU', ap: 'TẠT', dam: 'ĐẤM', dap: 'ĐẠP', dap_sau: 'ĐẠP', che_truoc: 'CHẺ', che_sau: 'CHẺ', tuyt: 'TUÝT', lai: 'LÁI', xoay: '360' };
+const labelOf = (...a) => LABEL[moveFor(...a).replace('_mat', '')];
 const FLICK = 140; // ms từ lúc chạm/đứng giữa tới lúc gạt hết cỡ
 
 export class TouchPad {
@@ -16,9 +20,9 @@ export class TouchPad {
     this.el = document.createElement('div');
     this.el.className = 'touch';
     this.el.innerHTML = `
-      <div class="zone stick-zone"><div class="stick"><i></i><b>MẶT</b></div></div>
-      <div class="zone act-zone"><div class="pads">${Object.entries(BTN).map(([k, [n, v]]) => `<div class="pad ${k}" data-k="${k}" role="button" aria-label="${v}"><small>${n}</small><span>${v}</span></div>`).join('')}</div>
-      <div class="swipe-hint">Chạm: vòng cầu trước · vuốt tới: vòng cầu sau (chéo lên: vào mặt) · lên: chẻ · xuống: đạp · chéo xuống trước: tuýt · chéo xuống sau: lái · vòng tròn: 360 · giữ: đỡ · vuốt lùi: lùi</div></div>`;
+      <div class="zone stick-zone"><div class="stick"><i></i><b>MẶT</b><em>TỚI</em></div></div>
+      <div class="zone act-zone"><div class="pads">${PADS.map(([k, n]) => `<div class="pad ${k}" data-k="${k}" role="button" aria-label="${labelOf(k)}"><small>${n}</small><span>${labelOf(k)}</span></div>`).join('')}</div>
+      <div class="swipe-hint">Chạm: vòng cầu trước · vuốt tới: vòng cầu sau (chéo lên: vào mặt) · lên: chẻ · xuống: đạp · chéo xuống trước: tuýt · chéo xuống sau: lái · vòng tròn: 360 · vuốt lùi: lùi</div></div>`;
     root.appendChild(this.el);
     this.stick = this.el.querySelector('.stick');
     this.knob = this.stick.querySelector('i');
@@ -39,17 +43,18 @@ export class TouchPad {
     this.stick.classList.remove('on', 'head');
     this.knob.style.transform = '';
   }
-  /** Chữ trên nút đổi theo tình huống: áp sát thì vòng cầu thành tạt, nhắm mặt thì đạp thành chẻ, tuýt thành lái. */
-  label(near) {
-    const high = this.head, now = (near ? 2 : 0) + (high ? 1 : 0);
-    if (now === this.shown) return;
-    this.shown = now;
-    for (const p of this.el.querySelectorAll('.pad')) { const [, v, close, head] = BTN[p.dataset.k]; p.querySelector('span').textContent = (high && head) || (near && close) || v; }
+  /** Chữ trên nút đổi theo cự ly và cần gạt. */
+  label(gap, { head, axis }) {
+    for (const p of this.el.querySelectorAll('.pad')) {
+      const v = labelOf(p.dataset.k, head, gap, false, axis > 0), s = p.querySelector('span');
+      if (s.textContent !== v) { s.textContent = v; p.classList.toggle('alt', v !== labelOf(p.dataset.k)); }
+    }
   }
   /** Gợi ý nút cần bấm trong bài tập. */
-  hint(btn, head) {
+  hint(btn, head, fwd) {
     for (const p of this.el.querySelectorAll('.pad')) p.classList.toggle('hint', p.dataset.k === btn);
     this.stick.classList.toggle('want-head', !!head);
+    this.stick.classList.toggle('want-fwd', !!fwd);
   }
 
   bindStick(zone) {
@@ -108,8 +113,7 @@ export class TouchPad {
       b.setPointerCapture(e.pointerId);
       b.classList.add('down');
       this.buzz(8);
-      if (b.dataset.k === 'do') this.blocks.add(e.pointerId);
-      else this.attack = b.dataset.k;
+      this.attack = b.dataset.k;
     });
     zone.addEventListener('pointermove', (e) => { swipes.get(e.pointerId)?.pts.push([e.clientX, e.clientY]); });
     const end = (e) => {

@@ -6,11 +6,13 @@ const BACK = { step: -1 }; // CHUNG đứng bên trái nên lùi là -1
 const atContact = (id, before) => MOVES[id].startup - before;
 
 describe('đòn & mục tiêu', () => {
-  it('từng nút ra đúng đòn: 1 vòng cầu trước, 2 vòng cầu sau, 3 chẻ/đạp, 4 tuýt/lái, 5 đấm, 6 đẩy, 7 xoay 360', () => {
+  it('từng nút ra đúng đòn: 1 vòng cầu trước, 2 vòng cầu sau, 3 chẻ/đạp, 4 tuýt/lái; giữ tới + 2 = 360; áp sát 1 = đấm, 2 = tạt', () => {
     expect(BUTTONS.map((b) => [moveFor(b, false, 2.2), moveFor(b, true, 2.2)])).toEqual([
       ['nhanh', 'nhanh_mat'], ['tat', 'tat_mat'], ['dap_sau', 'che_sau'], ['tuyt', 'lai'], ['dam', 'dam'], ['day', 'day'], ['xoay', 'xoay_mat']]);
     expect([moveFor('che', false, 1.5), moveFor('che', true, 1.5)]).toEqual(['dap', 'che_truoc']);
-    expect([moveFor('truoc', false, 1), moveFor('sau', true, 1)]).toEqual(['ap', 'ap_mat']);
+    expect(['truoc', 'sau'].flatMap((x) => [moveFor(x, false, 1), moveFor(x, true, 1)])).toEqual(['dam', 'ap_mat', 'ap', 'ap_mat']);
+    expect([moveFor('sau', false, 2, false, true), moveFor('sau', true, 2, false, true)]).toEqual(['xoay', 'xoay_mat']);
+    expect([moveFor('sau', false, 2, true, true), moveFor('truoc', false, 2, false, true), moveFor('sau', false, 1, false, true)]).toEqual(['tat', 'nhanh', 'ap']);
   });
   it('không thể đấm mặt kể cả khi giữ hướng MẶT', () => {
     expect(moveFor('dam', true, 1)).toBe('dam');
@@ -192,5 +194,44 @@ describe('áp sát & đẩy', () => {
   });
   it('đẩy được cả người đang đỡ', () => {
     expect(bout(0.9).run(0.5, { attack: 'day' }, { block: true }).count('push', 'chung')).toBe(1);
+  });
+});
+
+describe('Tự đỡ, tự áp sát, tự đẩy (người chơi)', () => {
+  const human = (gap) => { const b = bout(gap); b.chung.auto = true; return b; };
+
+  it('buông cần thì đỡ được một cú, cú liền sau thì trúng, nghỉ 1 giây lại đỡ được', () => {
+    const b = human(1.6).run(0.6, {}, { attack: 'tat' });
+    expect([b.count('block', 'chung'), b.count('hit', 'hong')]).toEqual([1, 0]);
+    b.run(0.7, {}, { attack: 'tat' });
+    expect([b.count('block', 'chung'), b.count('hit', 'hong')]).toEqual([1, 1]);
+    b.run(1).run(0.7, {}, { attack: 'tat' });
+    expect(b.count('block', 'chung')).toBe(2);
+  });
+
+  it('đang giữ cần, đang ra đòn, hoặc là máy thì không tự đỡ', () => {
+    expect(human(1.6).run(0.6, { side: 1 }, { attack: 'tat' }).count('block')).toBe(0);
+    expect(human(1.6).run(0.6, { attack: 'tuyt' }, { attack: 'tat' }).count('block')).toBe(0);
+    expect(bout(1.6).run(0.6, {}, { attack: 'tat' }).count('block')).toBe(0);
+  });
+
+  it('giữ cần tới: tự vào sát rồi tự đẩy một lần, không phạm lỗi', () => {
+    const b = human(CFG.startGap).run(2, { axis: 1 });
+    expect(b.count('push', 'chung')).toBe(1);
+    b.run(2.5, { axis: 1 });
+    expect(b.events.filter((e) => e.type === 'gamjeom' && /Đẩy/.test(e.reason))).toEqual([]);
+  });
+
+  it('đối thủ sát vạch hoặc đang ra đòn thì không tự đẩy', () => {
+    const edge = human(0.9);
+    while (edge.hong.roomBehind > 0.4) { edge.hong.x += 0.05; edge.chung.x += 0.05; }
+    expect(edge.run(1.5, { axis: 1 }).count('push')).toBe(0);
+    const b = human(0.9).run(CFG.autoPush + 0.05, { axis: 1 }).run(1, { axis: 1 }, { attack: 'tat' });
+    expect(b.count('push')).toBe(0);
+  });
+
+  it('giữ tới + nút 2 ra 360, bấm liên tiếp vẫn là liên hoàn', () => {
+    expect(human(2.2).run(0.05, { axis: 1, attack: 'sau' }).chung.move.id).toBe('xoay');
+    expect(human(1.6).run(0.05, { attack: 'truoc' }).run(0.5, { axis: 1, attack: 'sau' }).chung.move.id).toBe('tat');
   });
 });

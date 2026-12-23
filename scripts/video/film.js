@@ -36,7 +36,7 @@ const CUTS = [
 
 /* ------------------------------------------------ cảnh đang chơi trên điện thoại */
 const PLAY = [16.75, 34.05]; // phách: đoạn này của trận xem qua màn hình người chơi XANH
-const PAD = { nhanh: 'truoc', tat: 'sau', ap: 'sau', che: 'che', dap: 'che', tuyt: 'tuyt', lai: 'tuyt', dam: 'dam', day: 'day', xoay: 'xoay', '>': 'day' };
+const PAD = { nhanh: 'truoc', tat: 'sau', ap: 'sau', che: 'che', dap: 'che', tuyt: 'tuyt', lai: 'tuyt', dam: 'truoc', xoay: 'sau' };
 const later = (s, f) => setTimeout(f, s * 1000);
 const $ = (q) => document.querySelector(q);
 const finger = (cls) => { const e = document.createElement('div'); e.className = 'finger ' + cls; document.getElementById('app').append(e); return { e, x: 0, y: 0, to: null }; };
@@ -49,7 +49,7 @@ const lean = (x, y) => { touch.stick.classList.toggle('on', !!(x || y)); touch.h
 const taps = () => FIGHT.flatMap(([b, who, id, reply]) => {
   if (who === 'H') return reply === 'ne' ? [[b * B - 0.13, () => { lean(-46, 0); later(0.2, () => lean(0, 0)); }]] : [];
   const mv = id.replace('+', ''), key = PAD[mv] || PAD[mv.replace(/_.*/, '')], t = b * B - (id[0] === '+' || id === '>' ? 0 : MOVES[mv].startup + 0.02), head = /_mat/.test(mv) || mv === 'lai';
-  return [...(head ? [[t - 0.16, () => { lean(0, -46); later(0.34, () => lean(0, 0)); }]] : []), [t, () => press($('.pad.' + key))]];
+  return [...(head ? [[t - 0.16, () => { lean(0, -46); later(0.34, () => lean(0, 0)); }]] : []), [t, () => { if (key) press($('.pad.' + key)); else { lean(46, 0); later(0.34, () => lean(0, 0)); } }]]; // áp sát, đẩy: gạt cần tới
 });
 function moveThumbs() {
   const knob = centre(touch.knob);

@@ -9,7 +9,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 
 - **Đấu online**: nhập tên là chơi, tự ghép trận (quá 5 giây chưa có ai thì gặp máy cùng trình), tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm.
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
-- 7 nút đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, đấm, áp sát/đẩy, xoay 360; áp sát thì có đá tạt.
+- Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ, tự áp sát, tự đẩy theo cần gạt.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
 - Hai người đá cùng lúc thì cùng được điểm; chỉ cú đạp chặn được cú đá của đối thủ.
 - Màn vào sân (vẫy tay, đi vào, chào, đội mũ), bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
@@ -26,14 +26,13 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 | Lùi 1 nhịp | chạm phím lùi | Gạt nhanh cần ra sau |
 | Nhảy bước tới | chạm hai lần phím tới | Gạt nhanh cần tới trước |
 | Nhắm mặt | giữ `W` hoặc `↑` + đòn | Kéo cần lên + nút |
-| 1 Vòng cầu chân trước | `1` `J` | TRƯỚC |
-| 2 Vòng cầu chân sau | `2` `K` | SAU |
+| 1 Vòng cầu chân trước (áp sát: đấm) | `1` `J` | TRƯỚC / ĐẤM |
+| 2 Vòng cầu chân sau (áp sát: tạt) | `2` `K` | SAU / TẠT |
+| Xoay 360 | giữ phím tới + `2`, hoặc `7` | Giữ cần tới + SAU |
 | 3 Đạp (nhắm mặt: chẻ) | `3` `L` | ĐẠP / CHẺ |
 | 4 Tuýt (nhắm mặt: lái) | `4` `U` | TUÝT / LÁI |
-| 5 Đấm bụng | `5` `I` | ĐẤM |
-| 6 Áp sát, đẩy | `6` `O` | ÁP SÁT / ĐẨY |
-| 7 Xoay 360 | `7` `P` | 360 |
-| 8 Đỡ | `8` `Space` | ĐỠ |
+| Áp sát, đẩy | giữ phím tới, hoặc `6` | Giữ cần tới (tự động) |
+| Đỡ | buông phím đi, hoặc giữ `8` `Space` | Buông cần (tự động) |
 
 `Esc` tạm dừng, `Enter` bỏ qua màn vào sân và giờ nghỉ giữa hiệp.
 

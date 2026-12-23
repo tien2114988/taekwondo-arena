@@ -54,7 +54,7 @@ async function boot() {
   const skip = () => { intro.skip(); combat.skipRest(); };
 
   const kb = new Keyboard(), player = new PlayerInput(kb), touch = new TouchPad(root);
-  hud.onLesson = (l) => touch.hint(l?.btn, l?.head);
+  hud.onLesson = (l) => touch.hint(l?.btn, l?.head, l?.fwd);
   const ai = new AIController(hong), demo = new AIController(chung);
 
   let mode = { type: 'demo' }, paused = false, overT = -1, acc = 0;
@@ -89,6 +89,7 @@ async function boot() {
     chung.ring.visible = hong.ring.visible = false;
     fx.buzzSides = []; sfx.muted = true;
     combat.reset({ chung, hong }, { training: true });
+    chung.auto = hong.auto = false;
     ai.setDifficulty('normal'); demo.setDifficulty('normal');
   }
 
@@ -113,6 +114,7 @@ async function boot() {
     kb.drain(); player.reset();
     chung.tempo = hong.tempo = 1;
     combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train' });
+    chung.auto = true; hong.auto = false;
     if (m.type !== 'train') intro.start({ title: `${title} · thắng 2/3 hiệp`, chung: ['BẠN', 'Giáp xanh · CHUNG'], hong: [`MÁY (${AI_PRESETS[m.difficulty].label})`, 'Giáp đỏ · HONG'] });
     if (m.type === 'ai') ai.setDifficulty(m.difficulty);
     if (m.type === 'train') training.start(m.lesson, hong);
@@ -136,6 +138,7 @@ async function boot() {
     combat.rng = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
     chung.tempo = hong.tempo = 1;
     combat.reset({ chung, hong }, { intro: true });
+    chung.auto = true; hong.auto = !m.bot;
     if (m.bot) ai.setDifficulty(presetFor(m.names.chung.pts));
     chung.ring.visible = hong.ring.visible = false;
     const { chung: a, hong: b } = m.names, title = m.ranked ? 'Đấu xếp hạng' : 'Đấu giao hữu', sub = (n, side) => `${n.pts} điểm${side === m.side ? ' · Bạn' : m.bot ? ' · Cùng trình' : ''}`;
@@ -207,7 +210,7 @@ async function boot() {
     if (!paused) {
       const events = kb.drain();
       let me = mode.type === 'demo' ? null : merge(player.read(dt, events, 1), touch.read());
-      touch.label(chung.gapTo(hong) < CFG.clinch);
+      if (me) touch.label(chung.gapTo(hong), me);
       if (menu.current === 'leave') me = NO_INTENT;
       if (net) runNet(dt, me);
       else if (cardT <= 0) acc += dt;

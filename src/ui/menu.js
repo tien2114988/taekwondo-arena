@@ -31,13 +31,14 @@ export class Menu {
       screen('train', `<h2>Tập luyện</h2><nav class="lessons">${LESSONS.map((l, i) => `<button class="btn" data-lesson="${i}"><b>${i + 1}</b><span>${l.title}</span><em></em></button>`).join('')}${back}</nav>`, 'home'),
       screen('help', `<div class="panel" data-allow-scroll><h2>Hướng dẫn</h2>
         <h3>Né và phản đòn</h3><p>Đối thủ đá bao nhiêu cú thì lùi bấy nhiêu nhịp. Lùi khi chân họ vừa vung ra: sớm quá sẽ bị đuổi kịp, muộn quá thì dính đòn. Đá hụt xong họ không đỡ được trong chốc lát, đó là lúc phản đòn.</p>
-        <h3>Các đòn</h3><p>Số trên nút giống số trên bàn phím. Giữ LÊN (cần gạt hoặc phím) trong lúc bấm thì đá vào MẶT.</p>
+        <h3>Các đòn</h3><p>Chỉ có 4 nút, chữ trên nút đổi theo cần gạt và cự ly: thấy chữ gì thì bấm ra đòn đó. Giữ LÊN trong lúc bấm thì đá vào MẶT.</p>
         <table><tr><th>Nút</th><th>Bụng</th><th>Mặt (giữ LÊN)</th></tr>${[
-          ['1', 'Vòng cầu chân trước', 'Vòng cầu chân trước'], ['2', 'Vòng cầu chân sau', 'Vòng cầu chân sau'], ['3', 'Đạp (gần: chân trước, xa: chân sau)', 'Chẻ (gần: chân trước, xa: chân sau)'], ['4', 'Tuýt: xoay người đạp gót vào bụng', 'Lái: xoay người móc gót vào mặt'], ['5', 'Đấm bụng', 'Luật cấm đấm mặt'],
-          ['6', 'Còn xa: lao vào áp sát. Đã sát: đẩy', ''], ['7', 'Xoay 360', 'Xoay 360'], ['8', 'Giữ để đỡ', ''], ['1 hoặc 2 khi áp sát', 'Tạt bụng', 'Tạt mặt']].map(([a, b, c]) => row(/^\d$/.test(a) ? kbd(a) : a, b, c)).join('')}</table>
-        <p>Bấm 1, 2 liên tiếp là liên hoàn đổi chân, tối đa 3 cú. Đẩy xong bấm đá ngay thì cú đá nối luôn. Bấm ĐỠ ngay sau khi ra đòn là giả đòn.</p>
+          ['1', 'Vòng cầu chân trước', 'Vòng cầu chân trước'], ['2', 'Vòng cầu chân sau', 'Vòng cầu chân sau'], ['3', 'Đạp (gần: chân trước, xa: chân sau)', 'Chẻ (gần: chân trước, xa: chân sau)'], ['4', 'Tuýt: xoay người đạp gót vào bụng', 'Lái: xoay người móc gót vào mặt'],
+          ['Giữ TỚI + 2', 'Xoay 360', 'Xoay 360 (gạt chéo lên)'], ['1 khi áp sát', 'Đấm bụng', 'Tạt mặt (luật cấm đấm mặt)'], ['2 khi áp sát', 'Tạt bụng', 'Tạt mặt']].map(([a, b, c]) => row(/^\d$/.test(a) ? kbd(a) : a, b, c)).join('')}</table>
+        <p>Bấm 1, 2 liên tiếp là liên hoàn đổi chân, tối đa 3 cú. Đẩy xong bấm đá ngay thì cú đá nối luôn.</p>
+        <h3>Tự động</h3><table>${row('Buông cần', 'Tự đỡ. Đỡ được một cú, cú nối ngay sau đó thì trúng') + row('Giữ cần tới khi đã gần', 'Tự lao vào áp sát') + row('Đã sát vẫn giữ cần tới', 'Tự đẩy đối thủ ra (2 giây một lần)')}</table>
         <h3>Di chuyển</h3><table>${row('Gạt nhanh cần ra sau', 'Lùi 1 nhịp') + row('Gạt nhanh cần tới trước', 'Nhảy bước tới') + row('Giữ cần lên / xuống', 'Đi vòng quanh đối thủ') + row('Toàn màn hình trên iPhone', 'Safari: Chia sẻ → Thêm vào MH chính')}</table>
-        <h3>Bàn phím</h3><table>${[['Di chuyển (chạm lùi = lùi 1 nhịp)', 'A D ← →'], ['Đi vòng, nhắm mặt', 'W S ↑ ↓'], ['Ra đòn', '1 … 7'], ['Ra đòn, cách khác', 'J K L U I O P'], ['Đỡ', '8 Space']].map(([a, b]) => row(a, kbd(b))).join('')}</table><p>Tạm dừng: ${kbd('Esc')}. Tay cầm cũng dùng được.</p>
+        <h3>Bàn phím</h3><table>${[['Di chuyển (chạm lùi = lùi 1 nhịp)', 'A D ← →'], ['Đi vòng, nhắm mặt', 'W S ↑ ↓'], ['Ra đòn', '1 2 3 4'], ['Ra đòn, cách khác', 'J K L U'], ['Phím tắt: đấm, áp sát / đẩy, 360', '5 6 7'], ['Đỡ; bấm ngay sau khi ra đòn = giả đòn', '8 Space']].map(([a, b]) => row(a, kbd(b))).join('')}</table><p>Tạm dừng: ${kbd('Esc')}. Tay cầm cũng dùng được.</p>
         <h3>Điểm</h3><table>${row('Đấm bụng', '1') + row('Vòng cầu, đạp, tạt vào bụng', '2') + row('Vòng cầu, chẻ, tạt vào mặt', '3') + row('Tuýt, xoay 360 vào bụng', '4') + row('Lái, xoay 360 vào mặt', '6')}</table>
         <h3>Luật</h3><p>Thắng ${RULES.roundsToWin} hiệp trước là thắng trận. Điểm tính riêng từng hiệp. Chênh ${RULES.pointGap} điểm thì dừng hiệp ngay.</p>
         <p>Hai người đá cùng lúc thì cả hai đều được điểm. Chỉ cú đạp mới chặn được cú đá của đối thủ; đang xoay mà bị đạp trúng thì ngã. Cú đẩy không có điểm.</p>

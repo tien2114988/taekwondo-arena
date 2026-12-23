@@ -11,14 +11,20 @@ Thời gian tính bằng giây, khoảng cách bằng mét. Mô phỏng chạy b
 | 2 SAU | Vòng cầu chân sau | Vòng cầu chân sau |
 | 3 ĐẠP / CHẺ | Đạp (gần hơn 1,75 m: chân trước, xa hơn: chân sau) | Chẻ (chọn chân như bên) |
 | 4 TUÝT / LÁI | Tuýt: xoay người đạp gót | Lái: xoay người móc gót |
-| 5 ĐẤM | Đấm bụng | luật cấm đấm mặt |
-| 6 ÁP SÁT / ĐẨY | xa hơn 1,05 m: lao vào áp sát; gần hơn: đẩy | |
-| 7 360 | Xoay 360 | Xoay 360 |
-| 8 ĐỠ | giữ để đỡ; bấm ngay sau khi nhấc chân = giả đòn | |
-| 1 hoặc 2 khi áp sát | Tạt bụng | Tạt mặt |
+| giữ cần TỚI + 2 | Xoay 360 | Xoay 360 (gạt chéo lên) |
+| 1 khi áp sát (gần hơn 1,05 m) | Đấm bụng | Tạt mặt |
+| 2 khi áp sát | Tạt bụng | Tạt mặt |
 | 1, 2 liên tiếp | vòng cầu đổi chân, tối đa 3 cú | vòng cầu mặt đổi chân |
 
 Đẩy xong bấm đòn khác ngay thì đòn đó nối luôn.
+
+Tự động cho người chơi (`assist()` trong `fighterCore.js`, máy không dùng):
+
+- Buông cần: tự đỡ cú đang tới. Đỡ xong một cú thì 1 giây sau mới đỡ được tiếp (`guardGap`, áp dụng cho cả máy).
+- Giữ cần tới khi gần hơn 1,35 m (`autoClose`): tự lao vào sát. Đã sát mà giữ thêm 0,35 giây (`autoPush`): tự đẩy, chỉ khi đối thủ không ra đòn, không sát vạch, và cú đẩy trước đã qua 2 giây.
+
+Bàn phím có thêm phím tắt: 5 đấm, 6 áp sát/đẩy, 7 xoay 360, 8 giữ để đỡ (bấm ngay sau khi nhấc chân = giả đòn).
+
 Cự ly đổi chân nằm ở `PICK`, luật chọn đòn ở `moveFor()`.
 
 ## Bảng đòn

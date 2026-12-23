@@ -54,6 +54,7 @@ Khác với spec, cần biết:
 - [x] 23/12 (lần 2): đi lại hai chiều và đi vòng, ra vạch bị phạt, cùng đá cùng ghi điểm, trọng tài dừng trận để phạt, màn vào sân, bảng điểm và thống kê kiểu truyền hình, thảm tím, xoá phông khán đài
 - [x] 23/12 (lần 3): 8 nút đòn theo tên ở phòng tập (vòng cầu, chẻ/đạp, tuýt, đấm, áp sát/đẩy, lái, 360), luật 5 giây và lỗi đẩy, thế thủ và dáng đi thẳng, khuôn mặt vẽ trên GPU, 8 bài tập
 - [x] 23/12 (lần 4): bỏ chiếu chậm và đứng hình, đòn nhanh hơn ~20%, gộp tuýt/lái thành 1 nút (còn 7 nút đòn), dựng lại đạp và chẻ theo video, bỏ chế độ 2 người, máy phản xạ nhanh và trả đòn nhiều hơn
+- [x] 23/12 (lần 5): màn hình cảm ứng còn 4 nút; đỡ, áp sát, đẩy tự động; 360 = giữ tới + nút 2; đấm = nút 1 khi áp sát
 
 ---
 ## Tham khảo: milestone bản cũ (đã hoàn thành, spec trước)

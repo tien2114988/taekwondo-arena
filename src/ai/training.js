@@ -6,11 +6,11 @@ export const LESSONS = [
   { title: 'Lùi 1 nhịp, đá trả', text: 'Đối thủ đá 1 cú. Lùi 1 nhịp cho hụt rồi đá vòng cầu ngay (nút 1 hoặc 2).', kicks: ['tat'], gap: 1.6, answer: (m) => /^(tat|nhanh)$/.test(m.id), btn: 'sau' },
   { title: 'Lùi 2 nhịp, đá mặt', text: 'Đối thủ đá liên hoàn 2 cú. Lùi 2 nhịp, giữ LÊN rồi bấm 2 để đá vào MẶT.', kicks: ['tat', 'tat'], gap: 1.6, answer: (m) => m.zone === 'head' && !m.spin, btn: 'sau', head: () => true },
   { title: 'Lùi rồi tuýt', text: 'Đối thủ lao vào đá mặt. Lùi 1 nhịp rồi bấm 4 (tuýt) để xoay người đạp vào bụng.', kicks: ['tat_mat'], gap: 2.0, answer: (m) => m.id === 'tuyt', btn: 'tuyt' },
-  { title: 'Áp sát, đẩy rồi đá', text: 'Bấm 6 để lao vào, bấm 6 lần nữa để đẩy, rồi đá ngay bằng nút 1 hoặc 2.', kicks: [], answer: (m, n, pushed) => pushed && m.kind === 'kick', btn: 'day', why: 'Đẩy ra trước rồi mới đá' },
-  { title: 'Áp sát: đấm và tạt', text: 'Bấm 6 để lao vào sát. Bấm 5 đấm bụng, lần sau giữ LÊN bấm 1 để tạt mặt. Luân phiên.', kicks: [], answer: (m, n) => m.id === (n % 2 ? 'ap_mat' : 'dam'), btn: (n) => (n % 2 ? 'truoc' : 'dam'), need: 4, head: odd },
+  { title: 'Áp sát, đẩy rồi đá', text: 'Giữ cần TỚI: tự lao vào sát, giữ tiếp thì tự đẩy. Đẩy xong đá ngay bằng nút 1 hoặc 2.', kicks: [], answer: (m, n, pushed) => pushed && m.kind === 'kick', btn: null, fwd: true, why: 'Đẩy ra trước rồi mới đá' },
+  { title: 'Áp sát: đấm và tạt', text: 'Giữ cần TỚI để vào sát rồi thả ra. Bấm 1 để đấm bụng, lần sau giữ LÊN bấm 2 để tạt mặt. Luân phiên.', kicks: [], answer: (m, n) => m.id === (n % 2 ? 'ap_mat' : 'dam'), btn: (n) => (n % 2 ? 'sau' : 'truoc'), need: 4, head: odd },
   { title: 'Đạp và chẻ', text: 'Bấm 3 để đạp vào bụng, giữ LÊN rồi bấm 3 để chẻ xuống mặt. Luân phiên.', kicks: [], answer: (m, n) => (n % 2 ? /^che/ : /^dap/).test(m.id), btn: 'che', need: 4, head: odd },
   { title: 'Tuýt và lái', text: 'Bấm 4 để tuýt vào bụng, giữ LÊN rồi bấm 4 để lái vào mặt. Luân phiên.', kicks: [], answer: (m, n) => m.id === (n % 2 ? 'lai' : 'tuyt'), btn: 'tuyt', need: 4, head: odd },
-  { title: 'Xoay 360', text: 'Đứng xa một chút. Bấm 7 để xoay 360 vào bụng, giữ LÊN rồi bấm 7 để đá mặt.', kicks: [], answer: (m, n) => m.id === (n % 2 ? 'xoay_mat' : 'xoay'), btn: 'xoay', need: 4, head: odd },
+  { title: 'Xoay 360', text: 'Đứng xa một chút. Vừa gạt cần TỚI vừa bấm 2 để xoay 360 vào bụng, gạt chéo LÊN thì đá mặt. Luân phiên.', kicks: [], answer: (m, n) => m.id === (n % 2 ? 'xoay_mat' : 'xoay'), btn: 'sau', fwd: true, need: 4, head: odd },
 ];
 
 export class Training {
@@ -33,7 +33,7 @@ export class Training {
 
   show(cue = '') {
     const l = this.lesson;
-    this.hud.lesson({ n: this.i + 1, title: l.title, text: l.text, ok: this.ok, need: this.need, cue, btn: this.done ? null : l.btn.call ? l.btn(this.ok) : l.btn, head: !!l.head?.(this.ok) });
+    this.hud.lesson({ n: this.i + 1, title: l.title, text: l.text, ok: this.ok, need: this.need, cue, btn: this.done ? null : l.btn?.call ? l.btn(this.ok) : l.btn, head: !!l.head?.(this.ok), fwd: !this.done && !!l.fwd });
   }
 
   /** Ý định của đối thủ kịch bản. */
@@ -71,6 +71,7 @@ export class Training {
       this.perfect ||= e.perfect;
       if (this.dodged >= need) { this.dummy.extraRec += 0.2; this.window = 1.2; this.show(l.head?.(this.ok) ? 'ĐÁ MẶT!' : 'PHẢN ĐÒN!'); }
     } else if (e.type === 'hit' && e.side === 'hong') this.fail('Trúng đòn. Lùi ngay khi đối thủ vung chân');
+    else if (e.type === 'block' && e.side === 'chung') this.fail('Đỡ được rồi, nhưng bài này tập lùi: gạt nhanh cần ra sau');
     else if (e.type === 'whiff' && e.side === 'hong' && !e.dodged) this.fail('Lùi sớm hoặc đứng quá xa. Đợi đối thủ đá rồi mới lùi');
     else if (e.type === 'hit' && e.side === 'chung') {
       if (this.dodged < need) return this.fail('Né đủ nhịp rồi hãy đá');
