@@ -5,7 +5,7 @@ export const PRIZE = { 1: 'Huy chương vàng', 2: 'Huy chương bạc', 3: 'Huy
 export const AWARD_SCREEN = ['award', '<div class="won" id="aw-head"></div><div class="plates" id="aw-plates"></div><ol class="rest" id="aw-rest" data-allow-scroll></ol><p class="gain" id="aw-gain"></p><button class="btn gold" id="aw-go"></button><i class="flash"></i>', 'result ev award'];
 
 /**
- * @param {{ev:object, sub:string, place:number|null, rows:{place:number, name:string, mark:string, note:string, me:boolean}[], gain:string, act:string, label:string}} a rows theo thứ hạng; chữ đã thoát html
+ * @param {{ev:object, sub:string, place:number|null, rows:{place:number, name:string, mark:string, note:string, me:boolean, flag?:string}[], gain:string, act:string, label:string}} a rows theo thứ hạng; chữ đã thoát html
  * @returns {{n:number, place:(p:object[])=>void}} số người trên bục, và hàm đặt bảng tên theo vị trí bục trên màn hình
  */
 export function fillAward(menu, { ev, sub, place, rows, gain = '', act, label }) {

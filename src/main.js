@@ -123,7 +123,7 @@ async function boot() {
     sfx.muted = false;
     referee.root.visible = false;
     const { n, place } = fillAward(menu, a);
-    ceremony.start(n, place);
+    ceremony.start(n, place, a.rows.map((r) => r.flag));
   }
 
   /** Mình là bên nào. Giáp đỏ đứng bên phải nên có vòng dưới chân cho khỏi nhầm. */

@@ -8,7 +8,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 ## Có gì
 
 - **Đấu online**: nhập tên là chơi, tự ghép trận, tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm.
-- **Giải đấu** (với máy): chọn một trong 76 nước (Việt Nam thì chọn thêm 1 trong 34 tỉnh thành, Công an, Quân đội), đi từ Đại hội toàn quốc lên SEA Games, châu lục, ASIAD, Grand Prix, Grand Slam, thế giới rồi Olympic. Đối thủ có tên (ghép ngẫu nhiên), điểm theo hệ số giải, bốc thăm, nhánh đấu loại trực tiếp; giải càng lớn máy càng mạnh. Lưu trên máy người chơi.
+- **Giải đấu** (với máy): chọn một trong 76 nước (Việt Nam thì chọn thêm 1 trong 34 tỉnh thành, Công an, Quân đội), mỗi mùa đi từ Đại hội toàn quốc qua Vietnam Open, SEA Games, Korea Open, Vô địch châu Á, ASIAD, Grand Prix, Grand Slam rồi Olympic. Đối thủ có tên (ghép ngẫu nhiên), điểm theo hệ số giải, bốc thăm, nhánh đấu loại trực tiếp; giải càng lớn máy càng mạnh. Lưu trên máy người chơi.
 - **Giải của nhóm bạn**: Phòng → Tạo giải, mời bằng mã hoặc link; 3–16 người loại trực tiếp hoặc 3–8 người vòng tròn, các cặp đấu cùng lúc, xong thì trao huy chương. Ô trên giáp xanh, ô dưới giáp đỏ.
 - **Lễ trao huy chương** 3D: gọi tên từ hạng ba lên, pháo lửa, pháo hoa, giấy màu.
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.

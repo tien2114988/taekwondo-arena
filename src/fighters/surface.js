@@ -23,10 +23,10 @@ export class Cloth extends MeshStandardNodeMaterial {
     return super.setupPosition(builder);
   }
 }
-/** Gắn vật liệu cho trang phục (ảnh màu + nếp vải nướng từ Blender); `wrinkle` = độ nổi của sớ vải (0 = trơn). */
-export function dress(mesh, store, { wrinkle = 0, ...opt }) {
-  const m = mesh.material = new Cloth({ map: store.tex.cloth, vertexColors: !!mesh.geometry.attributes.color, side: THREE.DoubleSide, ...opt }, !!mesh.geometry.attributes._loose);
-  if (wrinkle) m.normalNode = layered(store.tex.cloth_n, weave, 44, wrinkle); else m.normalMap = store.tex.cloth_n;
+/** Gắn vật liệu cho trang phục (ảnh màu + nếp vải nướng từ Blender); `wrinkle` = độ nổi của sớ vải (0 = trơn), `skin` = bộ ảnh. */
+export function dress(mesh, store, { wrinkle = 0, skin = 'cloth', ...opt }) {
+  const m = mesh.material = new Cloth({ map: store.tex[skin], vertexColors: !!mesh.geometry.attributes.color, side: THREE.DoubleSide, ...opt }, !!mesh.geometry.attributes._loose);
+  if (wrinkle) m.normalNode = layered(store.tex[skin + '_n'], weave, 44, wrinkle); else m.normalMap = store.tex[skin + '_n'];
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
 }

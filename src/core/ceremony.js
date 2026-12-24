@@ -1,10 +1,11 @@
 /**
  * Lễ trao huy chương trên sàn: bục 2 – 1 – 3 (– 3), huy chương trên cổ, rồi pháo lửa, pháo hoa, giấy màu khi gọi tên nhà vô địch.
- * Gọi tên từ hạng ba lên: mỗi người một nhịp, nhà vô địch sau cùng.
+ * Gọi tên từ hạng ba lên: mỗi người một nhịp, nhà vô địch sau cùng. Ai cũng cởi giáp, chỉ mặc võ phục; giải quốc tế thì khoác thêm quốc kỳ.
  */
 import * as THREE from 'three';
 import { PointsNodeMaterial } from 'three/webgpu';
 import { instancedBufferAttribute, uv } from 'three/tsl';
+import { Flag, flagImage } from './flag.js';
 import { Fighter } from '../fighters/fighter.js';
 import { sfx } from '../audio/sfx.js';
 
@@ -21,7 +22,7 @@ export class Ceremony {
   constructor(d) {
     Object.assign(this, d);
     this.team = [d.chung, d.hong]; // hạng 1, 2; người đứng hạng ba tạo thêm khi cần
-    this.on = false;
+    this.on = false; this.flags = [];
     this.medals = this.team.map((f) => this.hang(f));
     this.steps = STEP.map((h, i) => this.block(h, Math.min(i, 2)));
     // tia lửa, pháo hoa: tấm vuông phát sáng theo instance, như CombatFX
@@ -55,18 +56,23 @@ export class Ceremony {
   /** Đeo huy chương: gắn vào xương ngực lúc nhân vật còn ở dáng gốc. */
   hang({ model, rig }) {
     const g = new THREE.Group(), tape = new THREE.MeshStandardMaterial({ color: 0x1c46c8, roughness: 0.7, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ color: METAL[0], roughness: 0.22, metalness: 0.9, emissive: METAL[0], emissiveIntensity: 0.25 });
-    for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.3), tape); m.position.set(s * 0.05, 0.16, -0.028); m.rotation.set(-0.2, 0, -s * 0.33); g.add(m); }
+    for (const s of [-1, 1]) { // dây từ huy chương lên ngực, vòng ra sau gáy
+      const line = [[0.004, 0.05, 0.002], [0.034, 0.13, 0.002], [0.062, 0.2, -0.014], [0.078, 0.26, -0.045], [0.084, 0.31, -0.09], [0.07, 0.345, -0.16]], at = [], ix = [];
+      line.forEach(([x, y, z], i) => { at.push(s * (x - 0.012), y + 0.004, z, s * (x + 0.012), y - 0.004, z - 0.002); if (i) { const k = i * 2; ix.push(k - 2, k - 1, k, k, k - 1, k + 1); } });
+      const strip = new THREE.BufferGeometry(); strip.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); strip.setIndex(ix); strip.computeVertexNormals(); g.add(new THREE.Mesh(strip, tape));
+    }
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.014, 28).rotateX(Math.PI / 2), metal); disc.castShadow = true;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.006, 8, 28), metal); ring.position.z = 0.008;
     g.add(disc, ring);
-    g.position.set(0, 1.2, 0.185);
+    g.position.set(0, 1.2, 0.142);
     model.add(g); model.updateMatrixWorld(true); rig.bones.Spine2.attach(g);
+    const bind = rig.bones.Spine2.matrixWorld.clone().invert().multiply(model.matrixWorld);
     g.visible = false;
-    return Object.assign(g, { metal });
+    return Object.assign(g, { metal, bind });
   }
 
-  /** @param {number} n số người trên bục (2–4)  @param {(p:{x:number, low:number, wide:number}[])=>void} onPlace chân từng bậc và bề ngang bậc trên màn hình (0..1), mỗi khung hình */
-  start(n, onPlace) {
+  /** @param {number} n số người trên bục (2–4)  @param {(p:{x:number, low:number, wide:number}[])=>void} onPlace chân từng bậc và bề ngang bậc trên màn hình (0..1), mỗi khung hình  @param {string[]} flags cờ từng hạng (biểu tượng), rỗng = không khoác cờ */
+  start(n, onPlace, flags = []) {
     while (this.team.length < n) { const f = new Fighter(this.scene, this.store, this.team.length % 2 ? 'hong' : 'chung'); this.team.push(f); this.medals.push(this.hang(f)); }
     Object.assign(this, { on: true, t: 0, n, onPlace, beat: 0, next: 0, lit: false, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
     const order = n > 3 ? [-0.5, -1.5, 0.5, 1.5] : [0, -1, 1]; // chỗ đứng từng hạng
@@ -75,10 +81,12 @@ export class Ceremony {
       if (i >= n) return;
       f.reset(this.x[i], Z + 0.05);
       f.fx = 0; f.fz = 1; f.rest(f.x, f.z);
-      f.wearHelmet(false); f.held.visible = false; f.ring.visible = false;
+      f.wearHelmet(false); f.held.visible = false; f.ring.visible = false; f.armed(false);
       f.perform('attention');
       this.medals[i].metal.color.setHex(METAL[Math.min(i, 2)]); this.medals[i].metal.emissive.setHex(METAL[Math.min(i, 2)]);
     });
+    for (const f of this.flags) f?.off();
+    this.team.forEach((f, i) => { const img = i < n && flags[i] && flagImage(flags[i]); if (img) (this.flags[i] ??= new Flag(this.scene)).wear(f, this.medals[i].bind, img); });
     this.steps.forEach((s, i) => s.position.set(this.x[i] ?? 0, 0, Z));
     this.show(true);
     for (const b of this.bits) b.p.y = -99;
@@ -95,7 +103,8 @@ export class Ceremony {
     if (!this.on) return;
     this.on = false; this.show(false);
     this.rig.play(null);
-    for (const f of this.team) { f.root.position.y = 0; f.wearHelmet(true); }
+    for (const f of this.team) { f.root.position.y = 0; f.wearHelmet(true); f.armed(true); }
+    for (const f of this.flags) f?.off();
   }
   show(b) {
     this.sparks.visible = this.paper.visible = b;
@@ -138,6 +147,7 @@ export class Ceremony {
       if (i && f.act === 'bow' && f.t > 1.3) f.perform('attention');
       f.render(dt, FAR);
       f.root.position.y = STEP[i];
+      this.flags[i]?.update(dt);
     });
     this.fly(dt);
     this.onPlace?.(this.x.map((x, i) => { V.set(x, 0, Z + DEEP / 2).project(this.camera); const at = (V.x + 1) / 2; const low = (1 - V.y) / 2; V.set(x + W, 0, Z + DEEP / 2).project(this.camera); return { x: at, low, wide: (V.x + 1) / 2 - at }; }));
@@ -145,7 +155,7 @@ export class Ceremony {
 
   champion() {
     this.lit = true; this.next = this.t;
-    this.team[0].celebrate(true);
+    this.team[0].celebrate(true); this.flags[0]?.raise();
     this.toss();
     for (let i = 0; i < 90; i++) this.spark(this.x[0], STEP[0] + 0.1, Z - 0.5, r(4, -4), r(7, 2), r(1.5, -1.5), r(1.1, 0.5), 0.13, PAPERS[0]);
     if (!this.still) this.rig.shake(0.55);

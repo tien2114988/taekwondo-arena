@@ -11,5 +11,6 @@ b uniform pants
 b uniform jacket
 b gear all
 b cloth all
+b coat
 for w in chung hong referee; do b skin $w; done
 node scripts/build-character.mjs

@@ -221,7 +221,7 @@ Truyền hình, chung kết nam −68 kg Paris 2024 (youtube.com/watch?v=J32nYNV
 
 | Việc | Luật thật | Trong game |
 |---|---|---|
-| Hệ số | G-1 giải mở rộng và đại hội khu vực (SEA Games), G-2 giải mở rộng lớn, G-4 châu lục và đại hội châu lục (ASIAD), G-6 Grand Prix, G-10 chung kết Grand Prix, G-14 thế giới, G-20 Olympic | Giống. Bỏ G-3 |
+| Hệ số | G-1 giải mở rộng và đại hội khu vực (SEA Games), G-2 giải mở rộng lớn, G-4 châu lục và đại hội châu lục (ASIAD), G-6 Grand Prix, G-10 chung kết Grand Prix, G-14 thế giới, G-20 Olympic | Giống. Bỏ G-3 và giải thế giới |
 | Điểm | Nhất = G × 10; nhì, ba, năm: mỗi bậc còn 60%; từ hạng 9: mỗi bậc còn 70%. Olympic có bảng riêng | Giống. Chung kết Grand Prix dùng bảng chung (thật ra chỉ có một huy chương đồng) |
 | G-1 tới G-3 | Phải thắng ít nhất một trận mới có điểm, được miễn đấu không tính | Giống |
 | Hạn của điểm | Sau 12 tháng còn 50%, hết sau 24 tháng; xoá sạch mỗi 2 năm; trần 40 điểm một năm cho G-1 tới G-4 | Giảm 50% rồi hết; không xoá sạch, không có trần |
@@ -229,7 +229,7 @@ Truyền hình, chung kết nam −68 kg Paris 2024 (youtube.com/watch?v=J32nYNV
 | Đấu vớt | Chỉ ở Olympic: người thua hai võ sĩ vào chung kết đánh với nhau, người thắng gặp người thua bán kết nhánh kia để tranh đồng | Giống |
 | Hạt giống | Theo xếp hạng, còn lại bốc thăm | Tối đa 8 hạt giống |
 
-Là quy ước của game, không phải luật: ngưỡng điểm hoặc hạng để vào từng giải (3 điểm, 20 điểm, top 32, top 16), "sức mạnh" của mỗi nước, số người mỗi giải (8 / 16 / 32), mỗi nước một võ sĩ.
+Là quy ước của game, không phải luật: ngưỡng điểm hoặc hạng để vào từng giải (3 điểm, top 32, top 10), "sức mạnh" của mỗi nước, số người mỗi giải (8 / 16 / 32), mỗi nước một võ sĩ.
 
 **Bổ sung cùng ngày: Đại hội toàn quốc, ASIAD, hai giải tích điểm**
 
@@ -239,6 +239,21 @@ Là quy ước của game, không phải luật: ngưỡng điểm hoặc hạng
 | [SEA Games 33](https://en.wikipedia.org/wiki/Taekwondo_at_the_2025_SEA_Games) | Vàng: Thái Lan 10, Việt Nam 4, Philippines 2, Indonesia 2, Malaysia 1, Singapore 1 | Đủ 11 nước, sức mạnh theo thứ tự này |
 | [ASIAD 2026](https://en.wikipedia.org/wiki/Taekwondo_at_the_2026_Asian_Games) | 35 nước, tối đa 16 người mỗi hạng cân (80 kg: 16 nước, 68 kg: 15 nước). Suất: top 7 giải châu Á cùng năm, chủ nhà, 1 đặc cách | 16 nước; vào tứ kết giải châu Á, hoặc top 32 thế giới |
 | [Grand Prix 2026](https://www.taekwondo-oezer.de/wp-content/uploads/Turniere/20261128-29-WT-World-Grand-Prix-Finale-2026-Ausschreibung.pdf) | Ba chặng Rome, Muju, Paris; chung kết lấy nhất và nhì mỗi chặng, còn lại theo xếp hạng | Giống |
-| [Grand Slam](https://baike.baidu.com/en/item/World%20Taekwondo%20Grand%20Slam%20Champions%20Series%20Challenge%20Tournament/6670903) | Challenge lấy 2 người mỗi hạng cân vào Final; cộng điểm hai năm, nhất bảng có vé Olympic | Giống; điểm từng hạng không thấy công bố nên tự đặt (nhất 100) |
+| [Grand Slam](https://baike.baidu.com/en/item/World%20Taekwondo%20Grand%20Slam%20Champions%20Series%20Challenge%20Tournament/6670903) | Challenge lấy 2 người mỗi hạng cân vào Final; cộng điểm hai năm, nhất bảng có vé Olympic | Cộng trong một mùa; điểm từng hạng không thấy công bố nên tự đặt (nhất 100) |
 
 Quy ước của game: Gia Lai xếp nhóm mạnh theo yêu cầu, chưa tìm thấy kết quả taekwondo 2026 của tỉnh này. Tên võ sĩ ghép ngẫu nhiên từ họ và tên phổ biến mỗi nước, đã đối chiếu không trùng 261 vận động viên dự các giải lấy làm nguồn.
+
+**Bổ sung: tên giải, số nước, đồ mặc trên bục**
+
+- Lịch: ngoài đời Đại hội toàn quốc, ASIAD, Olympic cách nhau 4 năm, SEA Games 2 năm. Game dồn vào một mùa để người chơi thấy trọn đường lên Olympic; giải vô địch thế giới bỏ, đích là Olympic.
+- Giải mở rộng dùng tên thật: Vietnam Open (G-1) và Korea Open (G-2), theo [lịch ATU 2026](https://asiantaekwondo.org/gboard/data/calendar/ATU_2026%20Event%20Schedule_17th.pdf) và [điều lệ Chuncheon Korea Open 2026](https://www.taekwondo-oezer.de/wp-content/uploads/Turniere/20260720-21-Chuncheon-Korea-Open-2026-Ausschreibung.pdf).
+
+| Giải | Số nước thật | Trong game |
+|---|---|---|
+| Giải mở rộng | Không thấy số của Vietnam Open và Korea Open 2026. Cùng hệ số G-2: [Indonesia Open 2026](https://voi.id/en/sports/586822) có 36 nước, 478 võ sĩ | 32 nước |
+| Vô địch châu Á 2026 | [43 nước](https://www.ubpost.mn/a/13793), 1.318 võ sĩ, tính cả quyền và biểu diễn | Ghi 43 nước, nhánh 32 người |
+| ASIAD 2026 | 35 nước, tối đa 16 người mỗi hạng cân | Ghi 35 nước, nhánh 16 người |
+| Grand Prix 2026 | Tối đa 32 người mỗi hạng cân ([điều lệ chặng Paris](https://worldtkd.simplycompete.com/files/eventDocuments/200ec9d3-8eab-4358-ad97-f9952019b193.pdf)); [Muju 247 người, 8 hạng cân](https://mundotaekwondo.com/?p=71039) | 32 người |
+| [Olympic 2024](https://en.wikipedia.org/wiki/Taekwondo_at_the_2024_Summer_Olympics) | 60 nước, 16 người mỗi hạng cân (chưa kể đặc cách) | Ghi 60 nước, nhánh 16 người |
+
+- Trên bục: xem ảnh trao giải, võ sĩ mặc võ phục, không mang giáp; ở giải quốc tế thường khoác hoặc giơ quốc kỳ. Không tìm thấy điều luật nào bắt buộc. Game: giải trong nước và giải nhóm bạn chỉ mặc võ phục, giải quốc tế thì khoác cờ.

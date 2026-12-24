@@ -98,11 +98,16 @@ function build(name, parts) {
 }
 const part = (...names) => names.map((k) => [k, cloth[k]]);
 const root = new THREE.Group(); root.name = 'fighter'; root.add(bones.Hips);
-root.add(build('body', part('jacket', 'pants', 'vest', 'belt', 'glove', 'sock')), build('armor', part('panel')), build('helmet', part('helmet', 'chin')), build('suit', [...part('shirt', 'collar', 'tie', 'strapbelt', 'shoe'), ['trousers', cloth.pants, NAVY]]));
-for (const who of ['chung', 'hong', 'referee']) { const m = read(who + '_mesh'); root.add(build('skin_' + who, [['head', m.skin]]), build('eyes_' + who, ['eyes', 'brows', 'lashes'].map((k) => [k, m[k]])), build('hair_' + who, [['hair', m.hair]])); }
+// lên bục thì cởi giáp: 'gear' nhường chỗ cho 'coat' (áo đủ thân, scripts/blender/coat.py)
+root.add(build('body', part('pants', 'belt', 'sock')), build('gear', part('jacket', 'vest', 'glove')), build('coat', [['jacket', read('coat')]]), build('armor', part('panel')), build('helmet', part('helmet', 'chin')), build('suit', [...part('shirt', 'collar', 'tie', 'strapbelt', 'shoe'), ['trousers', cloth.pants, NAVY]]));
+for (const who of ['chung', 'hong', 'referee']) {
+  const m = read(who + '_mesh');
+  for (const q of m.skin.p) if (q[2] > 0) q[2] -= 0.03 * smooth(0.012, 0.035, Math.abs(q[0]) - (q[1] - 1.365) * 0.5) * smooth(1.52, 1.48, q[1]) * smooth(1.3, 1.34, q[1]); // ngực khuất trong áo thì lùi vào, khỏi lòi ra khi nhúc nhích vai
+  root.add(build('skin_' + who, [['head', m.skin]]), build('eyes_' + who, ['eyes', 'brows', 'lashes'].map((k) => [k, m[k]])), build('hair_' + who, [['hair', m.hair]]));
+}
 // ảnh bề mặt
-const Q = { cloth: ['-q', '82'], cloth_n: ['-q', '88'] };
-for (const n of ['cloth', 'cloth_n', ...['chung', 'hong', 'referee'].flatMap((w) => [w + '_skin', w + '_hair'])]) execFileSync('cwebp', ['-quiet', ...(Q[n] ?? ['-q', '84']), '-alpha_q', '90', '-exact', ...(n.endsWith('_hair') ? ['-resize', '1024', '0'] : n === 'referee_skin' ? ['-resize', '768', '0'] : []), `raw/blender/${n}.png`, '-o', `src/assets/${n}.webp`]);
+const Q = { cloth: ['-q', '82'], cloth_n: ['-q', '88'], coat_n: ['-q', '86'] };
+for (const n of ['cloth', 'cloth_n', 'coat', 'coat_n', ...['chung', 'hong', 'referee'].flatMap((w) => [w + '_skin', w + '_hair'])]) execFileSync('cwebp', ['-quiet', ...(Q[n] ?? ['-q', '84']), '-alpha_q', '90', '-exact', ...(n.endsWith('_hair') ? ['-resize', '1024', '0'] : n === 'referee_skin' ? ['-resize', '768', '0'] : []), `raw/blender/${n}.png`, '-o', `src/assets/${n}.webp`]);
 
 /* ---------- 3. clip Mixamo: chỉ giữ xoay + độ cao hông, 20 fps ---------- */
 const clips = [], hipScale = J.Hips[1] / 99.8;

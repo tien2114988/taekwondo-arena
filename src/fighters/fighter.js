@@ -20,9 +20,12 @@ export class Fighter extends FighterCore {
     this.root = new THREE.Group();
     this.model = skeletonClone(store.source);
     this.rig = new Rig(this.model);
-    keepOnly(this.model, ['body', 'armor', 'helmet', ...['skin_', 'eyes_', 'hair_'].map((k) => k + side)]);
+    keepOnly(this.model, ['body', 'gear', 'coat', 'armor', 'helmet', ...['skin_', 'eyes_', 'hair_'].map((k) => k + side)]);
     const part = (n) => this.model.getObjectByName(n);
-    dress(part('body'), store, { roughness: 0.86, wrinkle: 0.3 });
+    for (const n of ['body', 'gear', 'coat']) dress(part(n), store, { roughness: 0.86, wrinkle: 0.3, skin: n === 'coat' ? 'coat' : 'cloth' });
+    this.sway = part('body').material.sway.value;
+    for (const n of ['gear', 'coat']) part(n).material.sway.value = this.sway; // vạt áo và đuôi đai đung đưa cùng nhau
+    this.armed(true);
     dress(part('armor'), store, { roughness: 0.42, color: COLOR[side] });
     dress(part('helmet'), store, { roughness: 0.34, color: COLOR[side] });
     this.lids = dressSkin(this.model, store, side);
@@ -43,7 +46,6 @@ export class Fighter extends FighterCore {
     this.ring.visible = false;
     scene.add(this.ring);
 
-    this.sway = this.model.getObjectByName('body').material.sway.value;
     this.feet = new Feet();
     this.mirHome = side === 'hong'; // vào hiệp hai bên đều quay ngực về phía khán giả
     this.beatOff = side === 'hong' ? 0.5 : 0;
@@ -84,6 +86,12 @@ export class Fighter extends FighterCore {
     this.model.getObjectByName('helmet').visible = b;
     this.hair.visible = !b;
     this.held.visible = !b;
+  }
+
+  /** Mặc giáp để đấu, hay cởi hết giáp chỉ còn võ phục (lên bục nhận huy chương). */
+  armed(b) {
+    for (const n of ['gear', 'armor']) this.model.getObjectByName(n).visible = b;
+    this.model.getObjectByName('coat').visible = !b;
   }
 
   /** Bắt đầu một dáng nghi thức (đi vào sân, nghiêm, chào, đội mũ). */
