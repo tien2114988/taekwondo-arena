@@ -13,6 +13,7 @@ import { AIController, AI_PRESETS, presetFor } from './ai/aiController.js';
 import { Training } from './ai/training.js';
 import { AssetStore } from './fighters/assetStore.js';
 import { Fighter } from './fighters/fighter.js';
+import { FACES, isWoman, look, mine } from './fighters/looks.js';
 import { NO_INTENT, STEP } from './fighters/fighterCore.js';
 import { CFG, RULES } from './combat/config.js';
 import { Combat } from './combat/combat.js';
@@ -65,8 +66,14 @@ async function boot() {
   const ai = new AIController(hong), demo = new AIController(chung);
 
   let mode = { type: 'demo' }, paused = false, overT = -1, overAll = 0, acc = 0; // overT: giây còn lại của đoạn sau khi trận xong, overAll: cả đoạn
-  let net = null, side = 'chung', cardT = 0; // đường nối trận online, mình là bên nào (CHUNG luôn đứng bên trái), giờ hiện bảng tên
+  let booted = false, net = null, side = 'chung', cardT = 0; // đường nối trận online, mình là bên nào (CHUNG luôn đứng bên trái), giờ hiện bảng tên
   const toward = () => (side === 'hong' ? -1 : 1), bot = () => (side === 'hong' ? demo : ai); // phía đối thủ trên màn hình, máy đấu với mình
+
+  /** Gương mặt của hai bên: mình mang mặt đã chọn, đối thủ theo tên và quốc gia, cùng giới. `foe`: [tên, mã nước, mặt họ tự chọn]. */
+  function faces(foe) {
+    const me = mine(settings.look), him = foe[2] in FACES ? mine(foe[2]) : look(foe[0], foe[1], isWoman(me.who), me.who), l = side === 'chung' ? [me, him] : [him, me];
+    chung.look(l[0]); hong.look(l[1]);
+  }
 
   /** Trọng tài ra hiệu, khán giả phản ứng theo diễn biến. */
   function react(e) {
@@ -113,6 +120,7 @@ async function boot() {
     combat.reset({ chung, hong }, { training: true });
     chung.auto = hong.auto = false;
     ai.setDifficulty('normal'); demo.setDifficulty('normal');
+    if (booted) faces([String(Math.random()), '']);
   }
 
   /** Lễ trao huy chương của một giải vừa xong. @param {object} a xem fillAward */
@@ -122,7 +130,7 @@ async function boot() {
     sfx.muted = false; sfx.play();
     referee.root.visible = false;
     const { n, place } = fillAward(menu, a);
-    ceremony.start(n, place, a.rows.map((r) => r.flag));
+    ceremony.start(n, place, a.rows.map((r) => r.flag), a.rows.map((r) => (r.me ? mine(settings.look) : look(r.name, r.code, isWoman(settings.look), settings.look))));
   }
 
   /** Mình là bên nào. Giáp đỏ đứng bên phải nên có vòng dưới chân cho khỏi nhầm. */
@@ -145,6 +153,7 @@ async function boot() {
     const title = c ? c.title : m.type === 'ai' ? `Đấu với máy · ${AI_PRESETS[m.difficulty].label}` : '';
     menu.screens.pause.querySelector('[data-act="restart"]').hidden = !!c;
     if (c) hud.names(...[c.chung, c.hong].map((n) => `${n[3]} ${n[0]}`.trim()), side); else hud.names(settings.name || 'BẠN', m.type === 'ai' ? 'MÁY' : 'HONG', side);
+    faces(c ? c.foe : [String(Math.random()), '']);
     touch.show(false);
     if (m.type === 'train') showPads();
     if (intro.on) intro.stop();
@@ -182,6 +191,7 @@ async function boot() {
     chung.ring.visible = false; hong.ring.visible = side === 'hong';
     const { chung: a, hong: b } = m.names, title = m.title ? esc(m.title) : m.ranked ? 'Đấu xếp hạng' : 'Đấu giao hữu', card = (n) => [n.name, `${icon('trophy')}${n.pts}`];
     hud.names(a.name, b.name, side);
+    const foe = side === 'chung' ? b : a; faces([foe.name, '', foe.look]);
     hud.versus({ title, chung: card(a), hong: card(b) });
     rig.play((t) => ({ pos: [-1.6 + t * 0.35, 1.9, 6.6 - t * 0.35], look: [0, 1.05, 0], fov: 40 }));
     arena.cheer(1);
@@ -309,6 +319,8 @@ async function boot() {
   if (SERVER) lobby = new Lobby({ menu, onMatch: startOnline, onRated: rated, onCheck: () => { if (net && net.silent < 3000 && combat.match.phase !== 'over') lobby.playing(); }, onKicked: startDemo, onLeave: startDemo, onAward: award, onGesture: () => { if (isTouchDevice()) enterImmersive(); } });
   engine.start();
   loading.classList.add('hidden');
+  booted = true;
+  onSettings(() => { if (mode.type === 'demo' && (side === 'chung' ? chung : hong).want !== mine(settings.look).who) faces([String(Math.random()), '']); });
   if (import.meta.env.DEV) window.__game = { sfx, intro, engine, rig, chung, hong, ai, fx, arena, referee, medics, ceremony, award, combat, training, menu, career, startMatch, touch, get lobby() { return lobby; }, get net() { return net; }, get mode() { return mode; } };
 }
 

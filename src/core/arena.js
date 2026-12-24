@@ -3,6 +3,8 @@ import { MeshBasicNodeMaterial, MeshLambertNodeMaterial, PMREMGenerator, PointsN
 import { attribute, float, floor, fract, instancedBufferAttribute, mix, normalView, positionGeometry, positionLocal, positionViewDirection, sin, smoothstep, step, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OCTAGON } from '../combat/geometry.js';
+import BANNERS from '../assets/arena/banners.webp?url';
+import FIGURE from '../assets/arena/figure.webp?url';
 
 /**
  * Nhà thi đấu theo bối cảnh các trận WT (research/shots-notes.md): sàn nâng, thảm bát giác tím
@@ -42,6 +44,7 @@ export class Arena {
     this.surround();
     this.boards();
     this.stands();
+    this.walls();
     this.roof();
   }
 
@@ -152,21 +155,25 @@ export class Arena {
 
   /* ---------------- khán đài ---------------- */
   stands() {
-    const step = new THREE.BoxGeometry(1, 1, 1), blocks = [], seats = [], rails = [], flashes = [];
+    const step = new THREE.BoxGeometry(1, 1, 1), blocks = [], seats = [], rails = [], flashes = [], ribbon = new THREE.MeshBasicMaterial({ map: this.led, color: 0xb9b4e6, fog: false });
     const SHIRTS = [0xe9e6df, 0x2f4d8f, 0xa63238, 0x2d2f3a, 0xd9a441, 0x3f7f66, 0x7d8aa5, 0x693c78, 0xc97b52, 0x9fb7d6, 0x1f2430, 0xf2f2f5];
     const bank = (cx, cz, ry, width) => { // mỗi khối một lưới người riêng để khối ngoài khung hình không phải vẽ; cx,cz = giữa mép trước; ry = hướng nhìn ra sân
       const c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [cx + u * c - v * s, cz - u * s - v * c];
-      const people = [];
+      const people = [], fans = [...Array(5)].map(() => SHIRTS[Math.floor(this.rng() * SHIRTS.length)]); // mỗi khối ghế có một nhóm cổ động mặc cùng màu
       for (let r = 0; r < ROWS; r++) {
         const y = FLOOR + 1.5 + r * RISE, back = r * DEPTH + (r > 6 ? 1.1 : 0), [x, z] = at(0, back + DEPTH / 2), yy = y + (r > 6 ? 0.9 : 0);
         blocks.push([x, (yy + FLOOR) / 2, z, width, yy - FLOOR, DEPTH, ry]);
-        if (r === 0 || r === 7) { const [a, b] = at(0, back + 0.03); rails.push([a, yy + 0.62, b, width, 0.05, 0.05, ry], [a, yy + 0.32, b, width, 0.03, 0.03, ry]); }
+        if (r === 0 || r === 7) { // mép mỗi tầng: lan can và dải LED
+          const [a, b] = at(0, back + 0.03), [lx, lz] = at(0, back - 0.02), strip = new THREE.PlaneGeometry(width, 0.42), t = strip.attributes.uv;
+          for (let i = 0; i < t.count; i++) t.setX(i, (t.getX(i) * width) / 8);
+          this.add(strip, ribbon, lx, yy - 0.16, lz, ry);
+          rails.push([a, yy + 0.62, b, width, 0.05, 0.05, ry], [a, yy + 0.32, b, width, 0.03, 0.03, ry]); }
         const n = Math.floor(width / SEAT);
         for (let i = 0; i < n; i++) {
           if (i % 13 === 6) continue; // lối đi
           const [px, pz] = at((i - (n - 1) / 2) * SEAT, back + 0.52);
           seats.push([px, yy + 0.32, pz, 0.46, 0.42, 0.08, ry]);
-          if (this.rng() < 0.9) people.push([px, yy, pz, ry + (this.rng() - 0.5) * 0.5, SHIRTS[Math.floor(this.rng() * SHIRTS.length)]]);
+          if (this.rng() < 0.9) people.push([px, yy, pz, ry + (this.rng() - 0.5) * 0.5, this.rng() < 0.45 ? fans[Math.floor(i / 13) % 5] : SHIRTS[Math.floor(this.rng() * SHIRTS.length)]]);
         }
       }
       const split = people.findIndex((p) => p[1] > FLOOR + 1.5 + 3.5 * RISE);
@@ -188,6 +195,24 @@ export class Arena {
     inst(step, std({ color: 0x2c226e, roughness: 0.7 }), seats);
     this.cameras(flashes);
     inst(step, std({ color: 0x8d92b8, roughness: 0.4, metalness: 0.5 }), rails);
+  }
+
+  /** Tường nhà thi đấu hắt sáng từ dưới lên, và hàng quốc kỳ treo phía trên khán đài. */
+  walls() {
+    const wash = canvasTexture(512, 256, (g, w, h) => {
+      g.fillStyle = '#0a0818'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 4; i++) { const x = (i + 0.5) * (w / 4), b = g.createRadialGradient(x, h, 4, x, h, h * 0.95); b.addColorStop(0, i % 2 ? 'rgba(108,84,255,.85)' : 'rgba(58,104,255,.8)'); b.addColorStop(0.5, 'rgba(70,58,190,.28)'); b.addColorStop(1, 'rgba(20,16,60,0)'); g.fillStyle = b; g.fillRect(0, 0, w, h); }
+    });
+    wash.wrapS = THREE.RepeatWrapping; wash.repeat.set(8, 1);
+    this.add(new THREE.CylinderGeometry(27, 27, 13, 48, 1, true), new THREE.MeshBasicMaterial({ map: wash, side: THREE.BackSide, fog: false }), 0, 12.2);
+    const flags = [], tex = new THREE.TextureLoader().load(BANNERS);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 8; i++) {
+      const n = (k * 8 + i * 5) % 16, g = new THREE.PlaneGeometry(2.1, 1.4), t = g.attributes.uv;
+      for (let j = 0; j < 4; j++) t.setXY(j, ((n % 8) + t.getX(j)) / 8, ((n < 8 ? 1 : 0) + t.getY(j)) / 2);
+      flags.push(g.translate((i - 3.5) * 3.1, 9.7, -21).rotateY((k * Math.PI) / 2));
+    }
+    this.add(mergeGeometries(flags), new THREE.MeshBasicMaterial({ map: tex, color: 0xa8a8b4, fog: false }));
   }
 
   /** Đèn máy ảnh chớp lác đác trên khán đài, dày hơn khi khán giả ồ lên. */
@@ -252,6 +277,9 @@ export class Arena {
     this.board.width = 512; this.board.height = 288;
     this.screenMat.map = new THREE.CanvasTexture(this.board);
     this.screenMat.map.colorSpace = THREE.SRGBColorSpace;
+    const pic = new Image();
+    pic.onload = () => { this.figure = pic; const v = this.shown; this.shown = ''; this.score(v.split(',')); };
+    pic.src = FIGURE;
     this.score(['TAEKWONDO', '']);
   }
 
@@ -260,7 +288,9 @@ export class Arena {
     if (this.shown === String(v)) return;
     this.shown = String(v);
     const g = this.board.getContext('2d'), { width: w, height: h } = this.board, font = (n) => `800 ${n}px "Avenir Next Condensed","Arial Narrow",sans-serif`;
-    g.fillStyle = '#0b1026'; g.fillRect(0, 0, w, h);
+    const bg = g.createLinearGradient(0, 0, w, 0); bg.addColorStop(0, '#1b49b8'); bg.addColorStop(0.42, '#101a44'); bg.addColorStop(0.58, '#2a1238'); bg.addColorStop(1, '#a81c34');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    if (this.figure) { g.globalAlpha = 0.5; g.drawImage(this.figure, w / 2 - 131, 0, 262, 262); g.globalAlpha = 1; }
     g.fillStyle = '#1f5fe0'; g.fillRect(0, h - 26, w / 2, 26); g.fillStyle = '#d8203a'; g.fillRect(w / 2, h - 26, w / 2, 26);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = '#e8edf8'; g.font = font(74); g.fillText(v[0], w / 2, h * 0.36, w - 30);

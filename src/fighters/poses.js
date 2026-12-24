@@ -39,17 +39,19 @@ export function mocap(name, t) {
   for (let k = 0; k < POSE_LEN; k++) out[k] = b[k] + 0.5 * u * (d[k] - a[k] + u * (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k] + u * (3 * (b[k] - d[k]) + e[k] - a[k])));
   return out;
 }
+/** Xoay hướng (x, z) ở chỉ số `i` quanh trục đứng. */
+const aim = (q, i, a) => { const x = q[i], z = q[i + 2], c = Math.cos(a), s = Math.sin(a); q[i] = x * c + z * s; q[i + 2] = z * c - x * s; };
 const shift = (p, dx, dy, dz) => { const q = p.slice(); for (const i of [0, 9, 18]) { q[i] += dx; q[i + 1] += dy; q[i + 2] += dz; } return q; };
 
 /* ------------------------------------------------------------------ thế thủ */
 // Tay thi đấu taekwondo: tay trước buông ngang hông, tay sau gập trước bụng (video M-54kg Wuxi 2025).
-const GUARD = [0.27, -0.2, 0.2, -0.05, -0.1, 0.3, 0.5, -0.3, -0.8, -0.75, -0.55, -0.35];
+const GUARD = [0.3, -0.05, 0.31, -0.06, -0.03, 0.32, 0.7, -0.6, -0.45, -0.8, -0.55, -0.2];
 const setHands = (p, h, k = 1) => { const q = p.slice(); HANDS.forEach((d, i) => { q[d] = mix(q[d], h[i], k); }); return q; };
 export const G = 0.09; // độ cao cổ chân khi đứng
 const S = {
-  hip: [-0.02, 0.968, 0], hipR: [-0.95, 0, 0], ch: [-0.9, 0, 0],
-  F: [[0.05, G, 0.26], [-0.45, -0.72, 1], [-0.4, 0.1, 1]],
-  B: [[-0.07, G, -0.27], [-1, -0.72, 0.45], [-0.95, 0.1, 0.5]],
+  hip: [-0.02, 0.94, 0], hipR: [-0.95, 0.03, 0], ch: [-0.85, 0.07, 0],
+  F: [[0.06, G, 0.29], [-0.4, -0.72, 1], [-0.25, 0.1, 1]],
+  B: [[-0.08, G + 0.015, -0.32], [-0.95, -0.85, 0.5], [-0.75, 0.1, 0.7]],
   hF: GUARD.slice(0, 3), hB: GUARD.slice(3, 6), st: [0, 1.28, 0.68], eF: GUARD.slice(6, 9), eB: GUARD.slice(9, 12),
 };
 const pose = (o) => P({ ...S, ...o });
@@ -61,6 +63,39 @@ export function idlePose(t, amp = 1) {
   const len = (LOOP.length - 1) / 30, m = mocap('fighting_idle', ((t % len) + len) % len), q = STANCE.slice();
   for (let i = 0; i < 33; i++) if (i < 9 || i >= 27) q[i] += (m[i] - MEAN[i]) * amp * (i >= 27 ? 0.45 : i === 1 ? 0.6 : 0.8);
   return q;
+}
+
+/**
+ * Mỗi võ sĩ thủ một kiểu: [hai bàn tay, hai khuỷu] lệch so với thế chung, độ nhún, độ rộng thế chân.
+ * 0 chuẩn · 1 buông tay nhử đối thủ · 2 thủ kín hai tay cao · 3 tay trước đưa ra dò
+ */
+export const STYLES = [
+  { h: GUARD, bounce: 1, wide: 0 },
+  { h: [0.32, -0.27, 0.1, -0.22, -0.18, 0.26, 0.6, -0.5, -0.8, -0.8, -0.4, -0.5], bounce: 1.35, wide: 0.05 },
+  { h: [0.19, 0.13, 0.32, -0.13, 0.1, 0.3, 0.6, -0.8, 0, -0.6, -0.8, 0], bounce: 0.75, wide: -0.03 },
+  { h: [0.22, 0.05, 0.42, -0.1, -0.06, 0.31, 0.5, -0.85, 0, -0.8, -0.55, -0.2], bounce: 1.1, wide: 0.02 },
+];
+/**
+ * Bộ chân sống: nhún trên ụ ngón chân theo nhịp, thế thủ riêng, và người đổi dáng theo hướng đi.
+ * @param {number} beat pha nhịp 0..1  @param {number} fwd,side vận tốc tới / sang trái (m/s)  @param {number|null} hop pha 0..1 của bước nhảy tới/lùi
+ */
+export function live(p, style, beat, fwd, side, hop) {
+  const s = STYLES[style], b = 0.5 - 0.5 * Math.cos(beat * TURN), k = s.bounce, go = Math.max(-1, Math.min(1, fwd / 1.8)), across = Math.max(-1, Math.min(1, side / 1.5));
+  HANDS.forEach((d, i) => { p[d] += s.h[i] - GUARD[i]; });
+  p[11] += s.wide * 0.5; p[20] -= s.wide * 0.5;
+  p[1] += (b - 0.55) * 0.034 * k;
+  for (const i of [9, 18]) { p[i + 1] += 0.03 * b * k; p[i + 4] -= 0.35 * b * k; } // gót nhấc khỏi thảm
+  p[28] += (b - 0.5) * 0.03 * k; p[31] += (b - 0.5) * 0.02 * k;
+  // tiến: dồn lên chân trước, hạ người, gót sau nhấc. Lùi: trọng tâm về chân sau, mũi chân trước lướt nhẹ. Đi vòng: hông mở theo hướng đi
+  p[2] += go * 0.05; p[4] += go * 0.07; p[7] += go * 0.08; p[1] -= Math.abs(go) * 0.015;
+  if (go > 0) { p[19] += 0.03 * go; p[22] -= 0.4 * go; } else { p[10] -= 0.02 * go; p[13] += 0.3 * go; }
+  p[3] += across * 0.2; p[6] += across * 0.1; p[0] += across * 0.03; p[5] += across * 0.04;
+  if (hop !== null) { // nhảy bước: chùng gối, bật lên rồi đáp; tay vung theo
+    const u = Math.sin(Math.PI * hop), d = fwd < 0 ? -1 : 1;
+    p[1] += 0.045 * u - 0.03 * Math.sin(TURN * hop); p[10] += 0.03 * u; p[19] += 0.03 * u;
+    p[29] += 0.08 * u * d; p[32] -= 0.06 * u * d; p[28] -= 0.04 * u;
+  }
+  return p;
 }
 
 export const BLOCK = pose({ // khép tay che giáp, thu người
@@ -90,7 +125,8 @@ export function hitPose(zone, u) {
 /**
  * t = [bắt đầu, chạm, đặt chân] (giây trong clip). mixWith: [clip, giây chạm, tỉ lệ] trộn thêm clip khác.
  * flip: lật gương để đá chân trước. land: đá chân sau xong đặt chân xuống phía trước (đổi thế).
- * lean/toe/knee: chỉnh lúc chạm. arms: tay lúc chạm.
+ * lean/toe: chỉnh lúc chạm. arms: tay lúc chạm, [dáng, độ mạnh, vào tay sớm từ lúc nhấc gối].
+ * pivot: chân trụ xoay thêm (rad) để gót quay về đối thủ, hông mở theo. side: cổ chân đá lệch ngang (m) cho mu bàn chân ôm vào giáp.
  */
 const ARMS = { // [tay trước, tay sau, khuỷu…] theo video: tay cùng bên chân đá vung ra sau giữ thăng bằng
   rear: [0.24, -0.05, 0.3, -0.36, -0.2, -0.1, 0.6, -0.5, -0.4, -0.5, 0.1, -0.9],
@@ -98,14 +134,13 @@ const ARMS = { // [tay trước, tay sau, khuỷu…] theo video: tay cùng bên
 };
 export const SRC = {
   dam: { clip: 'k_dam', t: [0.96, 1.29, 1.7], punch: 1 },
-  tat: { clip: 'k_thap', mixWith: ['k_cao', 0.65, 0.3], t: [0.24, 0.655, 1.2], land: 1, arms: ['rear', 0.5] },
-  tat_mat: { clip: 'k_cao', t: [0.2, 0.65, 1.2], land: 1, arms: ['rear', 0.4] },
-  nhanh: { clip: 'k_thap', mixWith: ['k_cao', 0.65, 0.3], flip: 1, t: [0.36, 0.655, 1.1], arms: ['front', 0.6] },
-  nhanh_mat: { clip: 'k_cao', flip: 1, t: [0.34, 0.65, 1.1], arms: ['front', 0.6] },
-  ap: { clip: 'k_thap', mixWith: ['k_cao', 0.65, 0.3], t: [0.3, 0.655, 1.2], land: 1, arms: ['rear', 0.4] },
-  ap_mat: { clip: 'k_cao', t: [0.26, 0.65, 1.2], land: 1, arms: ['rear', 0.4] },
-  tuyt: { clip: 'k_xoay', t: [0.3, 0.88, 1.45], turn: 1, hold: 0.79, lean: 0.05, toe: [0.1, -0.9, 0.35], knee: [0.2, -1, 0] }, // đạp gót thẳng ra sau
-  lai: { clip: 'k_xoay', t: [0.3, 0.93, 1.45], turn: 1 }, // móc gót ngang mặt
+  // mocap là karate (trụ xoay ít, chạm bằng ức bàn chân), chỉnh lại theo dollyo: chạm bằng mu, gót trụ quay về đối thủ
+  tat: { clip: 'k_thap', mixWith: ['k_cao', 0.65, 0.3], t: [0.24, 0.655, 1.2], land: 1, arms: ['rear', 0.85, 1], lean: -0.12, pivot: 0.85, side: -0.17, toe: [-0.1, 0.1, 1] },
+  tat_mat: { clip: 'k_cao', t: [0.2, 0.65, 1.2], land: 1, arms: ['rear', 0.85, 1], lean: -0.04, pivot: 0.85, side: -0.09, toe: [-0.1, 0.75, 1] },
+  nhanh: { clip: 'k_thap', mixWith: ['k_cao', 0.65, 0.3], flip: 1, t: [0.36, 0.655, 1.1], arms: ['front', 0.9, 1], lean: -0.1, pivot: 0.8, side: 0.17, toe: [0.1, 0.1, 1] },
+  nhanh_mat: { clip: 'k_cao', flip: 1, t: [0.34, 0.65, 1.1], arms: ['front', 0.9, 1], lean: -0.04, pivot: 0.8, side: 0.09, toe: [0.1, 0.75, 1] },
+  ap: { clip: 'k_thap', mixWith: ['k_cao', 0.65, 0.3], t: [0.3, 0.655, 1.2], land: 1, arms: ['rear', 0.85, 1], lean: -0.16, pivot: 0.85, side: -0.17, toe: [-0.1, 0.1, 1] },
+  ap_mat: { clip: 'k_cao', t: [0.26, 0.65, 1.2], land: 1, arms: ['rear', 0.85, 1], lean: -0.12, pivot: 0.85, side: -0.09, toe: [-0.1, 0.75, 1] },
 };
 const RATE = 120, LEG = 0.862; // LEG: chân duỗi gần thẳng
 
@@ -123,10 +158,13 @@ function warp(k) {
 
 /**
  * Đòn không có mocap, dựng bằng dáng mốc theo video hướng dẫn (RESEARCH §7).
- * Mốc: 0 = thế thủ, 1 = chạm, 2 = hết khung va chạm, 3 = về thế. y, z = điểm chạm; H = đá mặt.
+ * `reach`: chân đá duỗi còn bấy nhiêu mét (hông tự dời theo). Mốc: 0 = thế thủ, 1 = chạm, 2 = hết khung va chạm, 3 = về thế. y, z = điểm chạm; H = đá mặt.
  */
 const SUP = [[0.04, G, 0.1], [0.75, -0.72, 0.7], [0.6, 0.1, 0.85]]; // chân trụ, mũi chân mở ra ngoài
 const BAL = { hF: [0.25, -0.02, 0.27], hB: [-0.33, -0.17, 0.02], eF: [0.6, -0.6, -0.4], eB: [-0.6, -0.4, -0.7] }; // tay cùng bên chân đá buông xuống giữ thăng bằng
+const BACK = [[0.02, G, 0.08], [-0.25, -0.75, -1], [-0.15, 0.1, -1]]; // chân trụ đã quay lưng: mũi chân chỉ ra xa đối thủ
+const TUCK = { hF: [0.2, -0.02, 0.25], hB: [-0.2, 0.02, 0.25], eF: [0.7, -0.7, -0.2], eB: [-0.7, -0.7, -0.2] }; // tay thu trước ngực để xoay nhanh
+const OPEN = { hF: [0.36, -0.02, 0.2], hB: [-0.4, -0.1, 0.02], eF: [0.7, -0.6, -0.3], eB: [-0.6, -0.4, -0.7] }; // tay mở ra giữ thăng bằng khi chân quét
 /** Viết cho CHÂN SAU đá; đòn chân trước thì lật gương. */
 const KEYED = {
   // tay chống lên giáp, dồn hông đẩy một cái rồi thu về
@@ -154,39 +192,82 @@ const KEYED = {
   },
   // đạp chân sau: gối kéo lên sát ngực, bàn chân ngửa ra trước, rồi tống thẳng vào giáp, hông đi theo
   dap_sau: (y, z) => {
-    const hz = z - 0.8;
+    const hz = z - 0.8, hit = { hip: [0, 0.97, hz], hipR: [0.2, -0.36, 0], ch: [0.15, -0.34, 0], F: SUP, ...BAL };
     return [
       [0, {}],
       [0.32, { hip: [0, 0.96, 0.05], hipR: [-0.4, 0, 0], ch: [-0.3, 0.02, 0], F: SUP, B: [[-0.1, 0.55, 0.16], [0, -0.3, 0.9], [-0.1, 0.6, 1]], ...BAL }],
-      [0.64, { hip: [0, 0.965, 0.1], hipR: [0, -0.12, 0], ch: [0, -0.04, 0], F: SUP, B: [[-0.05, 1.02, 0.46], [0, 0.85, 0.5], [-0.05, 1, 0.35]], ...BAL }],
-      [1, { hip: [0, 0.97, hz], hipR: [0.15, -0.28, 0], ch: [0.12, -0.2, 0], F: SUP, B: [[0, y, z], [0, 1, 0.15], [-0.05, 1, 0]], ...BAL }],
-      [2, { hip: [0, 0.965, hz + 0.05], hipR: [0.15, -0.26, 0], ch: [0.12, -0.16, 0], F: SUP, B: [[0, y, z + 0.05], [0, 1, 0.15], [-0.05, 1, 0]], ...BAL }],
-      [2.3, { hip: [0, 0.96, hz], hipR: [0.2, -0.1, 0], ch: [0.2, -0.04, 0], F: SUP, B: [[-0.04, 0.92, 0.6], [0, 0.6, 0.7], [-0.05, 1, 0.4]], ...BAL }],
+      [0.64, { hip: [0, 0.965, 0.1], hipR: [0, -0.14, 0], ch: [0, -0.1, 0], F: SUP, B: [[-0.06, 1.0, 0.4], [0, 0.7, 0.6], [-0.05, 1, 0.4]], ...BAL }],
+      [1, { ...hit, B: [[0, y, z], [0, 1, 0.2], [-0.05, 1, 0.1]], reach: 0.873 }],
+      [2, { ...hit, B: [[0, y, z + 0.05], [0, 1, 0.2], [-0.05, 1, 0.1]], reach: 0.873 }],
+      [2.3, { hip: [0, 0.96, hz], hipR: [0.2, -0.12, 0], ch: [0.2, -0.06, 0], F: SUP, B: [[-0.05, 0.92, 0.52], [0, 0.5, 0.8], [-0.05, 1, 0.4]], ...BAL }],
       [2.6, { hip: [0, 0.95, 0.1], hipR: [0.6, 0, 0], ch: [0.5, 0.04, 0], F: [[0.06, G, -0.05], [0.6, -0.72, 0.7], [0.6, 0.1, 0.8]], B: [[-0.05, 0.22, 0.36], [0.2, -0.4, 1], [0.1, 0.4, 1]] }],
       [3, null],
     ];
   },
   // đạp chân trước (cut kick): đứng nghiêng, gối co lên trước ngực, thân ngả sau, cạnh bàn chân tống thẳng ra
   dap: (y, z) => {
-    const hz = z - 0.86;
+    const hz = z - 0.86, turnOut = [[0.04, G, 0.08], [1, -0.72, 0.2], [0.8, 0.1, 0.6]], hit = { hip: [0, 0.965, hz], hipR: [1.3, -0.5, 0], ch: [1.05, -0.72, 0], F: turnOut, ...BAL };
     return [
       [0, {}],
       [0.36, { hip: [0, 0.96, 0.04], hipR: [0.95, -0.04, 0], ch: [0.85, 0, 0], F: SUP, B: [[-0.05, 0.6, 0.3], [0.4, -0.2, 0.9], [-0.05, 0.8, 0.8]], ...BAL }],
-      [0.66, { hip: [0, 0.965, 0.06], hipR: [1.15, -0.28, 0], ch: [0.95, -0.24, 0], F: SUP, B: [[-0.03, 1.04, 0.46], [0.6, 0.7, 0.35], [0.1, 1, 0.3]], ...BAL }],
-      [1, { hip: [0, 0.965, hz], hipR: [1.35, -0.52, 0], ch: [1.1, -0.55, 0], F: SUP, B: [[0, y, z], [0.65, 0.75, 0.15], [0.25, 1, 0]], ...BAL }],
-      [2, { hip: [0, 0.96, hz + 0.05], hipR: [1.35, -0.5, 0], ch: [1.1, -0.5, 0], F: SUP, B: [[0, y, z + 0.05], [0.65, 0.75, 0.15], [0.25, 1, 0]], ...BAL }],
-      [2.34, { hip: [0, 0.96, hz * 0.6], hipR: [1.15, -0.16, 0], ch: [0.95, -0.1, 0], F: SUP, B: [[-0.03, 0.94, 0.52], [0.5, 0.4, 0.7], [0.1, 1, 0.4]], ...BAL }],
+      [0.66, { hip: [0, 0.965, 0.05], hipR: [1.15, -0.28, 0], ch: [0.95, -0.3, 0], F: turnOut, B: [[-0.03, 1.02, 0.4], [0.6, 0.6, 0.5], [0, 1, 0.4]], ...BAL }],
+      [1, { ...hit, B: [[0, y, z], [0.65, 0.75, 0.25], [0.1, 1, 0.1]], reach: 0.873 }],
+      [2, { ...hit, B: [[0, y, z + 0.05], [0.65, 0.75, 0.25], [0.1, 1, 0.1]], reach: 0.873 }],
+      [2.34, { hip: [0, 0.96, hz * 0.5], hipR: [1.15, -0.2, 0], ch: [0.95, -0.18, 0], F: SUP, B: [[-0.03, 0.92, 0.46], [0.5, 0.3, 0.8], [0, 1, 0.4]], ...BAL }],
       [2.66, { hip: [0, 0.955, 0.02], hipR: [1, -0.02, 0], ch: [0.9, 0, 0], F: [[0.06, G, -0.1], [1, -0.72, 0.45], [0.95, 0.1, 0.5]], B: [[-0.05, 0.26, 0.34], [0.4, -0.4, 1], [0.3, 0.4, 1]] }],
+      [3, null],
+    ];
+  },
+  // tuýt (dwi chagi): quay lưng, gối chân sau co sát chân trụ, nhìn qua vai rồi tống gót thẳng ra sau; chân đá hạ xuống phía trước
+  tuyt: (y, z) => {
+    const hz = z - 0.8, hit = { hip: [0.02, 0.965, hz], hipR: [-3.45, -0.62, 0], ch: [-3.6, -0.98, 0], F: BACK, ...TUCK };
+    return [
+      [0, {}],
+      [0.26, { hip: [0.01, 0.93, 0.06], hipR: [-1.9, 0.02, 0], ch: [-2.15, 0.06, 0], F: [[0.04, G, 0.16], [-1, -0.75, 0.1], [-0.9, 0.1, 0.1]], B: [[-0.1, G + 0.05, -0.2], [-0.8, -0.95, -0.2], [-0.8, 0.1, -0.4]], ...TUCK }],
+      [0.52, { hip: [0.01, 0.95, 0.08], hipR: [-2.95, -0.06, 0], ch: [-3.2, -0.08, 0], F: BACK, B: [[0.08, 0.5, -0.06], [0.1, -0.95, -0.4], [0.1, 0.3, -1]], ...TUCK }],
+      [0.76, { hip: [0.01, 0.965, 0.1], hipR: [-3.25, -0.36, 0], ch: [-3.45, -0.55, 0], F: BACK, B: [[0.08, 0.9, 0.22], [0.05, -1, 0.1], [0.12, 0, -1]], ...TUCK }],
+      [1, { ...hit, B: [[0, y, z], [0.1, -1, 0.3], [0.15, -0.7, -0.6]], reach: 0.873 }],
+      [2, { ...hit, B: [[0, y, z + 0.05], [0.1, -1, 0.3], [0.15, -0.7, -0.6]], reach: 0.873 }],
+      [2.32, { hip: [0, 0.96, hz * 0.7], hipR: [-3.9, -0.3, 0], ch: [-4.1, -0.4, 0], F: BACK, B: [[0.02, 0.8, 0.44], [0.05, -1, 0.3], [0.5, 0.2, -0.6]], ...TUCK }],
+      [2.62, { hip: [0, 0.945, 0.05], hipR: [-4.8, -0.03, 0], ch: [-4.95, -0.03, 0], F: [[0.05, G, -0.06], [0.9, -0.75, -0.5], [0.9, 0.1, -0.1]], B: [[-0.02, 0.2, 0.34], [0.5, -0.7, 0.7], [0.6, 0.2, 0.7]] }],
+      [3, null],
+    ];
+  },
+  // lái (dwi huryeo chagi): quay như tuýt nhưng chân vung thẳng từ bên hông, gót quét ngang mặt rồi mới móc gối lại
+  lai: (y, z) => {
+    const hz = z - 0.55, IN = [[0.02, G, 0.36], ...BACK.slice(1)], hit = { hip: [0.03, 0.985, hz], hipR: [-3.95, -0.5, 0.06], ch: [-4.1, -1.1, 0.12], F: IN, ...OPEN };
+    return [
+      [0, {}],
+      [0.24, { hip: [0.01, 0.93, 0.14], hipR: [-1.9, 0.02, 0], ch: [-2.2, 0.08, 0], F: [[0.04, G, 0.38], [-1, -0.75, 0.1], [-0.9, 0.1, 0.1]], B: [[-0.1, G + 0.05, -0.2], [-0.8, -0.95, -0.2], [-0.8, 0.1, -0.4]], ...TUCK }],
+      [0.48, { hip: [0.02, 0.955, 0.24], hipR: [-2.9, -0.06, 0], ch: [-3.3, -0.1, 0], F: IN, B: [[0.14, 0.5, -0.1], [0.3, -0.95, -0.3], [0.4, 0.3, -1]], ...TUCK }],
+      [0.76, { hip: [0.02, 0.975, 0.28], hipR: [-3.4, -0.34, 0.03], ch: [-3.75, -0.62, 0.05], F: IN, B: [[0.5, 1.2, 0.42], [0.7, 0.3, 0.2], [0.7, 0.4, -0.7]], ...OPEN }],
+      [1, { ...hit, B: [[0, y, z], [0.35, 0.8, 0.8], [1, 0.4, -0.2]], reach: 0.868 }],
+      [2, { ...hit, hipR: [-4.3, -0.46, 0.06], ch: [-4.45, -1, 0.12], B: [[-0.36, y - 0.08, z - 0.12], [0, 0.7, 0.8], [0.8, 0.6, 0.3]] }],
+      [2.3, { hip: [0, 0.965, hz * 0.8], hipR: [-4.8, -0.2, 0], ch: [-4.95, -0.36, 0], F: IN, B: [[-0.3, 0.86, 0.3], [-0.3, -0.5, 0.7], [0.3, 0.6, 0.9]], ...OPEN }],
+      [2.62, { hip: [0, 0.945, 0.1], hipR: [-5.15, -0.02, 0], ch: [-5.25, -0.02, 0], F: [[0.05, G, 0.1], [0.9, -0.75, -0.3], [0.9, 0.1, 0.1]], B: [[-0.05, 0.24, 0.32], [0.3, -0.7, 0.9], [0.4, 0.3, 0.9]] }],
       [3, null],
     ];
   },
 };
 KEYED.che_truoc = KEYED.che_sau;
+/** Hông (x, z) phải dời bao nhiêu để chân đá (chân sau) duỗi còn `len` mét: đòn đạp, móc gót chỉ đẹp khi gối thẳng lúc chạm. */
+function reachHip(p, len) {
+  const [yaw, tz, tx] = [p[3], p[4], p[5]], n = Math.hypot(tx, 1, tz), up = [tx / n, 1 / n, tz / n]; // trục thân sau khi nghiêng, cùng phép xoay với rig.js
+  const x = -0.093 * Math.cos(yaw), z = 0.093 * Math.sin(yaw), y = -0.035, k = 1 / (1 + up[1]), d = up[0] * x + up[2] * z;
+  const j = [x + up[0] * y - up[0] * d * k, y * up[1] - d, z + up[2] * y - up[2] * d * k];
+  const dy = p[19] - p[1] - j[1], dx = p[18] - p[0] - j[0], dz = p[20] - p[2] - j[2], flat = Math.sqrt(Math.max(0.01, len * len - dy * dy)), h = Math.hypot(dx, dz) || 1;
+  return [dx * (1 - flat / h) * 0.5, dz * (1 - flat / h)];
+}
 /** Nối các dáng mốc bằng đường cong. */
 function buildKeyed(m) {
-  const S0 = m.startup, S1 = S0 + m.active, T = S1 + m.recovery, land = m.leg === 'back', end = land ? flipPose(STANCE) : STANCE;
+  const S0 = m.startup, S1 = S0 + m.active, T = S1 + m.recovery, land = m.leg === 'back', end = land ? turned(flipPose(STANCE), m.spin ? -TURN : 0) : STANCE;
   const time = (u) => (u <= 1 ? u * S0 : u <= 2 ? S0 + (u - 1) * m.active : S1 + (u - 2) * m.recovery);
-  const keys = KEYED[m.id](m.y, m.ext - 0.03).map(([u, o]) => [time(u), ...(!o ? end : u && m.leg === 'front' ? flipPose(pose(o)) : pose(o))]);
+  const keys = KEYED[m.id](m.y, m.ext - 0.03).map(([u, o]) => {
+    if (!o) return [time(u), ...end];
+    const p = pose(o), k = o.reach && reachHip(p, o.reach);
+    if (k) { p[0] += k[0]; p[2] += k[1]; }
+    return [time(u), ...(u && m.leg === 'front' ? flipPose(p) : p)];
+  });
   const n = Math.ceil(T * RATE), list = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: POSE_LEN }, (_, d) => warpFree(keys, d + 1, (i / n) * T)));
   return { list, n, T, S0, S1, end, land };
 }
@@ -207,7 +288,8 @@ function buildDolgae(m) {
   const at = (t) => {
     const k = ease((t / S0 - 0.6) / 0.25), hop = 0.17 * Math.sin(Math.PI * clamp((t - S0 * 0.55) / (S1 + 0.14 - S0 * 0.55))), hit = ease((t / S0 - 0.75) / 0.25) * (1 - ease((t - S1) / 0.14));
     const b = turned(sampleMove(base, Math.max(0, t <= S0 ? b0 - (S0 - t) : b0 + t - S0)), -TURN);
-    b[1] += hop; b[10] += hop * (1 - hit); b[19] += hop + 0.1 * hop;
+    const tuck = hop / 0.17;
+    b[1] += hop; b[10] += hop * (1 - hit); b[19] += hop + 0.2 * tuck; b[20] -= 0.12 * tuck; b[22] -= 1.2 * tuck; // đang bay: chân kia co lại, mũi chân buông xuống
     if (k >= 1) return b;
     const a = pose({}); for (let d = 0; d < POSE_LEN; d++) a[d] = warpFree(wind, d + 1, Math.min(t, wind.at(-1)[0]));
     return lerpPose(a, b, k);
@@ -228,9 +310,8 @@ export function buildKeys(m) {
     if (c.flip) p = flipPose(p);
     return p;
   };
-  const a = raw(t0), b = raw(tc), z = raw(t1), held = c.hold && raw(c.hold);
-  const spin = c.turn ? Math.round((z[3] - STANCE[3]) / TURN) * TURN : 0, end = c.land ? flipPose(STANCE) : turned(STANCE, spin);
-  const goal = hand ? null : [0, m.y, m.ext - 0.03];
+  const a = raw(t0), b = raw(tc), z = raw(t1), end = c.land ? flipPose(STANCE) : STANCE;
+  const goal = hand ? null : [c.side || 0, m.y, m.ext - 0.03];
   // hông đứng ở chỗ chân đá duỗi tự nhiên vừa tới điểm chạm
   const reach = hand ? 0 : Math.min(Math.sqrt(LEG ** 2 - Math.min(0.6, (m.y - b[1]) ** 2)), Math.max(0.74, b[leg + 2] - b[2]) + 0.06);
   const off = (p, to) => [to[0] - p[0], to[2] - p[2]], oa = off(a, STANCE), ob = off(b, hand ? [0, 0, 0.1] : [0, 0, goal[2] - reach]), oz = off(z, end);
@@ -238,16 +319,18 @@ export function buildKeys(m) {
     const up = ease(t / S0), dn = ease((t - S1) / (T - S1)), w = ease((t - S0 * 0.4) / (S0 * 0.6)) * (1 - ease((t - S1) / ((T - S1) * 0.45)));
     let q = raw(clock(t));
     q = shift(q, mix(mix(oa[0], ob[0], up), oz[0], dn), 0, mix(mix(oa[1], ob[1], up), oz[1], dn));
-    if (held) for (const i of [3, 6]) q[i] = mix(q[i], held[i], w);
     if (c.lean) { q[4] += c.lean * w; q[7] += c.lean * 1.4 * w; }
-    if (c.arms) q = setHands(q, ARMS[c.arms[0]], c.arms[1] * w);
+    if (c.arms) q = setHands(q, ARMS[c.arms[0]], c.arms[1] * (c.arms[2] ? ease(t / (S0 * 0.45)) * (1 - dn) : w));
+    if (c.pivot) {
+      const a = c.pivot * (c.flip ? -1 : 1) * ease((t - S0 * 0.2) / (S0 * 0.7)) * (1 - dn);
+      aim(q, sup + 3, a); aim(q, sup + 6, a * 0.7); q[3] += a * 0.25;
+    }
     if (hand) { const k = ease((t - S0 * 0.4) / (S0 * 0.6)) * (1 - ease((t - S1) / (m.recovery * 0.6))); q[33] = k; q[34] = m.y; q[35] = m.ext; }
     else {
       q[sup + 1] = Math.min(q[sup + 1], G + 0.03); // chân trụ không rời sàn
       for (let d = 0; d < 3; d++) {
         q[leg + d] += (goal[d] - b[leg + d] - (d === 1 ? 0 : ob[d >> 1])) * w;
         if (c.toe) q[leg + 3 + d] = mix(q[leg + 3 + d], c.toe[d], w);
-        if (c.knee) q[leg + 6 + d] = mix(q[leg + 6 + d], c.knee[d], w);
       }
     }
     q = lerpPose(STANCE, q, ease(t / (S0 * 0.5)));

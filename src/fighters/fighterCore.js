@@ -38,6 +38,7 @@ export class FighterCore {
     this.feints = 0;      // số lần nhấc chân doạ liên tiếp
     this.va = this.vl = 0; // đang đi tới / đi ngang nhanh bao nhiêu (m/s)
     this.gas = 1;         // thể lực còn lại
+    this.cost = 0;        // cú vừa ra tốn bao nhiêu
     this.ox = this.x; this.oz = this.z;
     this.shoves = [];     // các lần đẩy gần đây (giây)
     this.shovedAt = -9;   // lúc vừa bị đẩy
@@ -152,7 +153,7 @@ export class FighterCore {
   start(id, combo, opp) {
     this.move = MOVES[id];
     this.attackNo++;
-    this.spend(CFG.gas[this.move.kind !== 'kick' ? this.move.kind : this.move.spin ? 'spin' : this.move.zone === 'head' ? 'head' : 'kick']);
+    this.spend(this.cost = CFG.gas[this.move.kind !== 'kick' ? this.move.kind : this.move.spin ? 'spin' : this.move.zone === 'head' ? 'head' : 'kick']);
     this.combo = combo;
     this.leaning = false; // cú đẩy tự động: đối thủ vừa ra đòn thì rút tay về, khỏi bị phạt
     if (this.move.kind !== 'push') this.evade = 0;

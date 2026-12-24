@@ -6,7 +6,7 @@ export const SERVER = import.meta.env.VITE_ONLINE || (import.meta.env.DEV ? 'ws:
 const ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 
 export class Online {
-  /** @param {{token:string, onMessage:(m:object)=>void, onClose:(code:number)=>void}} d */
+  /** @param {{token:string, look:()=>string, onMessage:(m:object)=>void, onClose:(code:number)=>void}} d */
   constructor(d) { Object.assign(this, d); this.name = ''; this.hellos = []; setInterval(() => { if (this.open) this.ws.send('ping'); }, 25_000); }
 
   get open() { return this.ws?.readyState === WebSocket.OPEN; }
@@ -16,7 +16,7 @@ export class Online {
     this.name = name;
     if (!this.open) await (this.opening ??= this.connect().catch(() => this.connect()).finally(() => { this.opening = null; }));
     const me = new Promise((ok, no) => { this.hellos.push(ok); setTimeout(() => no(new Error('timeout')), 6000); });
-    this.say({ t: 'hello', token: this.token, name: this.name, v: VERSION });
+    this.say({ t: 'hello', token: this.token, name: this.name, v: VERSION, look: this.look?.() });
     return me;
   }
 

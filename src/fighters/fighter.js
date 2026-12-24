@@ -3,12 +3,13 @@ import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { FighterCore, STEP } from './fighterCore.js';
 import { Rig } from './rig.js';
 import { CFG, MOVES } from '../combat/config.js';
-import { STANCE, LIMP, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex } from './poses.js';
+import { STANCE, LIMP, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex, live } from './poses.js';
 import { Feet, SLACK } from './feet.js';
-import { dress, dressSkin, keepOnly } from './surface.js';
+import { dress, dressSkin, keepOnly, swapHead } from './surface.js';
 
 const _v = new THREE.Vector3();
 const KEYS = Object.fromEntries(Object.values(MOVES).map((m) => [m.id, buildKeys(m)]));
+const HEEL = /^(dap|tuyt|che)/; // chạm bằng gót hoặc lòng bàn chân
 const COLOR = { chung: 0x1f5fe0, hong: 0xd8203a };
 const FALL = 0.6; // giây từ lúc trúng đòn tới lúc lưng chạm sàn
 const CLIP = { down: ['knocked_down', CFG.downTime], getup: ['getting_up', CFG.getupTime], win: ['victory', 0], lose: ['defeated', 0] };
@@ -28,8 +29,8 @@ export class Fighter extends FighterCore {
     this.armed(true);
     dress(part('armor'), store, { roughness: 0.42, color: COLOR[side] });
     dress(part('helmet'), store, { roughness: 0.34, color: COLOR[side] });
-    this.lids = dressSkin(this.model, store, side);
-    this.hair = part('hair_' + side);
+    this.store = store;
+    this.wearFace(side);
     this.makeHeldHelmet();
     this.root.add(this.model);
     scene.add(this.root);
@@ -48,6 +49,7 @@ export class Fighter extends FighterCore {
 
     this.feet = new Feet();
     this.mirHome = side === 'hong'; // vào hiệp hai bên đều quay ngực về phía khán giả
+    this.style = 0; // kiểu thủ, xem STYLES trong poses.js
     this.beatOff = side === 'hong' ? 0.5 : 0;
     this.rest(this.x, this.z);
   }
@@ -79,6 +81,24 @@ export class Fighter extends FighterCore {
     this.held.castShadow = true;
     this.model.add(this.held);
     this.wearHelmet(true);
+  }
+
+  wearFace(who) {
+    this.who = this.want = who;
+    this.lids = dressSkin(this.model, this.store, who);
+    this.hair = this.model.getObjectByName('hair_' + who);
+    this.hair.visible = !this.helmetOn;
+  }
+
+  /** Mang gương mặt khác (looks.js). Chưa có sẵn thì giữ mặt cũ tới khi tải xong; không tải được thì thôi. */
+  async look({ who, tone, style }) {
+    this.style = style; this.want = who;
+    if (who !== this.who) {
+      const from = await this.store.head(who).catch(() => null);
+      if (!from || this.want !== who) return;
+      if (who !== this.who) { swapHead(this.model, from, who); this.wearFace(who); }
+    }
+    this.model.getObjectByName('skin_' + who).material.color.setRGB(tone, tone ** 1.25, tone ** 1.5);
   }
 
   wearHelmet(b) {
@@ -130,10 +150,10 @@ export class Fighter extends FighterCore {
     if (this.state === 'attack') {
       const m = this.move, k = KEYS[m.id], ph = this.phase, st = this.startup, a = st + m.active;
       const t = ph === 'startup' ? (this.t / st) * k.S0 : ph === 'active' ? k.S0 + this.t - st : k.S1 + ((this.t - a) / this.recovery) * (k.T - k.S1);
-      const p = sampleMove(k, t), i = strikeIndex(m) + 2, near = Math.max(0.35, oppGap - CFG.hurt[m.zone].r + 0.04);
+      const p = sampleMove(k, t), i = strikeIndex(m) + 2, near = Math.max(0.35, oppGap - CFG.hurt[m.zone].r + 0.04 - (HEEL.test(m.id) ? 0.13 : 0)); // đạp bằng gót: cổ chân nằm sau lòng bàn chân
       // bàn chân dừng ở mặt giáp, và chỉ tới đó đúng lúc chạm dù đối thủ đứng gần
       const u = Math.min(1, Math.max(0, (t / k.S0 - 0.4) / 0.6)), stop = near - 0.42 * (1 - u * u * (3 - 2 * u));
-      if (p[i] > stop) p[i] += (stop - p[i]) * Math.min(1, u * 5);
+      if (p[i] > stop) { const d = (stop - p[i]) * Math.min(1, u * 5); p[i] += d; if (m.kind === 'kick') p[2] += Math.max(-0.2, d * u); } // hông lùi theo, chân đá vẫn duỗi thẳng
       return p;
     }
     if (this.state === 'act') return actPose(this.act, this);
@@ -144,9 +164,8 @@ export class Fighter extends FighterCore {
     // thỉnh thoảng thu/mở thế chân như đang dò cự ly
     if (this.clock > this.widthAt) { this.widthAt = this.clock + 0.7 + Math.random() * 1.1; this.width = Math.random() * 0.2 - 0.12; }
     p[11] += this.width * 0.6; p[20] -= this.width * 0.4;
-    // nghiêng người theo gia tốc: lùi thì ngả sau, lao tới thì chúi trước
-    const lean = Math.max(-1, Math.min(1, (this.ux * this.fx + this.uz * this.fz) / 5));
-    p[4] += lean * 0.12; p[7] += lean * 0.1; p[1] -= Math.abs(lean) * 0.012;
+    const s = this.mir ? -1 : 1;
+    live(p, this.style, this.clock / CFG.beat + this.beatOff, this.ux * this.fx + this.uz * this.fz, (this.ux * this.fz - this.uz * this.fx) * s, this.state === 'step' ? Math.min(1, this.t / this.stepTime) : null);
     if (this.weary) { const w = this.weary; p[4] += w * 0.16; p[7] += w * (0.12 + 0.05 * Math.sin(this.clock * 7)); p[1] -= w * 0.02; } // hết hơi: gập người, vai phập phồng
     return p;
   }

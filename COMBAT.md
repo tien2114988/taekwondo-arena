@@ -85,9 +85,9 @@ Trong bài tập, đối thủ ra đòn chậm hơn (×1,6) và hồi đòn lâu
 
 ## Thể lực (`CFG.gas`, `CFG.tired`)
 
-Mỗi cú đá tốn 0,075 (đá mặt 0,09, đòn xoay 0,14, đấm 0,04), mỗi bước nhảy 0,025; đứng yên hồi 0,17 mỗi giây, đang đi 0,11. Sang hiệp mới thì đầy lại.
-Dưới 0,5 bắt đầu chậm; cạn sạch thì khởi động ×1,5, hồi đòn ×1,6, đi chậm 35%. Bước lùi không chậm đi để người chơi vẫn đoán được cú né.
-Đá liên tục: 6–7 cú đầu bình thường, tới cú thứ 12 chậm 40%. Đá mỗi giây một cú thì không bao giờ chậm.
+Chỉ để chặn người bấm loạn xạ, không để cản lối đánh nhanh. Mỗi cú đá tốn 0,045 (đá mặt 0,055, đòn xoay 0,09, đạp 0,03, đấm 0,025), mỗi bước nhảy 0,012; trúng đối thủ thì được trả lại 60%. Đứng yên hồi 0,24 mỗi giây, đang đi 0,18. Sang hiệp mới thì đầy lại.
+Dưới 0,35 bắt đầu chậm; cạn sạch thì khởi động ×1,4, hồi đòn ×1,5, đi chậm 30%. Bước lùi không chậm đi để người chơi vẫn đoán được cú né.
+Đá trượt liên tục không nghỉ: chừng 13 cú đầu bình thường rồi mới chậm dần. Đánh bình thường, kể cả đá liên hoàn, thì không bao giờ chậm (máy đấu máy: 0% thời gian bị chậm).
 
 ## Bị đếm, knock-out (`RULES.down`)
 

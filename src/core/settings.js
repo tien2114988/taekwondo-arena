@@ -1,8 +1,10 @@
 /** Cài đặt lưu trên máy người chơi. */
 import { RULES } from '../combat/config.js';
+import { setWomen } from '../career/names.js';
+import { isWoman } from '../fighters/looks.js';
 
 const KEY = 'tkd-settings';
-const DEFAULTS = { touchMode: 'buttons', btnSize: 72, btnOpacity: 55, music: 70, vibrate: true, quality: 'auto', fps: 120, roundSeconds: 90, lessons: [], name: '', token: '' };
+const DEFAULTS = { touchMode: 'buttons', btnSize: 72, btnOpacity: 55, music: 70, vibrate: true, quality: 'auto', fps: 120, roundSeconds: 90, lessons: [], name: '', token: '', look: 'chung' };
 
 function load() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
@@ -17,5 +19,5 @@ export function setSetting(k, v) {
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* chế độ ẩn danh */ }
   for (const fn of listeners) fn(settings);
 }
-function apply() { RULES.roundDuration = settings.roundSeconds; }
+function apply() { RULES.roundDuration = settings.roundSeconds; setWomen(isWoman(settings.look)); }
 apply();

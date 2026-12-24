@@ -73,9 +73,18 @@ export function keepOnly(model, names) {
   for (const o of drop) o.removeFromParent();
 }
 
+/** Đổi gương mặt: bỏ da, mắt, tóc cũ, gắn lưới của người mới vào cùng bộ xương. */
+export function swapHead(model, from, who) {
+  const body = model.getObjectByName('body'), old = [], add = [];
+  model.traverse((o) => { if (/^(skin|eyes|hair|tail)_/.test(o.name)) old.push(o); });
+  from.traverse((o) => { if (o.isSkinnedMesh && o.name.endsWith('_' + who)) add.push(o); });
+  for (const o of old) { o.removeFromParent(); o.material.dispose(); }
+  for (const o of add) { const m = new THREE.SkinnedMesh(o.geometry, o.material); m.name = o.name; m.bind(body.skeleton, body.bindMatrix); body.parent.add(m); }
+}
+
 /** Da, mắt, tóc của một người. Trả về các lưới có dáng nhắm mắt. */
 export function dressSkin(model, store, who) {
-  const part = (n) => model.getObjectByName(`${n}_${who}`), skin = part('skin'), eyes = part('eyes'), hair = part('hair');
+  const part = (n) => model.getObjectByName(`${n}_${who}`), skin = part('skin'), eyes = part('eyes'), hair = part('hair'), tail = part('tail'); // tail: đuôi tóc thò ra dưới mũ
   skin.material = new Skin({ map: store.tex[who + '_skin'], envMapIntensity: 0.6 });
   skin.material.normalNode = layered(null, pores, 46, 0.1);
   skin.material.roughnessNode = texture(pores, uv().mul(46)).w.mul(-0.1).add(0.56).add(diffuseColor.g.smoothstep(0.02, 0.12).oneMinus().mul(0.5)); // chân tóc thì lì, không bóng như da
@@ -89,6 +98,7 @@ export function dressSkin(model, store, who) {
   eyes.material.roughnessNode = ball.select(0.08, 0.6);
   hair.material = fine(Hair, { roughness: 1, envMapIntensity: 0.6, alphaTest: 0.3 });
   hair.castShadow = true;
+  if (tail) { tail.material = hair.material; tail.castShadow = tail.receiveShadow = true; tail.frustumCulled = false; }
   for (const m of [skin, eyes, hair]) { m.receiveShadow = true; m.frustumCulled = false; }
   return [skin, eyes];
 }

@@ -5,6 +5,7 @@ import { techRows } from './hud.js';
 import { MOVES, RULES } from '../combat/config.js';
 import { LESSONS } from '../ai/training.js';
 import { settings, setSetting } from '../core/settings.js';
+import { FACES } from '../fighters/looks.js';
 import { SERVER } from '../net/online.js';
 import { LOBBY_SCREENS } from './lobby.js';
 import { btn, head } from './parts.js';
@@ -15,6 +16,7 @@ import { icon } from './icons.js';
 
 const kbd = (s) => s.split(' ').map((k) => (k === '…' ? k : `<kbd>${k}</kbd>`)).join('');
 const row = (...c) => `<tr>${c.map((x) => `<td>${x}</td>`).join('')}</tr>`;
+const PICS = import.meta.glob('../assets/faces/*.webp', { query: '?url', import: 'default', eager: true }), pic = (id) => PICS[`../assets/faces/${id}.webp`];
 const tile = (act, ic, label) => `<button class="tile" data-act="${act}">${icon(ic)}<b>${label}</b></button>`;
 const seg = (key, opts) => `<div class="seg" data-set="${key}">${opts.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div>`;
 const range = (id, min, max, unit) => `<input type="range" id="${id}" min="${min}" max="${max}" aria-label="${id}"><output data-out="${id}" data-unit="${unit}"></output>`;
@@ -26,9 +28,10 @@ export class Menu {
     this.mode = { type: 'ai', difficulty: 'normal' };
     const screen = (id, html, cls = '') => `<section class="screen ${cls} hidden" id="menu-${id}">${html}</section>`;
     root.insertAdjacentHTML('beforeend', [
-      screen('main', `<div class="top">${SERVER ? '<button class="chip" data-act="name" aria-label="Đổi tên"></button>' : ''}<h1>Taekwondo Tournament</h1><button class="ico" data-act="help" aria-label="Hướng dẫn">${icon('help')}</button><button class="ico" data-act="settings" aria-label="Cài đặt">${icon('gear')}</button></div>
+      screen('main', `<div class="top">${SERVER ? '<button class="chip" data-act="name" aria-label="Đổi tên"></button>' : ''}<h1>Taekwondo Tournament</h1><button class="ico me-face" data-act="faces" aria-label="Chọn nhân vật"><img alt=""></button><button class="ico" data-act="help" aria-label="Hướng dẫn">${icon('help')}</button><button class="ico" data-act="settings" aria-label="Cài đặt">${icon('gear')}</button></div>
         <div class="dock">${SERVER ? tile('top', 'trophy', 'Xếp hạng') + tile('friend', 'friends', 'Phòng') : ''}${tile('career', 'medal', 'Giải đấu')}${SERVER ? tile('diff', 'bot', 'Đấu máy') : ''}${tile('train', 'target', 'Tập luyện')}<button class="btn gold play" data-act="${SERVER ? 'find' : 'diff'}">Đấu</button></div>`, 'home'),
       screen('diff', `${head('Đấu với máy')}<div class="choice">${[['easy', 'Dễ'], ['normal', 'Vừa'], ['hard', 'Khó']].map(([d, l]) => `<button class="big ${d}" data-diff="${d}"><i class="belt"></i><b>${l}</b></button>`).join('')}</div>`, 'page'),
+      screen('faces', `${head('Chọn nhân vật')}<div class="seg faces" data-set="look" data-allow-scroll>${Object.entries(FACES).map(([id, [name]]) => `<button data-v="${id}"><img src="${pic(id)}" alt="" loading="lazy"><b>${name}</b></button>`).join('')}</div><p class="note">Chọn võ sĩ nữ thì đối thủ cũng là nữ, như thi đấu thật.</p>`, 'page'),
       screen('train', `${head('Tập luyện')}<div class="lessons" data-allow-scroll>${LESSONS.map((l, i) => `<button class="btn" data-lesson="${i}"><b>${i + 1}</b><span>${l.title}</span><em></em></button>`).join('')}</div>`, 'page'),
       screen('help', `${head('Hướng dẫn')}<div class="panel" data-allow-scroll>
         <h3>Né và phản đòn</h3><p>Đối thủ đá bao nhiêu cú thì lùi bấy nhiêu nhịp. Lùi khi chân họ vừa vung ra: sớm quá sẽ bị đuổi kịp, muộn quá thì dính đòn. Đá hụt xong họ không đỡ được trong chốc lát, đó là lúc phản đòn.</p>
@@ -49,7 +52,7 @@ export class Menu {
         <p>Mỗi gam-jeom cho đối thủ 1 điểm. Trong ${RULES.lastSeconds} giây cuối hiệp, lỗi ra vạch, ngã và né tránh cho đối thủ ${RULES.lastSecondsPoints} điểm. Đủ ${RULES.maxGamJeom} gam-jeom trong một hiệp thì thua hiệp đó.</p>
         <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. </p>
         <p><b>Bị đếm và knock-out:</b> đòn nào trúng cũng có thể làm ngã, trọng tài dừng giờ và đếm tới 8. Đòn điểm càng cao càng dễ ngã; trúng nhiều cú cùng loại (từ cú thứ 5 với đá giáp, thứ 3 với đá mặt và đòn xoay) và càng về cuối trận càng dễ. Nghỉ giữa hiệp thì hồi một nửa. Bị đếm lần thứ ${RULES.koFrom} trong trận trở đi thì có thể bất tỉnh: thua knock-out luôn.</p>
-        <p><b>Thể lực:</b> thanh nhỏ dưới tên. Mỗi cú đá tốn một ít, đòn xoay tốn gấp đôi. Dưới một nửa thì đá và đi chậm dần; đứng lại thở vài giây là hồi.</p>
+        <p><b>Thể lực:</b> thanh nhỏ dưới tên. Mỗi cú đá tốn một ít, đòn xoay tốn gấp đôi. Đá nhanh, đá liên hoàn thoải mái; chỉ khi vung loạn xạ liên tục mà không trúng ai thì mới hụt hơi: dưới một phần ba là đá và đi chậm dần, đứng lại thở vài giây là hồi. Đá trúng thì tốn ít hơn.</p>
         <h3>Giải đấu</h3><p>Mỗi giải có hệ số G, vô địch được G × 10 điểm: ${kbd('G1')} Vietnam Open, SEA Games; ${kbd('G2')} Korea Open; ${kbd('G4')} châu Á, ASIAD; ${kbd('G6')} Grand Prix; ${kbd('G10')} Grand Prix Final; ${kbd('G20')} Olympic. Điểm mùa trước còn một nửa, mùa trước nữa thì hết.</p><p>Vào tứ kết Đại hội toàn quốc thì lên đội tuyển dự SEA Games, châu Á. Vào tứ kết châu Á thì dự ASIAD. Olympic lấy top 5 thế giới, nhất bảng Grand Slam và người qua vòng loại.</p>
         <p>Top 5 thế giới vào thẳng Olympic, còn lại đánh vòng loại châu lục. Ở Olympic, ai thua người vào chung kết thì được đấu vớt tranh huy chương đồng. Bỏ trận giữa chừng là thua.</p>
         <h3>Giải của nhóm bạn</h3><p>Phòng → Tạo giải, gửi mã cho bạn bè: 3–16 người đánh loại trực tiếp, hoặc 3–8 người đánh vòng tròn (thắng 3 điểm, bằng điểm thì xét đối đầu rồi hiệu số hiệp). Ô trên của cặp đấu mặc giáp xanh, ô dưới giáp đỏ.</p><p>Tới lượt mà 3 phút không vào sân, hoặc đối thủ đã sẵn sàng mà bạn để quá 1 phút, thì bị xử thua. Rời giải là thua các trận còn lại.</p>
@@ -118,6 +121,7 @@ export class Menu {
   syncSettings() {
     const vals = { vol: Math.round(sfx.volume * 100), music: settings.music, btnSize: settings.btnSize, btnOpacity: settings.btnOpacity };
     for (const id in vals) { this.root.querySelector('#' + id).value = vals[id]; const o = this.root.querySelector(`[data-out="${id}"]`); o.textContent = vals[id] + o.dataset.unit; }
+    this.root.querySelector('.me-face img').src = pic(settings.look);
     this.root.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(settings[b.parentElement.dataset.set]) === b.dataset.v));
   }
 

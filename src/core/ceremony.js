@@ -71,14 +71,15 @@ export class Ceremony {
     return Object.assign(g, { metal, bind });
   }
 
-  /** @param {number} n số người trên bục (2–4)  @param {(p:{x:number, low:number, wide:number}[])=>void} onPlace chân từng bậc và bề ngang bậc trên màn hình (0..1), mỗi khung hình  @param {string[]} flags cờ từng hạng (biểu tượng), rỗng = không khoác cờ */
-  start(n, onPlace, flags = []) {
+  /** @param {number} n số người trên bục (2–4)  @param {(p:{x:number, low:number, wide:number}[])=>void} onPlace chân từng bậc và bề ngang bậc trên màn hình (0..1), mỗi khung hình  @param {string[]} flags cờ từng hạng (biểu tượng), rỗng = không khoác cờ  @param {object[]} looks gương mặt từng hạng (looks.js) */
+  start(n, onPlace, flags = [], looks = []) {
     while (this.team.length < n) { const f = new Fighter(this.scene, this.store, this.team.length % 2 ? 'hong' : 'chung'); this.team.push(f); this.medals.push(this.hang(f)); }
     Object.assign(this, { on: true, t: 0, n, onPlace, beat: 0, next: 0, lit: false, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
     const order = n > 3 ? [-0.5, -1.5, 0.5, 1.5] : [0, -1, 1]; // chỗ đứng từng hạng
     this.x = order.slice(0, n).map((k) => k * W);
     this.team.forEach((f, i) => {
       if (i >= n) return;
+      if (looks[i]) f.look(looks[i]);
       f.reset(this.x[i], Z + 0.05);
       f.fx = 0; f.fz = 1; f.rest(f.x, f.z);
       f.wearHelmet(false); f.held.visible = false; f.ring.visible = false; f.armed(false);

@@ -71,7 +71,7 @@ export class CareerScreens {
   fight() {
     const { C } = this, { k, foe, side } = bout(C), stage = STAGE[k], [chung, hong] = (side === 'chung' ? [C.me, foe] : [foe, C.me]).map((c) => this.card(c));
     this.live = true;
-    this.menu.start({ type: 'ai', career: { title: `${eventNow(C).name} · ${stage}`, board: [eventNow(C).name.toUpperCase(), stage.toUpperCase()], side, chung, hong, level: strength(C, foe), late: LATE.includes(k) } });
+    this.menu.start({ type: 'ai', career: { foe: [this.who(foe).name, foe[0] === '#' ? C.me : foe], title: `${eventNow(C).name} · ${stage}`, board: [eventNow(C).name.toUpperCase(), stage.toUpperCase()], side, chung, hong, level: strength(C, foe), late: LATE.includes(k) } });
     this.side = side;
   }
   /** Trận vừa ngã ngũ: ghi ngay, để tải lại trang không đánh lại được trận đã thua. */
@@ -129,7 +129,7 @@ export class CareerScreens {
   showPrize(r, ev) {
     const { C } = this, medal = r.place <= 3, qual = r.id === 'qual';
     const pts = r.slam ? `<b>+${r.slam}</b> điểm Grand Slam` : r.g ? `<b>+${num(r.pts)}</b> điểm` : '', gain = [pts, r.rank === r.before || r.id === 'nat' ? '' : `Hạng ${r.before} → <b>${r.rank}</b>`].filter(Boolean).join(' · ');
-    if (medal && !qual) return this.onAward({ ev, sub: ev.name, place: r.place, gain, act: 'career', label: 'Tiếp tục', rows: r.podium.slice(0, 4).map((c, i) => { const w = this.who(c, r.id); return { place: Math.min(3, i + 1), name: w.name, mark: mark(w), flag: ev.id === 'nat' || w.crest ? '' : w.flag, note: w.team, me: c === C.me }; }) });
+    if (medal && !qual) return this.onAward({ ev, sub: ev.name, place: r.place, gain, act: 'career', label: 'Tiếp tục', rows: r.podium.slice(0, 4).map((c, i) => { const w = this.who(c, r.id); return { place: Math.min(3, i + 1), name: w.name, mark: mark(w), flag: ev.id === 'nat' || w.crest ? '' : w.flag, note: w.team, me: c === C.me, code: c[0] === '#' ? C.me : c }; }) });
     this.theme('prize', ev);
     this.menu.screens.prize.classList.toggle('win', !!r.quota);
     this.$('prize').innerHTML = `${emblem(ev)}<div><small>${ev.name}</small><h2>${qual ? (r.quota ? 'Có vé Olympic' : 'Lỡ vé Olympic') : PRIZE[r.place]}</h2></div>`;

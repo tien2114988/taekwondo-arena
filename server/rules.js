@@ -15,6 +15,8 @@ export function cleanName(s) {
 }
 
 const NAMES = ['Tuấn Kiệt', 'minhkhoa', 'Bảo Ngọc', 'Hoàng Long', 'thanhtam', 'Gia Bảo', 'Khánh Linh', 'ducanh', 'Quốc Huy', 'Phương Thảo', 'hainam', 'Nhật Minh', 'Trúc Anh', 'vietanh', 'Đăng Khoa', 'Hải Đăng', 'ngocmai', 'Thành Đạt', 'Mỹ Duyên', 'trunghieu', 'Anh Thư', 'Phúc Lâm', 'kimngan', 'Tiến Dũng', 'Hồng Phúc', 'baolong', 'Thu Hà', 'Công Vinh', 'lananh', 'Hữu Phước'];
+/** Gương mặt người chơi chọn: chỉ là mã ngắn để máy kia vẽ, lạ thì bỏ. */
+export const cleanLook = (s) => (/^[a-z]{2,10}$/.test(s) ? s : undefined);
 /** Tên và điểm cho đối thủ máy khi không có người: sát trình với người chơi, không trùng tên họ. */
 export function stranger(name, pts, rnd = Math.random) {
   const list = NAMES.filter((n) => n !== name), n = list[Math.floor(rnd() * list.length)];

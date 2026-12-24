@@ -1,0 +1,32 @@
+/** Gương mặt của võ sĩ: chọn theo quốc gia và tên nên cùng một người thì lúc nào cũng cùng một mặt. Chỉ là hình ảnh, không đụng tới luật. */
+/** id → [tên hiện ở trang chọn, nữ?, độ sáng da của ảnh gốc]. Ba lưới chung, hong, referee nằm trong fighter.glb, còn lại mỗi người một file head_*.glb. */
+export const FACES = {
+  chung: ['Khoa', 0, 1], bao: ['Bảo', 0, 0.88], minjun: ['Min-jun', 0, 1], hong: ['Leo', 0, 1], omar: ['Omar', 0, 0.82], nils: ['Nils', 0, 1], kofi: ['Kofi', 0, 0.5],
+  linh: ['Linh', 1, 1], thu: ['Thu', 1, 0.88], mina: ['Mina', 1, 0.88], anna: ['Anna', 1, 1], ada: ['Ada', 1, 0.5],
+};
+/** Nước → gương mặt có thể gặp: [các nước, nam, nữ]; dòng đầu tiên khớp thì lấy. */
+export const FACE_SETS = [
+  ['KR CN JP TW HK MO MN', 'minjun chung', 'linh thu'],
+  ['VN TH PH SG ID MY MM LA TL KH BN', 'chung bao minjun', 'linh thu'],
+  ['UZ KZ KG TJ NP BT', 'chung bao omar', 'linh thu mina'],
+  ['IR AF IN PK LK JO SA LB QA AE PS BH OM TR AZ TN EG MA', 'omar', 'mina'],
+  ['US GB FR BE CA', 'hong nils kofi', 'anna ada mina'],
+  ['BR CU DO CO', 'hong omar kofi', 'mina ada'],
+  ['MX CL AR ES IT GR', 'hong omar', 'mina anna'],
+  ['CI NE SN ML NG BF KE PG FJ TO WS', 'kofi', 'ada'],
+  ['AU NZ HR HU RS PL DK DE', 'nils hong', 'anna'],
+].map(([a, m, w]) => [a.split(' '), m.split(' '), w.split(' ')]);
+/** Độ sáng da theo nước, 1 = như ảnh gốc của 'chung'. */
+export const TONES = { TH: 0.9, PH: 0.88, ID: 0.86, MY: 0.88, MM: 0.86, LA: 0.9, TL: 0.72, KH: 0.86, BN: 0.88, SG: 0.95, KR: 0.99, IN: 0.7, PK: 0.78, LK: 0.66, NP: 0.82, BT: 0.86, PG: 0.5, FJ: 0.55, TO: 0.62, WS: 0.62, CU: 0.7, DO: 0.66, BR: 0.82, CO: 0.85, MX: 0.88, EG: 0.8, MA: 0.84, TN: 0.86 };
+
+export const isWoman = (id) => !!FACES[id]?.[1];
+const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 99991, 7);
+/** @param {string} name  @param {string} code mã nước, rỗng = nước nào cũng được  @param {boolean} women  @param {string} not mặt của người kia: tránh nếu còn mặt khác */
+export function look(name, code, women, not = '') {
+  const set = FACE_SETS.find((s) => s[0].includes(code)), all = set ? set[women ? 2 : 1] : Object.keys(FACES).filter((k) => isWoman(k) === !!women);
+  const list = all.filter((k) => k !== not), h = hash(name), who = (list.length ? list : all)[h % (list.length || all.length)];
+  const tone = Math.min(1.15, Math.max(0.72, (TONES[code] ?? FACES[who][2]) / FACES[who][2])) * (0.95 + 0.1 * ((h >> 4) % 11) / 10);
+  return { who, tone, style: (h >> 3) % 4 };
+}
+/** Của người chơi: mặt tự chọn, da như ảnh, thế thủ chuẩn. */
+export const mine = (id) => ({ who: FACES[id] ? id : 'chung', tone: 1, style: 0 });

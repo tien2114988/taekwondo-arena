@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { bout, DT } from './helpers.js';
+import { FighterCore, NO_INTENT } from '../src/fighters/fighterCore.js';
 import { BUTTONS, CFG, MOVES, RULES, moveFor, rangeOf, reachOf } from '../src/combat/config.js';
 
 const BACK = { step: -1 }; // CHUNG đứng bên trái nên lùi là -1
@@ -238,13 +239,12 @@ describe('Tự đỡ, tự áp sát, tự đẩy (người chơi)', () => {
 
 describe('thể lực và bước chân', () => {
   it('đá dồn dập thì cạn dần, đòn chậm lại; đứng thở thì hồi', () => {
-    const b = bout(3.4), fresh = (b.run(0.02, { attack: 'tat' }), b.chung.startup); // cú đầu
-    let kicks = 0, slowest = 0, low = 1;
-    for (let i = 0; i < 600 && b.chung.gas > 0.1; i++) { b.chung.x = -1.7; b.hong.x = 1.7; b.run(0.02, { attack: 'tat' }); kicks = b.chung.attackNo; slowest = Math.max(slowest, b.chung.startup); low = Math.min(low, b.chung.gas); }
-    expect(kicks).toBeGreaterThan(7);
-    expect(slowest).toBeGreaterThan(fresh * 1.2);
-    b.run(1.5).run(3);
-    expect(b.chung.gas).toBeGreaterThan(low + 0.35);
+    const a = new FighterCore('chung'), b = new FighterCore('hong'), startup = MOVES.tat.startup, slow = [];
+    for (let i = 0; i < 14 / DT; i++) { a.x = -2; b.x = 2; const go = a.canAct; a.intend({ ...NO_INTENT, attack: go ? 'tat' : null }, b); if (go) slow.push(a.startup / startup); a.update(DT, b); }
+    expect(slow.slice(0, 12).every((k) => k === 1)).toBe(true); // cả chục cú liền tay vẫn nhanh như cú đầu
+    expect(slow.at(-1)).toBeGreaterThan(1.2);
+    const low = a.gas; for (let i = 0; i < 2.5 / DT; i++) { a.intend(NO_INTENT, b); a.update(DT, b); }
+    expect(a.gas).toBeGreaterThan(low + 0.35);
   });
   it('đá một cú rồi nghỉ một nhịp thì không bao giờ thấy chậm', () => {
     const b = bout(3.4);

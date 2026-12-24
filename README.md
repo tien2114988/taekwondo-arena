@@ -16,7 +16,8 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
 - Chỉ cú đạp chặn được cú đá của đối thủ. Ghi điểm thuần kỹ năng: đá thân phải đúng cự ly để cả bàn chân nằm trên giáp (kể cả giáp lưng), đá mặt chạm là có điểm.
 - Màn vào sân (vẫy tay, đi vào, chào, đội mũ) có khán giả hò hét và nhạc nền, bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
-- Thanh thể lực: đá dồn dập thì đòn và bước chân chậm dần, thở vài giây là hồi.
+- 12 nhân vật (7 nam, 5 nữ) để chọn; đối thủ mang gương mặt theo quốc gia, cùng giới với mình, mỗi người một kiểu thủ.
+- Thanh thể lực: chỉ người đá loạn xạ mới hụt hơi, đá nhanh và liên hoàn thoải mái; thở vài giây là hồi.
 - Né bằng khoảng cách thật, né hoàn hảo, đá liên hoàn 3 cú, giả đòn, đỡ.
 - Luật WT 06/2026: thắng 2 trong 3 hiệp, điểm tính riêng từng hiệp, chênh 15 điểm dừng hiệp (từ bán kết trở lên thì đấu hết giờ), 5 gam-jeom thua hiệp, 5 giây không ra đòn là bị phạt, đòn nào cũng có thể làm ngã và bị đếm (đòn điểm cao, trúng nhiều cú cùng loại, cuối trận thì dễ hơn), từ lần bị đếm thứ 3 trong trận có thể bị knock-out (thua luôn, y tế khiêng cáng ra). Phạm lỗi thì trọng tài hô "Kal-yeo", dừng giờ, ra hiệu phạt rồi mới đấu tiếp.
 - Cảm ứng (nút hoặc vuốt), bàn phím, tay cầm. Chất lượng đồ hoạ tự hạ khi máy yếu.
@@ -67,7 +68,7 @@ Trang game và máy chủ là hai Worker riêng trên Cloudflare, nối với re
 src/
   core/      engine (xoá phông), arena, màn vào sân, trọng tài, camera, cài đặt
   combat/    config (mọi thông số), combat (trọng tài), scoring (luật), fx
-  fighters/  fighterCore (logic, không đồ hoạ), poses + rig (dáng, IK), face (khuôn mặt, tóc), fighter (hiển thị)
+  fighters/  fighterCore (logic, không đồ hoạ), poses + rig (dáng, IK), face (khuôn mặt, tóc), fighter (hiển thị), looks (ai mang gương mặt nào)
   career/    luật chế độ Giải đấu: lịch, điểm, điều kiện dự, bốc thăm, nhánh đấu
   ai/        aiController (các mức máy), training (8 bài tập)
   input/     keyboard (+ tay cầm), touch

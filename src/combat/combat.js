@@ -228,6 +228,7 @@ export class Combat {
   land(att, def, hit) {
     const m = this.match, move = hit.move, fx = this.fx, graze = !!hit.off;
     att.struck = true;
+    att.gas = Math.min(1, att.gas + att.cost * CFG.gas.touch); // chạm được người là đánh thật, không phải bấm loạn
     const attacking = def.phase === 'active' || (def.phase === 'startup' && def.t > def.startup * 0.35 && def.move.kind === 'kick');
     const st = m.stats[att.side], out = def.receiveHit(move, att, this.rng() < (graze ? 0 : downChance(m, def.side, move)));
     if (out === 'shoved') return this.shove(att, def, hit, attacking);

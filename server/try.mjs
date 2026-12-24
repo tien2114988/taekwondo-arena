@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 const url = process.argv[2] || 'ws://127.0.0.1:5190/ws', origin = 'http://127.0.0.1:5173', nap = (t) => new Promise((r) => setTimeout(r, t));
 class P {
   constructor(name, token = crypto.randomUUID()) { Object.assign(this, { name, token, log: [], bins: 0 }); }
-  async open(v = 'x') {
+  async open(v = 'x', look) {
     this.ws = new WebSocket(url, { headers: { Origin: origin } }); this.ws.binaryType = 'arraybuffer';
     this.ws.onmessage = (e) => { if (typeof e.data === 'string') { if (e.data !== 'pong') this.log.push(JSON.parse(e.data)); } else this.bins++; };
     this.ws.onclose = (e) => { this.closed = e.code; };
     await new Promise((ok, no) => { this.ws.onopen = ok; this.ws.onerror = no; });
-    this.say({ t: 'hello', token: this.token, name: this.name, v }); this.me = await this.get('me'); return this;
+    this.say({ t: 'hello', token: this.token, name: this.name, v, look }); this.me = await this.get('me'); return this;
   }
   say(m) { this.ws.send(JSON.stringify(m)); }
   /** Lấy tin đầu tiên khớp, bỏ các tin trước nó. */
@@ -17,7 +17,8 @@ class P {
 const pair = async (a, b) => { a.say({ t: 'find' }); await a.get('searching'); b.say({ t: 'find' }); return [await a.get('match'), await b.get('match')]; };
 const tests = {
   async 'ghép hai người, hai bên báo giống nhau'() {
-    const v = 'v1', a = await new P('An').open(v), b = await new P('Bình').open(v), [m, n] = await pair(a, b);
+    const v = 'v1', a = await new P('An').open(v, 'linh'), b = await new P('Bình').open(v, '<b>'), [m, n] = await pair(a, b);
+    assert.deepEqual([n.names.chung.look, m.names.hong.look], ['linh', undefined]); // gương mặt tự chọn tới được máy kia, mã lạ thì bỏ
     assert.equal(m.id, n.id); assert.deepEqual([m.side, n.side, m.bot, m.names.hong.name], ['chung', 'hong', false, 'Bình']); assert.equal(m.seed, n.seed);
     a.say({ t: 'rtc', d: { x: 1 } }); assert.equal((await b.get('rtc')).d.x, 1);
     b.ws.send(new Uint8Array(40)); await nap(80); assert.equal(a.bins, 1);

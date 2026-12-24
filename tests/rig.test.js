@@ -50,7 +50,16 @@ describe('tư thế nhân vật', () => {
       if (!hit) continue;
       pose(p);
       const e = m.leg === 'hand' ? at('RightHand') : at((m.leg === 'front' ? 'Left' : 'Right') + 'Foot');
-      expect(Math.hypot(m.kind === 'push' ? 0 : e.x, e.y - m.y, e.z - m.ext), n).toBeLessThan(0.14);
+      expect(Math.hypot(m.kind === 'push' ? 0 : e.x - (P.SRC[m.id.replace('xoay', 'nhanh')]?.side || 0), e.y - m.y, e.z - m.ext), n).toBeLessThan(0.14);
+      const S = m.leg === 'front' ? 'Left' : 'Right';
+      if (/^(tat|nhanh|ap|xoay)/.test(m.id)) { // dollyo chạm bằng mu bàn chân: cổ chân phải duỗi gần thẳng ống chân
+        const f = at(S + 'Foot'), shin = f.clone().sub(at(S + 'Leg')), foot = at(S + 'ToeBase').sub(f);
+        expect(shin.angleTo(foot) * 180 / Math.PI, n).toBeLessThan(45);
+      }
+      if (/^(dap|tuyt|lai|che)/.test(m.id)) { // đạp, chẻ, móc gót: chân đá phải thẳng gối
+        const k = at(S + 'Leg'), knee = k.clone().sub(at(S + 'UpLeg')).angleTo(at(S + 'Foot').sub(k)) * 180 / Math.PI;
+        expect(knee, n).toBeLessThan(25);
+      }
     }
   });
   it('trong một đòn không có khớp nào giật (đổi vận tốc đột ngột giữa hai khung)', () => {

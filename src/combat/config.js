@@ -43,9 +43,9 @@ export const CFG = {
   comboGap: 0.04,
   buffer: 0.2,            // nhớ nút bấm sớm
 
-  // --- thể lực (0..1): đá dồn dập thì cạn, cạn thì đá và đi chậm lại; thở ra là hồi ---
-  gas: { punch: 0.04, push: 0.05, kick: 0.075, head: 0.09, spin: 0.14, step: 0.025, rest: 0.17, move: 0.11 }, // tốn mỗi cú / mỗi bước; hồi mỗi giây khi đứng yên / đang đi
-  tired: { from: 0.5, startup: 0.5, recovery: 0.6, walk: 0.35 }, // dưới mức `from` thì bắt đầu chậm; các số sau là chậm thêm bao nhiêu phần khi cạn sạch
+  // --- thể lực (0..1): chỉ để chặn bấm loạn. Đá qua đá lại nhanh thì gần như không mệt; đá gió liên tục mới cạn, cạn thì chậm lại ---
+  gas: { punch: 0.025, push: 0.03, kick: 0.045, head: 0.055, spin: 0.09, step: 0.012, rest: 0.24, move: 0.18, touch: 0.6 }, // tốn mỗi cú / mỗi bước; hồi mỗi giây khi đứng yên / đang đi; cú chạm được người thì hoàn lại phần `touch`
+  tired: { from: 0.35, startup: 0.4, recovery: 0.5, walk: 0.3 }, // dưới mức `from` thì bắt đầu chậm; các số sau là chậm thêm bao nhiêu phần khi cạn sạch
 
   // --- trúng đòn ---
   stun: { body: 0.3, head: 0.42, block: 0.18, shove: 0.3 },

@@ -202,6 +202,13 @@ def press(p):
 faces_of = lambda a: [[int(i) for i in q if i >= 0] for q in a]
 
 
+def person(who):
+    """Phần khai trong people.py, không cần MPFB."""
+    import ast
+    t = ast.parse(open(os.path.join(os.path.dirname(__file__), 'people.py')).read())
+    d = next(n.value for n in t.body if isinstance(n, ast.Assign) and n.targets[0].id == 'PEOPLE'); return eval(compile(ast.Expression(d), 'people', 'eval'))[who]
+
+
 def gpu():
     p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'METAL'; p.get_devices()
     for d in p.devices: d.use = True

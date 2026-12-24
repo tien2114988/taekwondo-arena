@@ -1,12 +1,14 @@
 /**
  * Bàn chân bám sàn. Chân đang đứng ghim cứng tại chỗ trên sàn (toạ độ thế giới) dù người đi vòng hay xoay;
  * người đi xa quá thì mới nhấc chân bước tới chỗ mới.
+ * Điểm ghim là ụ ngón chân, nên khi trụ xoay thì gót quét quanh nó như người thật.
  * Sửa trực tiếp cổ chân trong dáng (chỉ số 9 = chân trước, 18 = chân sau, xem poses.js).
  */
 import { G } from './poses.js';
 
 const ease = (t) => t * t * (3 - 2 * t);
 const FREE = 0.075;   // cổ chân cao hơn mức này so với sàn = chân đang đá, không ghim
+const BALL = 0.13;    // cổ chân tới ụ ngón chân
 export const SLACK = 0.1;    // lệch bao nhiêu mét thì phải bước
 const HOP = 2.6;      // nhanh hơn mức này (m/s) thì hai chân được rời sàn cùng lúc
 
@@ -25,8 +27,8 @@ export class Feet {
     if (dt > 0) { const k = 1 - Math.exp(-40 * dt); this.vx += ((x - this.x) / dt - this.vx) * k; this.vz += ((z - this.z) / dt - this.vz) * k; }
     this.x = x; this.z = z;
     const s = mir ? -1 : 1, { vx, vz } = this, v = Math.hypot(vx, vz), legs = [9, 18].map((i) => {
-      const l = P[i] * s, a = P[i + 2];
-      return { i, f: this.f[(i === 9) === !mir ? 0 : 1], wx: x + l * cs + a * sn, wz: z - l * sn + a * cs, y: P[i + 1] }; // f[0] luôn là chân trái thật
+      const h = BALL / (Math.hypot(P[i + 3], P[i + 5]) || 1), bx = P[i + 3] * h, bz = P[i + 5] * h, l = (P[i] + bx) * s, a = P[i + 2] + bz;
+      return { i, bx, bz, f: this.f[(i === 9) === !mir ? 0 : 1], wx: x + l * cs + a * sn, wz: z - l * sn + a * cs, y: P[i + 1] }; // f[0] luôn là chân trái thật
     });
     for (const l of legs) {
       const { f } = l;
@@ -41,7 +43,7 @@ export class Feet {
       if (f.mode === 'plant' && l.err > this.slack && clear) { f.mode = 'swing'; f.t = 0; f.x0 = f.x; f.z0 = f.z; f.dur = Math.max(0.12, 0.21 - v * 0.02); f.h = 0.035 + Math.min(0.05, l.err * 0.1); }
     }
     let lift = 0;
-    for (const { i, f, wx, wz, y } of legs) {
+    for (const { i, f, wx, wz, y, bx, bz } of legs) {
       if (f.mode === 'free') continue;
       let up = 0;
       if (f.mode === 'swing') {
@@ -53,7 +55,7 @@ export class Feet {
         if (f.t >= 1) f.mode = 'plant';
       }
       const dx = f.x - x, dz = f.z - z;
-      P[i] = (dx * cs - dz * sn) * s; P[i + 1] = Math.max(G, y) + up; P[i + 2] = dx * sn + dz * cs;
+      P[i] = (dx * cs - dz * sn) * s - bx; P[i + 1] = Math.max(G, y) + up; P[i + 2] = dx * sn + dz * cs - bz;
       lift += up;
     }
     this.lift += (lift - this.lift) * (1 - Math.exp(-30 * dt));

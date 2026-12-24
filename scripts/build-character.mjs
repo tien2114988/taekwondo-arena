@@ -2,7 +2,7 @@
 // Dựng nhân vật: lưới và ảnh từ Blender (raw/blender, xem scripts/blender/build.sh) → lưới có da + bộ xương Mixamo + 4 clip.
 //   raw/mixamo/character.fbx  → chỉ lấy hướng bind của xương
 //   raw/mixamo/*.fbx          → clip ngã / đứng dậy / ăn mừng / thua
-// Ra: src/assets/fighter.glb và *.webp (cần lệnh cwebp).  Chạy: node scripts/build-character.mjs
+// Ra: src/assets/fighter.glb, head_*.glb và *.webp (cần lệnh cwebp).  Chạy: node scripts/build-character.mjs
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import * as THREE from 'three';
@@ -54,7 +54,7 @@ const flap = (p) => (Math.abs(p[0]) < 0.32 ? smooth(1.03, 0.97, p[1]) : 0); // p
 const W = {
   jacket: (p) => { const k = flap(p); return k ? mixW(jacketW(p), skirtW(p), k) : jacketW(p); }, shirt: jacketW, pants: pantsW, trousers: pantsW, belt: skirtW, strapbelt: torsoW, tie: torsoW, collar: torsoW,
   vest: (p) => spineW(Math.min(p[1], 1.47)), panel: torsoW, helmet: () => ({ Head: 1 }), chin: () => ({ Head: 1 }), glove: armW, sock: footW, shoe: footW,
-  head, hand: armW, foot: footW, eyes: head, brows: head, lashes: head, hair: head,
+  head, hand: armW, foot: footW, eyes: head, brows: head, lashes: head, hair: head, tail: (p) => spineW(p[1] + 0.03),
 };
 const mixW = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k] * (1 - t); for (const k in b) o[k] = (o[k] || 0) + b[k] * t; return o; };
 /** Trọng số từng đỉnh; quanh nách thì san đều theo lưới để giơ tay không gãy khúc. */
@@ -100,14 +100,16 @@ const part = (...names) => names.map((k) => [k, cloth[k]]);
 const root = new THREE.Group(); root.name = 'fighter'; root.add(bones.Hips);
 // lên bục thì cởi giáp: 'gear' nhường chỗ cho 'coat' (áo đủ thân, scripts/blender/coat.py)
 root.add(build('body', part('pants', 'belt', 'sock')), build('gear', part('jacket', 'vest', 'glove')), build('coat', [['jacket', read('coat')]]), build('armor', part('panel')), build('helmet', part('helmet', 'chin')), build('suit', [...part('shirt', 'collar', 'tie', 'strapbelt', 'shoe'), ['trousers', cloth.pants, NAVY]]));
-for (const who of ['chung', 'hong', 'referee']) {
+const EXTRA = ['minjun', 'kofi', 'omar', 'nils', 'linh', 'anna', 'ada', 'mina', 'bao', 'thu']; // mỗi người một file, web chỉ tải khi có mặt trong trận
+function person(who) {
   const m = read(who + '_mesh');
   for (const q of m.skin.p) if (q[2] > 0) q[2] -= 0.03 * smooth(0.012, 0.035, Math.abs(q[0]) - (q[1] - 1.365) * 0.5) * smooth(1.52, 1.48, q[1]) * smooth(1.3, 1.34, q[1]); // ngực khuất trong áo thì lùi vào, khỏi lòi ra khi nhúc nhích vai
-  root.add(build('skin_' + who, [['head', m.skin]]), build('eyes_' + who, ['eyes', 'brows', 'lashes'].map((k) => [k, m[k]])), build('hair_' + who, [['hair', m.hair]]));
+  return [build('skin_' + who, [['head', m.skin]]), build('eyes_' + who, ['eyes', 'brows', 'lashes'].map((k) => [k, m[k]])), build('hair_' + who, [['hair', m.hair]]), ...(m.tail ? [build('tail_' + who, [['tail', m.tail]])] : [])];
 }
+for (const who of ['chung', 'hong', 'referee']) root.add(...person(who));
 // ảnh bề mặt
 const Q = { cloth: ['-q', '82'], cloth_n: ['-q', '88'], coat_n: ['-q', '86'] };
-for (const n of ['cloth', 'cloth_n', 'coat', 'coat_n', ...['chung', 'hong', 'referee'].flatMap((w) => [w + '_skin', w + '_hair'])]) execFileSync('cwebp', ['-quiet', ...(Q[n] ?? ['-q', '84']), '-alpha_q', '90', '-exact', ...(n.endsWith('_hair') ? ['-resize', '1024', '0'] : n === 'referee_skin' ? ['-resize', '768', '0'] : []), `raw/blender/${n}.png`, '-o', `src/assets/${n}.webp`]);
+for (const n of ['cloth', 'cloth_n', 'coat', 'coat_n', ...['chung', 'hong', 'referee', ...EXTRA].flatMap((w) => [w + '_skin', w + '_hair'])]) execFileSync('cwebp', ['-quiet', ...(Q[n] ?? ['-q', '84']), '-alpha_q', '90', '-exact', ...(n.endsWith('_hair') ? ['-resize', '1024', '0'] : n === 'referee_skin' ? ['-resize', '768', '0'] : []), `raw/blender/${n}.png`, '-o', `src/assets/${n}.webp`]);
 
 /* ---------- 3. clip Mixamo: chỉ giữ xoay + độ cao hông, 20 fps ---------- */
 const clips = [], hipScale = J.Hips[1] / 99.8;
@@ -125,3 +127,9 @@ for (const f of ['knocked_down', 'getting_up', 'victory', 'defeated']) {
 const out = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips });
 writeFileSync('src/assets/fighter.glb', Buffer.from(out));
 console.log(`fighter.glb ${(out.byteLength / 1024).toFixed(0)} KB`);
+for (const who of EXTRA) {
+  const g = new THREE.Group(); g.name = who; g.add(bones.Hips, ...person(who));
+  const o = await new GLTFExporter().parseAsync(g, { binary: true });
+  writeFileSync(`src/assets/head_${who}.glb`, Buffer.from(o));
+  console.log(who, (o.byteLength / 1024).toFixed(0), 'KB');
+}

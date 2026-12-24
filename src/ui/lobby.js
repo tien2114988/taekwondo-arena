@@ -1,5 +1,5 @@
 /** Sảnh và các màn đấu online: tên, tìm trận, phòng riêng, bảng xếp hạng. Luật ghép và tính điểm nằm ở máy chủ. */
-import { settings, setSetting } from '../core/settings.js';
+import { settings, setSetting, onSettings } from '../core/settings.js';
 import { Online } from '../net/online.js';
 import { icon, badge } from './icons.js';
 import { el, btn, head } from './parts.js';
@@ -28,7 +28,7 @@ export class Lobby {
   constructor(d) {
     Object.assign(this, d);
     if (!settings.token) setSetting('token', crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''));
-    this.online = new Online({ token: settings.token, onMessage: (m) => this.message(m), onClose: (c) => this.closed(c) });
+    this.online = new Online({ token: settings.token, look: () => settings.look, onMessage: (m) => this.message(m), onClose: (c) => this.closed(c) });
     this.cur = null;  // trận đang đấu
     this.room = null; // tình trạng phòng
     this.me = null;   // điểm, hạng của mình
@@ -39,6 +39,8 @@ export class Lobby {
     const $ = (this.$ = (s) => document.getElementById('on-' + s));
     for (const [id, act] of [['name', 'named'], ['code', 'join']]) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.menu.act(act); } });
     this.drawMe();
+    let face = settings.look;
+    onSettings((s) => { if (s.look !== face && this.online.open) this.online.hello(this.online.name).catch(() => {}); face = s.look; }); // đổi nhân vật: báo lại cho máy kia vẽ đúng
     if (settings.name) this.online.hello(settings.name).catch(() => {}); // lấy điểm để hiện ở sảnh; không nối được thì khi bấm đấu sẽ báo
     document.addEventListener('visibilitychange', () => { if (!document.hidden && settings.name && this.known) this.online.wake(); });
     const code = new URLSearchParams(location.search).get('phong');
