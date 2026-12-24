@@ -5,15 +5,15 @@
 
 import { nameOf, vnName } from './names.js';
 
-// mã nước (cờ), tên, sức mạnh theo thang điểm xếp hạng của máy (presetFor). Đây là số của game, xếp dựa trên kết quả hạng cân trung bình
-// ở SEA Games 2025, ASIAD 2026 và Olympic 2024; không phải xếp hạng thật.
+// mã nước (cờ), tên, sức mạnh theo thang điểm của máy (presetFor). Tính từ huy chương các giải lớn 2023–2026, giải càng lớn và càng gần
+// đây càng nặng; nước không có huy chương 1000. Công thức và nguồn: RESEARCH.md §8.
 const LANDS = {
-  sea: 'VN Việt Nam 1320|TH Thái Lan 1560|PH Philippines 1360|ID Indonesia 1340|MY Malaysia 1230|SG Singapore 1150|KH Campuchia 1080|LA Lào 980|MM Myanmar 1140|BN Brunei 820|TL Timor-Leste 920',
-  as: 'KR Hàn Quốc 1880|IR Iran 1860|UZ Uzbekistan 1820|JO Jordan 1750|CN Trung Quốc 1690|KZ Kazakhstan 1640|TW Đài Bắc Trung Hoa 1580|SA Ả Rập Xê Út 1370|JP Nhật Bản 1390|MN Mông Cổ 1330|IN Ấn Độ 1220|KG Kyrgyzstan 1200|TJ Tajikistan 1180|LB Liban 1150|AF Afghanistan 1180|PK Pakistan 1140|HK Hồng Kông 1120|NP Nepal 1090|QA Qatar 1080|AE UAE 1070|PS Palestine 1060|LK Sri Lanka 980|MO Ma Cao 960|BH Bahrain 950|OM Oman 930|BT Bhutan 900',
-  eu: 'TR Thổ Nhĩ Kỳ 1740|GB Anh 1750|IT Ý 1740|FR Pháp 1690|ES Tây Ban Nha 1650|HR Croatia 1620|RS Serbia 1640|AZ Azerbaijan 1610|HU Hungary 1580|DK Đan Mạch 1600|GR Hy Lạp 1430|DE Đức 1400|BE Bỉ 1420|PL Ba Lan 1340',
-  am: 'US Mỹ 1660|MX Mexico 1580|BR Brazil 1620|CA Canada 1390|CL Chile 1330|CU Cuba 1330|DO CH Dominica 1250|AR Argentina 1240|CO Colombia 1240',
-  af: 'TN Tunisia 1760|CI Bờ Biển Ngà 1570|EG Ai Cập 1520|MA Maroc 1400|ML Mali 1330|NE Niger 1330|BF Burkina Faso 1290|SN Senegal 1150|NG Nigeria 1140|KE Kenya 1050',
-  oc: 'AU Úc 1310|NZ New Zealand 1100|PG Papua New Guinea 880|FJ Fiji 850|WS Samoa 820|TO Tonga 800',
+  sea: 'TH Thái Lan 1720|PH Philippines 1410|VN Việt Nam 1350|SG Singapore 1160|ID Indonesia 1150|MY Malaysia 1100|MM Myanmar 1080|LA Lào 1030|TL Timor-Leste 1030|KH Campuchia 1000|BN Brunei 1000',
+  as: 'KR Hàn Quốc 1950|IR Iran 1840|CN Trung Quốc 1820|UZ Uzbekistan 1800|JO Jordan 1590|TW Đài Bắc Trung Hoa 1580|KZ Kazakhstan 1430|SA Ả Rập Xê Út 1330|JP Nhật Bản 1200|IN Ấn Độ 1140|PK Pakistan 1060|LB Liban 1050|AF Afghanistan 1030|MN Mông Cổ 1000|KG Kyrgyzstan 1000|TJ Tajikistan 1000|HK Hồng Kông 1000|NP Nepal 1000|QA Qatar 1000|AE UAE 1000|PS Palestine 1000|LK Sri Lanka 1000|MO Ma Cao 1000|BH Bahrain 1000|OM Oman 1000|BT Bhutan 1000',
+  eu: 'TR Thổ Nhĩ Kỳ 1820|HR Croatia 1620|HU Hungary 1620|GB Anh 1580|FR Pháp 1550|IT Ý 1460|ES Tây Ban Nha 1440|BE Bỉ 1430|RS Serbia 1410|GR Hy Lạp 1380|AZ Azerbaijan 1360|PL Ba Lan 1290|DK Đan Mạch 1190|DE Đức 1190',
+  am: 'BR Brazil 1800|US Mỹ 1660|MX Mexico 1520|CA Canada 1480|CO Colombia 1370|CU Cuba 1290|CL Chile 1260|AR Argentina 1240|DO CH Dominica 1200',
+  af: 'TN Tunisia 1620|CI Bờ Biển Ngà 1540|EG Ai Cập 1520|MA Maroc 1450|NE Niger 1330|SN Senegal 1280|ML Mali 1270|NG Nigeria 1240|BF Burkina Faso 1240|KE Kenya 1050',
+  oc: 'AU Úc 1220|PG Papua New Guinea 1020|FJ Fiji 1010|TO Tonga 1010|NZ New Zealand 1000|WS Samoa 1000',
 };
 const REGIONS = Object.keys(LANDS), CONT = { sea: 'as', as: 'as', eu: 'eu', am: 'am', af: 'af', oc: 'oc' };
 export const NATIONS = Object.fromEntries(REGIONS.flatMap((r) => LANDS[r].split('|').map((s) => {
@@ -22,11 +22,11 @@ export const NATIONS = Object.fromEntries(REGIONS.flatMap((r) => LANDS[r].split(
 })));
 /**
  * 34 tỉnh thành (từ 01/07/2025) và hai ngành, đúng 36 đoàn của Đại hội Thể thao toàn quốc 2026. Thứ tự là hạng môn taekwondo
- * ở đại hội đó (vàng, bạc, đồng), bằng huy chương thì bằng điểm; dự mà trắng tay 770; bảy đoàn không dự 710, yếu nhất.
+ * ở đại hội đó (vàng, bạc, đồng), bằng huy chương thì bằng điểm; dự mà trắng tay 870; bảy đoàn không dự 800, yếu nhất.
  */
-export const UNITS = Object.fromEntries(('HCM TP.HCM 1080|DNG Đà Nẵng 1050|HN Hà Nội 1030|VL Vĩnh Long 1010|GL Gia Lai 1000|LĐ Lâm Đồng 980|ĐT Đồng Tháp 960|AG An Giang 950|SL Sơn La 940|QĐ Quân đội 930|CA Công an 910|QN Quảng Ninh 890|HY Hưng Yên 880|TH Thanh Hóa 880'
-  + '|HUE Huế 860|LCH Lai Châu 860|LC Lào Cai 860|CT Cần Thơ 840|KH Khánh Hòa 840|CM Cà Mau 820|ĐN Đồng Nai 820|HP Hải Phòng 820|NA Nghệ An 820|TNG Thái Nguyên 800|ĐL Đắk Lắk 770|LS Lạng Sơn 770|PT Phú Thọ 770|QNG Quảng Ngãi 770|TN Tây Ninh 770'
-  + '|BN Bắc Ninh 710|CB Cao Bằng 710|ĐB Điện Biên 710|HT Hà Tĩnh 710|NB Ninh Bình 710|QT Quảng Trị 710|TQ Tuyên Quang 710')
+export const UNITS = Object.fromEntries(('HCM TP.HCM 1250|DNG Đà Nẵng 1210|HN Hà Nội 1190|VL Vĩnh Long 1160|GL Gia Lai 1150|LĐ Lâm Đồng 1130|ĐT Đồng Tháp 1100|AG An Giang 1090|SL Sơn La 1080|QĐ Quân đội 1070|CA Công an 1040|QN Quảng Ninh 1020|HY Hưng Yên 1010|TH Thanh Hóa 1010'
+  + '|HUE Huế 980|LCH Lai Châu 980|LC Lào Cai 980|CT Cần Thơ 960|KH Khánh Hòa 960|CM Cà Mau 930|ĐN Đồng Nai 930|HP Hải Phòng 930|NA Nghệ An 930|TNG Thái Nguyên 910|ĐL Đắk Lắk 870|LS Lạng Sơn 870|PT Phú Thọ 870|QNG Quảng Ngãi 870|TN Tây Ninh 870'
+  + '|BN Bắc Ninh 800|CB Cao Bằng 800|ĐB Điện Biên 800|HT Hà Tĩnh 800|NB Ninh Bình 800|QT Quảng Trị 800|TQ Tuyên Quang 800')
   .split('|').map((s, i) => { const [, code, name, str] = s.match(/^(\S+) (.+) (\d+)$/); return [code, { code, name, str: +str, i }]; }));
 const TEAMS = ['Miền Tây', 'Miền Đông', 'Miền Nam', 'Miền Bắc', 'Sinh viên', 'Quân đội', 'Thủ đô'];
 
@@ -62,24 +62,29 @@ const shuffle = (a, rng) => { a = [...a]; for (let i = a.length - 1; i > 0; i--)
 const CODES = Object.keys(NATIONS), slamPts = (place) => Math.round(100 * SHARE[place]); // điểm Grand Slam: thật không công bố, đây là số của game
 /** @param {string} [unit] tỉnh thành hoặc ngành, chỉ khi chọn Việt Nam */
 export function newCareer(me, unit = '', rng = Math.random) {
-  const C = { v: 3, me, unit, seed: Math.floor(rng() * 1e6), year: 1, i: 0, pts: {}, str: {}, cup: null, medals: [0, 0, 0] };
-  for (const c of CODES) { C.pts[c] = [0, 0]; C.str[c] = NATIONS[c].str + Math.round((rng() - 0.5) * 80); }
+  const C = { v: 4, me, unit, seed: Math.floor(rng() * 1e6), year: 1, i: 0, pts: {}, str: {}, cup: null, medals: [0, 0, 0] };
+  for (const c of CODES) { C.pts[c] = [0, 0]; C.str[c] = NATIONS[c].str; }
   clean(C);
   // hai mùa trước đó đã có người thi đấu nên bảng xếp hạng không trống
   for (let y = 0; y < 2; y++) { for (const id of CALENDAR) if (id !== 'nat') runOthers(C, id, [], rng); newYear(C); }
+  // điểm khởi đầu chia lại theo thành tích thật, để bảng xếp hạng mùa đầu giống ngoài đời
+  const rest = CODES.filter((c) => c !== me).sort((a, b) => NATIONS[b].str - NATIONS[a].str), pts = rest.map((c) => C.pts[c]).sort((a, b) => b[1] - a[1]);
+  rest.forEach((c, i) => { C.pts[c] = pts[i]; });
+  for (const c of CODES) C.str[c] = NATIONS[c].str;
   return C;
 }
-/** Bản lưu của lịch giải cũ: giữ tỉnh thành, điểm, huy chương; đánh lại mùa hiện tại. */
+/** Bản lưu cũ. v3: chỉ đổi sang bảng sức mạnh mới. Cũ hơn (lịch giải khác): giữ tỉnh thành, điểm, huy chương; đánh lại mùa hiện tại. */
 export function migrate(C, rng = Math.random) {
-  if (C.v === 3) return C;
-  for (const c of CODES) { C.pts[c] ||= [0, 0]; C.str[c] ||= NATIONS[c].str; }
+  if (C.v === 4) return C;
+  for (const c of CODES) { C.pts[c] ||= [0, 0]; C.str[c] = NATIONS[c].str; }
+  if (C.v === 3) { C.v = 4; return C; }
   C.unit ||= ''; C.seed ??= Math.floor(rng() * 1e6);
-  Object.assign(C, { v: 3, i: 0, cup: null });
+  Object.assign(C, { v: 4, i: 0, cup: null });
   return clean(C);
 }
 /** Những thứ tính theo từng mùa: người vào tứ kết châu lục, vào chung kết chặng Grand Prix, có vé Grand Slam, có vé Olympic, điểm mùa Grand Prix và Grand Slam, hạng của mình ở từng giải. */
 const clean = (C) => Object.assign(C, { nat: 0, qf: [], gpf: [], slamIn: [], quota: [], tour: {}, slam: {}, hist: [] });
-const newYear = (C) => { for (const c of CODES) C.pts[c] = [0, C.pts[c][0]]; clean(C); }; // Điều 5: sau 12 tháng còn một nửa, sau 24 tháng thì hết; ở đây một mùa tính là 12 tháng
+const newYear = (C) => { for (const c of CODES) { C.pts[c] = [0, C.pts[c][0]]; C.str[c] = Math.round(0.7 * C.str[c] + 0.3 * NATIONS[c].str); } clean(C); }; // Điều 5: sau 12 tháng còn một nửa, sau 24 tháng thì hết; ở đây một mùa tính là 12 tháng
 export const points = (C, c = C.me) => Math.round((C.pts[c][0] + C.pts[c][1] / 2) * 100) / 100;
 /** Bảng xếp hạng thế giới; bằng điểm thì mình đứng sau, còn lại ai mạnh hơn đứng trước. */
 export const ranking = (C) => CODES.map((c) => ({ c, pts: points(C, c) })).sort((a, b) => b.pts - a.pts || (a.c === C.me) - (b.c === C.me) || C.str[b.c] - C.str[a.c]);
@@ -114,11 +119,11 @@ const SIZE = { open1: 32, open2: 32, cont: 32, gp1: 32, gp2: 32, gp3: 32, slam: 
 /** Số nước của cả giải, khi nhiều hơn số người ở hạng cân của mình. */
 export const lands = (C, id) => (id === 'oly' ? 60 : NATIONS[C.me].cont === 'as' ? { cont: 43, games: 35 }[id] : 0) || 0;
 /** Những người dự, để giới thiệu giải; giải mở rộng thì tới lúc bốc thăm mới biết chắc là ai. */
-export const entrants = (C, id) => (id === 'nat' ? natField(C, () => 0) : field(C, id, groupOf(C, id), true, () => 0));
+export const entrants = (C, id) => (id === 'nat' ? natField(C) : field(C, id, groupOf(C, id), true, () => 0));
 /** Ai dự giải `id` ở nhóm nước `group`. Có mình thì mình chiếm một suất. */
 function field(C, id, group, withMe, rng) {
   const rest = ranking(C).map((r) => r.c).filter((c) => c !== C.me), room = (SIZE[id] || 16) - (withMe ? 1 : 0), mine = withMe ? [C.me] : [];
-  const by = { region: (c) => NATIONS[c].region === group, cont: (c) => NATIONS[c].cont === group, open1: (c) => C.str[c] < 1420, open2: (c) => C.str[c] < 1620, chal: (c) => C.str[c] < 1700 };
+  const by = { region: (c) => NATIONS[c].region === group, cont: (c) => NATIONS[c].cont === group, open1: (c) => C.str[c] < 1360, open2: (c) => C.str[c] < 1540, chal: (c) => C.str[c] < 1680 };
   const first = (list, ok = () => true) => [...mine, ...[...new Set([...list, ...rest])].filter((c) => c !== C.me && ok(c)).slice(0, room)]; // người có vé trước, thiếu thì lấy theo xếp hạng
   if (id === 'oly') return [...new Set([...C.quota, ...rest])].slice(0, 16); // 15 suất đã giành, còn lại là chủ nhà hoặc đặc cách
   if (id === 'qual') { const out = direct(C); return first([], (c) => by.cont(c) && !out.includes(c)); }
@@ -129,8 +134,8 @@ function field(C, id, group, withMe, rng) {
   return first([], by[id]);
 }
 /** Đại hội toàn quốc: Việt Nam đủ 36 đoàn. Nước khác thì 8 đội vùng. Đã xếp theo sức mạnh. */
-function natField(C, rng) {
-  if (!C.unit) return shuffle([C.me, ...TEAMS.map((_, i) => '#' + i)], rng);
+function natField(C) {
+  if (!C.unit) return [...TEAMS.map((_, i) => '#' + i).reverse(), C.me];
   const others = Object.keys(UNITS).filter((u) => u !== C.unit), str = (c) => UNITS[c === C.me ? C.unit : c.slice(1)].str;
   return [C.me, ...others.map((u) => '#' + u)].sort((a, b) => str(b) - str(a));
 }
@@ -140,16 +145,20 @@ const quotas = (group) => (group === 'oc' ? 1 : 2); // suất Olympic của mỗ
 /** Thứ tự hạt giống trong nhánh: 1 và 2 chỉ gặp nhau ở chung kết. */
 const seedOrder = (n) => { let a = [1]; while (a.length < n) a = a.flatMap((s) => [s, a.length * 2 + 1 - s]); return a; };
 
-/** `codes` đã xếp theo hạng: nửa trên là hạt giống (tối đa 8), còn lại bốc thăm. Thiếu người thì hạt giống cao được miễn vòng đầu. */
+/**
+ * `codes` đã xếp theo sức mạnh: nửa trên là hạt giống (tối đa 8), còn lại bốc thăm. Hạt giống 1 và 2 ở hai đầu nhánh; nhóm 3–4 và nhóm 5–8
+ * bốc thăm chỗ trong nhóm, nên 4 người đầu chỉ gặp nhau từ bán kết. Thiếu người thì hạt giống cao được miễn vòng đầu.
+ */
 export function draw(id, codes, rng = Math.random, stop = 1) {
   if (codes.length > 32) { // vòng loại: những đoàn xếp cuối đấu lấy các chỗ còn lại của nhánh 32
     const n = codes.length - 32, low = shuffle(codes.slice(-2 * n), rng), cup = draw(id, [...codes.slice(0, -2 * n), ...low.slice(0, n).map((_, i) => '?' + i)], rng, stop);
     return { ...cup, main: cup.stages[0].ms, stages: [{ k: 'pre', ms: low.slice(0, n).map((c, i) => pair(c, low[n + i])) }] };
   }
   const size = 2 ** Math.ceil(Math.log2(Math.max(4, codes.length))), k = Math.min(8, size / 2), order = seedOrder(size), byes = size - codes.length;
+  const pos = order.map((_, i) => order.indexOf(i + 1)), at = [...pos.slice(0, 2), ...shuffle(pos.slice(2, 4), rng), ...shuffle(pos.slice(4, 8), rng), ...pos.slice(8)];
   const slot = Array(size).fill(undefined);
-  codes.slice(0, k).forEach((c, i) => { slot[order.indexOf(i + 1)] = c; });
-  for (let i = 1; i <= byes; i++) slot[order.indexOf(i) ^ 1] = null;
+  codes.slice(0, k).forEach((c, i) => { slot[at[i]] = c; });
+  for (let i = 0; i < byes; i++) slot[at[i] ^ 1] = null;
   const lots = shuffle(codes.slice(k), rng);
   for (let i = 0; i < size; i++) if (slot[i] === undefined) slot[i] = lots.pop();
   const ms = [];
@@ -175,14 +184,16 @@ function nextStage(cup) {
   return { k: stageOf(ms.length / 2), ms: pairs(ms.map((m) => m.w)) };
 }
 
+/** Khả năng `a` thắng `b`: hơn 100 điểm sức mạnh thì 64%, hơn 400 thì 91%. */
+const chance = (C, a, b) => 1 / (1 + 10 ** ((strength(C, b) - strength(C, a)) / 400));
+
 /** Đấu hết các trận không có mình. @returns {{m:object, k:string}|null} trận của mình đang chờ, null = giải đã xong */
 export function advance(C, cup, rng = Math.random) {
   for (;;) {
     const { k, ms } = cup.stages.at(-1);
     for (const m of ms) {
       if (m.w || m.a === C.me || m.b === C.me) continue;
-      const p = 1 / (1 + 10 ** ((strength(C, m.b) - strength(C, m.a)) / 400));
-      m.w = rng() < p ? m.a : m.b;
+      m.w = rng() < chance(C, m.a, m.b) ? m.a : m.b;
       const two = rng() < 0.6 ? 0 : 1;
       m.s = m.w === m.a ? `2–${two}` : `${two}–2`;
     }
@@ -205,6 +216,12 @@ export function places(cup) {
 
 /** Cộng điểm cho cả giải. G-1 tới G-3 phải thắng ít nhất một trận, được miễn đấu không tính. */
 function settle(C, cup) {
+  for (const { a, b, w } of cup.stages.flatMap((x) => x.ms)) { // phong độ: thắng người mạnh hơn thì lên nhiều; người thua mình không bị yếu đi, để các mùa sau vẫn khó
+    if (!a || !b || a[0] === '#' || b[0] === '#') continue;
+    const l = w === a ? b : a, d = 24 * (1 - chance(C, w, l));
+    if (l !== C.me) C.str[w] += d;
+    if (w !== C.me) C.str[l] -= d;
+  }
   const pl = places(cup), { g } = EVENTS[cup.id], won = new Set(cup.stages.flatMap((s) => s.ms).filter((m) => m.a && m.b).map((m) => m.w));
   const top = (n) => Object.keys(pl).filter((c) => pl[c] <= n), add = (key, pts) => { for (const c in pl) C[key][c] = Math.round(((C[key][c] || 0) + pts(pl[c])) * 100) / 100; };
   if (cup.id === 'cont') C.qf.push(...top(5));
@@ -220,16 +237,17 @@ function settle(C, cup) {
 function runOthers(C, id, skip, rng) {
   const groups = id === 'region' ? REGIONS : ['cont', 'games', 'qual'].includes(id) ? Object.keys(CONT_NAME) : id.startsWith('open') ? [0, 1, 2] : [0];
   if (id === 'qual') C.quota.push(...direct(C));
-  const cups = groups.filter((g) => !skip.includes(g)).map((g) => draw(id, byRank(C, field(C, id, g, false, rng)), rng, id === 'qual' ? quotas(g) : 1));
+  const cups = groups.filter((g) => !skip.includes(g)).map((g) => draw(id, bySeed(C, field(C, id, g, false, rng)), rng, id === 'qual' ? quotas(g) : 1));
   for (const cup of cups) { advance({ ...C, me: '' }, cup, rng); settle(C, cup); }
 }
-const byRank = (C, codes) => { const r = ranking(C).map((x) => x.c); return [...codes].sort((a, b) => r.indexOf(a) - r.indexOf(b)); };
+/** Hạt giống xếp theo sức mạnh của nước, dù ở giải nào. */
+const bySeed = (C, codes) => [...codes].sort((a, b) => C.str[b] - C.str[a]);
 const groupOf = (C, id) => (id === 'region' ? NATIONS[C.me].region : ['cont', 'games', 'qual'].includes(id) ? NATIONS[C.me].cont : 0);
 
 /** Vào giải hiện tại: bốc thăm. */
 export function enter(C, rng = Math.random) {
   const { id } = eventNow(C), g = groupOf(C, id);
-  const codes = id === 'nat' ? natField(C, rng) : byRank(C, field(C, id, g, true, rng));
+  const codes = id === 'nat' ? natField(C) : bySeed(C, field(C, id, g, true, rng));
   C.cup = draw(id, codes, rng, id === 'qual' ? quotas(g) : 1);
   advance(C, C.cup, rng);
 }
@@ -262,14 +280,10 @@ export function finish(C, rng = Math.random) {
   return last;
 }
 
-/** Sức của một võ sĩ. Đối thủ trong nước mạnh dần theo từng mùa. */
-export const strength = (C, c) => (c[0] !== '#' ? C.str[c] : (UNITS[c.slice(1)]?.str ?? 700 + 50 * c[1]) + 40 * Math.min(6, C.year - 1));
+/** Sức của một võ sĩ, cũng là mức máy khi gặp họ: gặp Hàn Quốc ở ASIAD vẫn khó hơn gặp đội yếu ở Olympic. Đối thủ trong nước mạnh dần theo từng mùa. */
+export const strength = (C, c) => (c[0] !== '#' ? C.str[c] : (UNITS[c.slice(1)]?.str ?? 800 + 60 * c[1]) + 40 * Math.min(6, C.year - 1));
 /** Từ bán kết trở lên không có luật chênh 15 điểm. */
 export const LATE = ['sf', 'br', 'f'];
-const BASE = { nat: 820, open1: 900, region: 950, open2: 1050, cont: 1130, games: 1200, gp1: 1300, gp2: 1330, gp3: 1360, final: 1480, chal: 1250, slam: 1500, qual: 1380, oly: 1500 };
-const ROUND = { pre: 0, r32: 0, r16: 80, qf: 220, rep: 260, sf: 360, br: 360, f: 480 };
-/** Mức máy của đối thủ: theo tầm giải, càng vào sâu càng căng (chung kết giải nhỏ khó hơn vòng ngoài giải lớn), cộng sức riêng của người đó. */
-export const levelOf = (C, k, foe) => Math.round(0.65 * (BASE[C.cup.id] + ROUND[k]) + 0.35 * strength(C, foe));
 /** Tên võ sĩ, tên gọi ngắn, đoàn, cờ (tỉnh thành thì là mã). Của mình thì tên do người chơi đặt. */
 export function who(C, c, id) {
   const home = id === 'nat' && c === C.me && UNITS[C.unit], u = home || (c[0] === '#' && UNITS[c.slice(1)]), n = NATIONS[c[0] === '#' ? C.me : c];

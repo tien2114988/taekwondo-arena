@@ -1,5 +1,5 @@
 import { describe as group, it, expect } from 'vitest';
-import { NATIONS, UNITS, CALENDAR, award, newCareer, migrate, table, who, entrants, enter, played, bout, finish, need, eventNow, draw, places, rankOf, points, strength, levelOf, LATE, ranking, season, lands } from '../src/career/career.js';
+import { NATIONS, UNITS, CALENDAR, award, advance, newCareer, migrate, table, who, entrants, enter, played, bout, finish, need, eventNow, draw, places, rankOf, points, strength, LATE, ranking, season, lands } from '../src/career/career.js';
 
 const seeded = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 /** Đánh `n` giải; `win(foe)` quyết định thắng thua. */
@@ -115,11 +115,42 @@ group('Giải đấu', () => {
     expect(C.year).toBeGreaterThan(3);
   });
 
-  it('đối thủ mạnh dần theo giải và theo vòng; chung kết giải nhỏ căng hơn vòng ngoài giải lớn', () => {
-    const C = newCareer('VN', '', seeded(4)), at = (id, k) => { C.cup = { id }; return levelOf(C, k, 'TH'); };
-    for (const id of CALENDAR) { const l = ['r16', 'qf', 'sf', 'f'].map((k) => at(id, k)); expect([...l].sort((a, b) => a - b)).toEqual(l); }
-    expect(at('nat', 'r16')).toBeLessThan(at('region', 'r16')); expect(at('region', 'r16')).toBeLessThan(at('games', 'r16')); expect(at('games', 'r16')).toBeLessThan(at('oly', 'r16'));
-    expect(at('nat', 'f')).toBeGreaterThan(at('games', 'r16')); expect(at('region', 'f')).toBeGreaterThan(at('gp1', 'r16'));
+  it('gặp ai khó tới đâu là do nước đó, không do giải: Hàn Quốc ở ASIAD khó hơn đội yếu ở Olympic', () => {
+    const C = newCareer('VN', '', seeded(4)), order = ['KR', 'IR', 'UZ', 'JO', 'VN', 'SG', 'KH'].map((c) => strength(C, c));
+    expect(order).toEqual([...order].sort((a, b) => b - a));
+    expect(entrants(C, 'games')).toContain('KR');
+    expect(Math.min(...entrants(C, 'oly').map((c) => strength(C, c)))).toBeLessThan(strength(C, 'KR') - 300);
+    expect(ranking(C).slice(0, 3).map((r) => r.c)).toEqual(['KR', 'IR', 'CN']);
     expect(LATE).toEqual(['sf', 'br', 'f']);
+  });
+
+  it('hạt giống: 8 nước mạnh nhất, 4 nước đầu ở 4 nhánh khác nhau, chỗ của nhóm 3–4 và 5–8 thì bốc thăm', () => {
+    const codes = Object.keys(NATIONS).slice(0, 32), where = new Set();
+    for (let s = 1; s <= 40; s++) {
+      const cup = draw('cont', codes, seeded(s * 99991)), ms = cup.stages[0].ms, at = (c) => ms.findIndex((m) => m.a === c || m.b === c);
+      expect(new Set(codes.slice(0, 4).map((c) => at(c) >> 2)).size).toBe(4);
+      expect(new Set(codes.slice(0, 8).map((c) => at(c) >> 1)).size).toBe(8);
+      where.add(at(codes[2]) >> 2);
+    }
+    expect(where.size).toBe(2);
+    const C = newCareer('VN', 'GL', seeded(1)); while (eventNow(C).id !== 'region') finish(C, seeded(1));
+    C.nat = 1; enter(C, seeded(2)); expect(C.cup.seeds.slice(0, 3)).toEqual(['TH', 'PH', 'VN']);
+  });
+
+  it('nước mạnh hay thắng hơn nhưng vẫn có bất ngờ; ba mùa sau nước mạnh vẫn mạnh', () => {
+    let kr = 0, upset = 0;
+    for (let s = 1; s <= 200; s++) {
+      const rng = seeded(s * 7), C = newCareer('TO', '', rng), cup = draw('cont', ['KR', 'IR', 'TH', 'JO', 'EG', 'KZ', 'VN', 'SG'], rng);
+      advance({ ...C, me: '' }, cup, rng); const p = places(cup);
+      kr += p.KR === 1; upset += p.KR >= 3;
+    }
+    expect(kr).toBeGreaterThan(70); expect(kr).toBeLessThan(150); expect(upset).toBeGreaterThan(15);
+    const rng = seeded(3), C = newCareer('VN', 'GL', rng); play(C, rng, CALENDAR.length * 3, () => true);
+    expect(strength(C, 'KR')).toBeGreaterThan(1750); expect(strength(C, 'VN')).toBeGreaterThan(NATIONS.VN.str + 100);
+  });
+
+  it('bản lưu v3 đang đánh dở thì giữ nguyên giải, chỉ đổi bảng sức mạnh', () => {
+    const C = newCareer('VN', 'GL', seeded(8)); enter(C, seeded(9)); const old = { ...JSON.parse(JSON.stringify(C)), v: 3 }; old.str.KR = 1;
+    expect(migrate(old)).toEqual(C);
   });
 });

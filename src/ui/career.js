@@ -1,6 +1,6 @@
 /** Các màn của chế độ Giải đấu: chọn nước và tỉnh thành, mùa giải, nhánh đấu, bục nhận giải, xếp hạng. Luật nằm ở career/career.js. */
 import { settings } from '../core/settings.js';
-import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, levelOf, LATE, places, award, entrants, lands } from '../career/career.js';
+import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, strength, LATE, places, award, entrants, lands } from '../career/career.js';
 import { btn, head, el } from './parts.js';
 import { icon } from './icons.js';
 import { emblem, tint } from './emblems.js';
@@ -21,7 +21,7 @@ GOAL.gp2 = GOAL.gp3 = GOAL.gp1;
 
 export const CAREER_SCREENS = [
   ['nation', `${head('Chọn quốc gia')}<div class="picks" data-allow-scroll>${Object.entries(GROUPS).map(([r, l]) => `<h3>${l}</h3><div>${Object.values(NATIONS).filter((n) => n.region === r).map((n) => `<button data-act="nation" data-code="${n.code}"><i class="flag">${n.flag}</i><b>${n.name}</b></button>`).join('')}</div>`).join('')}</div>`, 'page'],
-  ['unit', `${head('Bạn đấu cho đoàn nào?', '', 'renewed')}<div class="picks units" data-allow-scroll><div>${Object.values(UNITS).map((u) => `<button data-act="unit" data-code="${u.code}">${crest(u.code)}<b>${u.name}</b><em>${'★'.repeat(u.str >= 1000 ? 3 : u.str >= 850 ? 2 : 1)}</em></button>`).join('')}</div></div>`, 'page'],
+  ['unit', `${head('Bạn đấu cho đoàn nào?', '', 'renewed')}<div class="picks units" data-allow-scroll><div>${Object.values(UNITS).map((u) => `<button data-act="unit" data-code="${u.code}">${crest(u.code)}<b>${u.name}</b><em>${'★'.repeat(u.str >= 1150 ? 3 : u.str >= 970 ? 2 : 1)}</em></button>`).join('')}</div></div>`, 'page'],
   ['renew', `<h2>Làm lại từ đầu?</h2><p class="note">Điểm và huy chương sẽ mất hết</p><nav>${btn('career', 'Giữ lại', 'primary')}${btn('renewed', 'Làm lại', 'ghost')}</nav>`],
   ['career', `${head('<span id="cr-me"></span>', '<span id="cr-medals" class="medals"></span><button class="btn ghost" data-act="world" id="cr-rank"></button>')}<div class="hero" id="cr-hero"></div><ol class="road" id="cr-road" data-allow-scroll></ol>`, 'page ev'],
   ['draw', `${head('<span id="cr-cup"></span>', '', 'career')}<div class="bk" id="cr-bracket"></div><div class="fixture" id="cr-bout"></div>`, 'page ev'],
@@ -71,7 +71,7 @@ export class CareerScreens {
   fight() {
     const { C } = this, { k, foe, side } = bout(C), stage = STAGE[k], [chung, hong] = (side === 'chung' ? [C.me, foe] : [foe, C.me]).map((c) => this.card(c));
     this.live = true;
-    this.menu.start({ type: 'ai', career: { title: `${eventNow(C).name} · ${stage}`, stage: stage.toUpperCase(), side, chung, hong, level: levelOf(C, k, foe), late: LATE.includes(k) } });
+    this.menu.start({ type: 'ai', career: { title: `${eventNow(C).name} · ${stage}`, stage: stage.toUpperCase(), side, chung, hong, level: strength(C, foe), late: LATE.includes(k) } });
     this.side = side;
   }
   /** Trận vừa ngã ngũ: ghi ngay, để tải lại trang không đánh lại được trận đã thua. */
@@ -108,7 +108,7 @@ export class CareerScreens {
     const slot = (c, m, full) => {
       if (!c || c[0] === '?') return `<span class="slot tbd">${c ? 'Vòng loại' : ''}</span>`;
       const w = this.who(c, cup.id), seed = cup.seeds.indexOf(c), [s1, s2] = m.s.split('–');
-      return `<span class="slot ${c === C.me ? 'me' : ''} ${m.w ? (m.w === c ? 'win' : 'out') : ''}"${full && fresh ? ` style="--d:${((seed < 0 ? lot++ : seed) * 0.08).toFixed(2)}s"` : ''}>${mark(w)}<b>${full && size < 16 ? w.name : w.short}</b><u>${m.s ? (c === m.a ? s1 : s2) : ''}</u></span>`;
+      return `<span class="slot ${c === C.me ? 'me' : ''} ${m.w ? (m.w === c ? 'win' : 'out') : ''}"${full && fresh ? ` style="--d:${((seed < 0 ? lot++ : seed) * 0.08).toFixed(2)}s"` : ''}>${mark(w)}${full && seed >= 0 ? `<i>${seed + 1}</i>` : ''}<b>${full && size < 16 ? w.name : w.short}</b><u>${m.s ? (c === m.a ? s1 : s2) : ''}</u></span>`;
     };
     const mine = (m) => (m.a === C.me || m.b === C.me ? (m.a && m.b && !m.w ? 'mine' : m.w === C.me ? 'lit' : '') : '');
     const match = (m, full, duo) => `<div class="mt ${duo ? 'duo' : ''} ${mine(m)}">${m.a === null || m.b === null ? slot(m.a || m.b, m, full) : slot(m.a, m, full) + slot(m.b, m, full)}</div>`;

@@ -227,9 +227,9 @@ Truyền hình, chung kết nam −68 kg Paris 2024 (youtube.com/watch?v=J32nYNV
 | Hạn của điểm | Sau 12 tháng còn 50%, hết sau 24 tháng; xoá sạch mỗi 2 năm; trần 40 điểm một năm cho G-1 tới G-4 | Giảm 50% rồi hết; không xoá sạch, không có trần |
 | Suất Olympic | 16 người mỗi hạng cân: top 5 thế giới, 1 từ Grand Slam, 9 từ vòng loại châu lục (mỗi châu 2, châu Đại Dương 1), còn lại chủ nhà và đặc cách | Giống; suất cuối lấy theo xếp hạng |
 | Đấu vớt | Chỉ ở Olympic: người thua hai võ sĩ vào chung kết đánh với nhau, người thắng gặp người thua bán kết nhánh kia để tranh đồng | Giống |
-| Hạt giống | Theo xếp hạng, còn lại bốc thăm | Tối đa 8 hạt giống |
+| Hạt giống | Theo xếp hạng, còn lại bốc thăm | Tối đa 8 hạt giống, xếp theo sức mạnh của nước (thành tích 2023–2026, xem dưới); nhóm 3–4 và 5–8 bốc thăm chỗ |
 
-Là quy ước của game, không phải luật: ngưỡng điểm hoặc hạng để vào từng giải (3 điểm, top 32, top 10), "sức mạnh" của mỗi nước, số người mỗi giải (8 / 16 / 32), mỗi nước một võ sĩ.
+Là quy ước của game, không phải luật: ngưỡng điểm hoặc hạng để vào từng giải (3 điểm, top 32, top 10), cách tính sức mạnh của mỗi nước, số người mỗi giải (8 / 16 / 32), mỗi nước một võ sĩ.
 
 **Bổ sung cùng ngày: Đại hội toàn quốc, ASIAD, hai giải tích điểm**
 
@@ -257,3 +257,11 @@ Quy ước của game: sức mạnh 36 đoàn xếp theo đúng bảng trên, đ
 | [Olympic 2024](https://en.wikipedia.org/wiki/Taekwondo_at_the_2024_Summer_Olympics) | 60 nước, 16 người mỗi hạng cân (chưa kể đặc cách) | Ghi 60 nước, nhánh 16 người |
 
 - Trên bục: xem ảnh trao giải, võ sĩ mặc võ phục, không mang giáp; ở giải quốc tế thường khoác hoặc giơ quốc kỳ. Không tìm thấy điều luật nào bắt buộc. Game: giải trong nước và giải nhóm bạn chỉ mặc võ phục, giải quốc tế thì khoác cờ.
+
+**Bổ sung: sức mạnh các nước theo thành tích 2023–2026**
+
+- Điểm một nước = tổng (vàng + 0,6 bạc + 0,36 đồng) × hệ số giải × độ gần. Độ gần: 2026 là 1; 2025 là 0,85; 2024 là 0,7; 2023 là 0,5. Sức mạnh = 1000 + 950 × ln(1 + điểm/6) / ln(1 + điểm Hàn Quốc/6). Không có huy chương thì 1000.
+- Hệ số: [Olympic 2024](https://en.wikipedia.org/wiki/Taekwondo_at_the_2024_Summer_Olympics) 20; vô địch thế giới [2025](https://en.wikipedia.org/wiki/2025_World_Taekwondo_Championships), [2023](https://en.wikipedia.org/wiki/2023_World_Taekwondo_Championships) 14; ASIAD [2026](https://en.wikipedia.org/wiki/Taekwondo_at_the_2026_Asian_Games), [2022 (đấu năm 2023)](https://en.wikipedia.org/wiki/Taekwondo_at_the_2022_Asian_Games), châu Á [2026](https://en.wikipedia.org/wiki/2026_Asian_Taekwondo_Championships), [2024](https://en.wikipedia.org/wiki/2024_Asian_Taekwondo_Championships), châu Âu [2026](https://en.wikipedia.org/wiki/2026_European_Taekwondo_Championships), [2024](https://en.wikipedia.org/wiki/2024_European_Taekwondo_Championships) 4; châu Mỹ [2026](https://es.wikipedia.org/wiki/Campeonato_Panamericano_de_Taekwondo_de_2026), [2024](https://es.wikipedia.org/wiki/Campeonato_Panamericano_de_Taekwondo_de_2024), [đại hội 2023](https://en.wikipedia.org/wiki/Taekwondo_at_the_2023_Pan_American_Games) 3; châu Phi [2026](https://fr.wikipedia.org/wiki/Championnats_d%27Afrique_de_taekwondo_2026), [đại hội 2023](https://en.wikipedia.org/wiki/Taekwondo_at_the_2023_African_Games) 2; [SEA Games 2025](https://en.wikipedia.org/wiki/Taekwondo_at_the_2025_SEA_Games) 1; [Thái Bình Dương 2023](https://en.wikipedia.org/wiki/Taekwondo_at_the_2023_Pacific_Games) 0,2.
+- Thiếu: châu Phi 2024, châu Đại Dương 2024 và 2026, các chặng Grand Prix (không tìm thấy bảng huy chương). Châu Mỹ 2024, 2026 đếm từ danh sách từng hạng cân. Hệ số và công thức là của game.
+- Kết quả trận không có mình: hơn 100 điểm thì thắng 64%, hơn 400 thì 91%. Thắng thua làm sức mạnh lên xuống, qua mùa kéo 30% về mức thật.
+- Độ khó của đối thủ chỉ theo sức mạnh của họ, không cộng thêm theo giải hay theo vòng.

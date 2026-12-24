@@ -58,7 +58,7 @@ Trang game và máy chủ là hai Worker riêng trên Cloudflare, nối với re
 | `taekwondo-tournament` (trang) | `/` | `npm test && npm run build` | `npx wrangler deploy` | mọi file |
 | `taekwondo-arena` (máy chủ) | `/server` | không có | `npx wrangler deploy` | `server/*` |
 
-Địa chỉ máy chủ nằm trong `.env.production`. GitHub Pages chỉ còn trang chuyển hướng cho link cũ (`.github/pages`).
+Địa chỉ máy chủ nằm trong `.env.production`.
 
 ## Cấu trúc
 
