@@ -5,6 +5,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import { START, change, stranger, cleanName, cleanLook, cleanUnit, cleanCode, roomCode, rude, verdict } from './rules.js';
+import { askUrl, codePage, logins, whoIs } from './login.js';
 import { MIN, MAX, draw, late, open, over, sweep, table, walkover, win as advance } from './cup.js';
 
 const WAIT = () => 4000 + Math.random() * 2000; // chờ người chừng 5 giây, không có thì ghép máy
@@ -15,6 +16,7 @@ const SECS = [60, 90, 120];
 const KEEP = 10 * 60_000;    // rớt mạng hoặc sang app khác gửi mã thì giữ chỗ trong phòng
 const CALL = 180_000, LATE = 60_000; // gọi vào sân: 3 phút; một người đã sẵn sàng thì người kia còn 1 phút
 const MAX_TEXT = 16_384, MAX_BIN = 512;
+const LOGIN = 10 * 60_000, TRIES = 5; // đăng nhập dở dang giữ 10 phút; nhập sai mã 5 lần là làm lại
 const WHY = ['name', 'cheat', 'other'], REPORTS = 20, BLOCKS = 200; // lý do báo cáo; số báo cáo mỗi người mỗi ngày; số người chặn được
 
 const shown = (name) => (rude(name) ? 'Võ sĩ' : name); // tên tục đặt từ trước khi có bộ lọc
@@ -27,10 +29,20 @@ async function admin(req, env, lobby) {
   return Response.json(await lobby.reports());
 }
 
+/** Google, Facebook trả người chơi về đây. Web thì quay thẳng lại game, app thì hiện mã để nhập. */
+async function signIn(url, env, via, lobby) {
+  const q = url.searchParams, code = q.get('code');
+  const r = await lobby.signed(q.get('state') || '', via, code && await whoIs(env, via, url.origin, code));
+  if (!r?.from.startsWith('http')) return codePage(r?.code);
+  return new Response(null, { status: 302, headers: { Location: `${r.from}/#login=${r.code ?? ''}`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+}
+
 export default {
   async fetch(req, env) {
-    const { pathname } = new URL(req.url), lobby = () => env.LOBBY.get(env.LOBBY.idFromName('main'), { locationHint: 'apac' });
+    const url = new URL(req.url), { pathname } = url, lobby = () => env.LOBBY.get(env.LOBBY.idFromName('main'), { locationHint: 'apac' });
     if (pathname === '/admin') return admin(req, env, lobby());
+    const via = logins(env).find((v) => pathname === `/auth/${v}`);
+    if (via) return signIn(url, env, via, lobby());
     if (pathname !== '/ws') return new Response('Taekwondo Tournament: máy chủ đấu online', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Cần WebSocket', { status: 426 });
     if (!env.ORIGINS.split(' ').includes(req.headers.get('Origin'))) return new Response('Sai nguồn', { status: 403 });
@@ -49,14 +61,18 @@ export class Lobby extends DurableObject {
       CREATE TABLE IF NOT EXISTS cups (code TEXT PRIMARY KEY, data TEXT NOT NULL, due INTEGER);
       CREATE TABLE IF NOT EXISTS blocks (by TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (by, target));
       CREATE TABLE IF NOT EXISTS reports (target TEXT NOT NULL, by TEXT NOT NULL, why TEXT NOT NULL, name TEXT NOT NULL, unit TEXT, at INTEGER NOT NULL, PRIMARY KEY (target, by));
+      CREATE TABLE IF NOT EXISTS links (who TEXT PRIMARY KEY, via TEXT NOT NULL, id TEXT NOT NULL UNIQUE);
+      CREATE TABLE IF NOT EXISTS devices (dev TEXT PRIMARY KEY, id TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS logins (state TEXT PRIMARY KEY, dev TEXT NOT NULL UNIQUE, via TEXT NOT NULL, origin TEXT NOT NULL, who TEXT, code TEXT, tries INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS banned (id TEXT PRIMARY KEY, name TEXT);`); // banned.name: chỉ cấm tên đó; null = khoá hẳn
     this.queue = []; // đang tìm trận; có người chờ thì luôn có hẹn giờ nên object không bị cho ngủ
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
-  async fetch() {
+  async fetch(req) {
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
+    this.put(server, { from: req.headers.get('Origin'), base: new URL(req.url).origin });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -92,6 +108,9 @@ export class Lobby extends DurableObject {
     if (m.t === 'unblock') this.sql.exec('DELETE FROM blocks WHERE rowid = ? AND by = ?', Number(m.key) || 0, me.id);
     if (m.t === 'unblock' || m.t === 'blocks') return this.tell(ws, { t: 'blocks', rows: this.sql.exec('SELECT rowid AS key, name FROM blocks WHERE by = ? ORDER BY name', me.id).toArray() });
     if (m.t === 'forget') return this.forget(ws);
+    if (m.t === 'login') return this.login(ws, m.via);
+    if (m.t === 'code') return this.claim(ws, m.code);
+    if (m.t === 'logout') return this.logout(ws);
     if (!me.name) return;
     if (m.t === 'find') return this.find(ws);
     if (m.t === 'room') return this.openRoom(ws, !!m.cup);
@@ -105,20 +124,69 @@ export class Lobby extends DurableObject {
   async hello(ws, m) {
     if (!/^[\w-]{20,64}$/.test(m.token)) return ws.close(4000, 'token');
     const hash = await digest(m.token);
-    const id = [...new Uint8Array(hash).slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join(''); // không lưu mã bí mật
+    const dev = [...new Uint8Array(hash).slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join(''); // không lưu mã bí mật
+    const id = this.one('SELECT id FROM devices WHERE dev = ?', dev)?.id ?? dev; // máy này đã đăng nhập vào tài khoản có từ máy khác
     for (const w of this.sockets((i) => i.id === id)) if (w !== ws) { await this.gone(w); this.put(w, { id: null, match: null, room: null }); w.close(4001, 'other tab'); }
     const ban = this.one('SELECT name FROM banned WHERE id = ?', id);
     if (ban && !ban.name) return this.tell(ws, { t: 'me', name: null, banned: true });
     const live = this.one('SELECT id, a, b, na, nb FROM matches WHERE (a = ? OR b = ?) AND b IS NOT NULL', id, id), sent = cleanName(m.name), name = sent && sent === ban?.name ? null : sent, p = this.player(id), unit = cleanUnit(m.unit), badUnit = rude(unit);
     if (name && p.name && name !== p.name) this.sql.exec('UPDATE players SET name = ? WHERE id = ?', name, id);
     const seat = this.one('DELETE FROM away WHERE id = ? RETURNING room, host, wins, secs', id); // còn chỗ trong phòng thì ngồi lại
-    this.put(ws, { id, name, v: String(m.v).slice(0, 40), look: cleanLook(m.look), unit: (!badUnit && unit) || undefined, match: live?.id, ...(live && { foe: live.a === id ? { id: live.b, name: live.nb } : { id: live.a, name: live.na } }), ...(seat && { ...seat, host: !!seat.host, ready: false }) });
+    this.put(ws, { id, dev, name, v: String(m.v).slice(0, 40), look: cleanLook(m.look), unit: (!badUnit && unit) || undefined, match: live?.id, ...(live && { foe: live.a === id ? { id: live.b, name: live.nb } : { id: live.a, name: live.na } }), ...(seat && { ...seat, host: !!seat.host, ready: false }) });
     this.greet(ws, badUnit);
     if (seat) await this.roomChanged(seat.room);
   }
   greet(ws, badUnit) {
     const { id, name, room } = this.info(ws), p = this.player(id);
-    this.tell(ws, { t: 'me', room: room ?? null, name, pts: p.pts, win: p.win, loss: p.loss, rank: p.win + p.loss ? this.rank(p.pts) : null, badUnit: badUnit || undefined });
+    this.tell(ws, { t: 'me', room: room ?? null, name, pts: p.pts, win: p.win, loss: p.loss, rank: p.win + p.loss ? this.rank(p.pts) : null, badUnit: badUnit || undefined, via: this.via(id), logins: logins(this.env) });
+  }
+
+  /* ---------------------------------------------- đăng nhập: một tài khoản Google hoặc Facebook gắn với một người chơi */
+  via(id) { return this.one('SELECT via FROM links WHERE id = ?', id)?.via; }
+  login(ws, via) {
+    const { id, dev, from, base, match, room } = this.info(ws), state = crypto.randomUUID(), now = Date.now();
+    if (!logins(this.env).includes(via) || this.via(id)) return this.tell(ws, { t: 'error', code: 'login' });
+    if (match || room) return this.tell(ws, { t: 'error', code: 'busy' });
+    this.sql.exec('DELETE FROM logins WHERE dev = ? OR due < ?', dev, now);
+    this.sql.exec('INSERT INTO logins (state, dev, via, origin, due) VALUES (?, ?, ?, ?, ?)', state, dev, via, from, now + LOGIN);
+    this.tell(ws, { t: 'login', url: askUrl(this.env, via, base, state) });
+  }
+  /** Gọi từ signIn() ở trên. Mã chỉ dùng được trên máy đã bấm đăng nhập, nên gửi link cho người khác bấm cũng không lấy được tài khoản của họ. */
+  signed(state, via, who) {
+    const l = this.one('SELECT origin FROM logins WHERE state = ? AND via = ? AND who IS NULL AND due > ?', state, via, Date.now());
+    if (!l) return null;
+    if (!who) { this.sql.exec('DELETE FROM logins WHERE state = ?', state); return { from: l.origin, code: null }; }
+    const code = String(100_000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900_000);
+    this.sql.exec('UPDATE logins SET who = ?, code = ? WHERE state = ?', who, code, state);
+    return { from: l.origin, code };
+  }
+  /** Nhập mã: tài khoản mới thì gắn vào người chơi hiện tại, tài khoản cũ thì máy này chuyển sang người chơi của nó. Sau đó máy phải chào lại. */
+  claim(ws, code) {
+    const { id, dev, match, room } = this.info(ws), no = (c) => this.tell(ws, { t: 'error', code: c });
+    const l = this.one('SELECT who, via, code FROM logins WHERE dev = ? AND who IS NOT NULL AND tries < ? AND due > ?', dev, TRIES, Date.now());
+    if (l?.code !== String(code)) { this.sql.exec('UPDATE logins SET tries = tries + 1 WHERE dev = ?', dev); return no('code'); }
+    if (match || room) return no('busy');
+    this.sql.exec('DELETE FROM logins WHERE dev = ?', dev);
+    if (this.via(id)) return no('login');
+    const own = this.one('SELECT id FROM links WHERE who = ?', l.who)?.id;
+    if (own && this.one('SELECT 1 AS x FROM banned WHERE id = ? AND name IS NULL', own)) return no('banned');
+    this.unqueue(ws);
+    if (!own) this.sql.exec('INSERT INTO links (who, via, id) VALUES (?, ?, ?)', l.who, l.via, id);
+    else if (own === dev) this.sql.exec('DELETE FROM devices WHERE dev = ?', dev);
+    else this.sql.exec('INSERT OR REPLACE INTO devices (dev, id) VALUES (?, ?)', dev, own);
+    this.put(ws, { id: null, name: null });
+    this.tell(ws, { t: 'logged', via: l.via, name: shown(this.player(own ?? id).name) || null });
+  }
+  /** `fresh`: người chơi này sinh ra từ chính máy này nên máy phải lấy mã mới, không thì vẫn vào được. */
+  async logout(ws) {
+    const { id, dev } = this.info(ws);
+    if (!this.via(id)) return;
+    this.unqueue(ws);
+    await this.forfeit(id);
+    await this.exitRoom(ws);
+    this.sql.exec('DELETE FROM devices WHERE dev = ?', dev);
+    this.put(ws, { id: null, name: null });
+    this.tell(ws, { t: 'out', fresh: id === dev });
   }
 
   top(ws) {
@@ -157,12 +225,14 @@ export class Lobby extends DurableObject {
 
   /** Xoá mọi thứ máy chủ giữ về người này. Lệnh khoá thì còn, chỉ là mã băm, để không xoá đi làm lại được. */
   async forget(ws) {
-    const { id } = this.info(ws);
+    const { id, dev } = this.info(ws);
     this.unqueue(ws);
     await this.forfeit(id); // trước khi xoá, vì tính trận sẽ ghi điểm lại
     await this.exitRoom(ws);
     this.sql.exec('DELETE FROM players WHERE id = ?', id); this.sql.exec('DELETE FROM away WHERE id = ?', id);
     this.sql.exec('DELETE FROM blocks WHERE by = ? OR target = ?', id, id); this.sql.exec('DELETE FROM reports WHERE by = ? OR target = ?', id, id);
+    this.sql.exec('DELETE FROM links WHERE id = ?', id); this.sql.exec('DELETE FROM devices WHERE id = ? OR dev = ?', id, dev); this.sql.exec('DELETE FROM logins WHERE dev = ?', dev);
+    if (dev !== id) this.sql.exec('DELETE FROM players WHERE id = ?', dev); // điểm chơi trên máy này trước khi đăng nhập
     ws.serializeAttachment({});
     this.tell(ws, { t: 'forgot' });
   }

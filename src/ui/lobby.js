@@ -3,12 +3,13 @@ import { settings, setSetting, onSettings } from '../core/settings.js';
 import { Online } from '../net/online.js';
 import { myUnit, shortName } from '../fighters/unit.js';
 import { cleanUnit } from '../../server/rules.js';
-import { icon, badge } from './icons.js';
+import { icon, badge, LOGO } from './icons.js';
 import { el, btn, head, doc } from './parts.js';
 import { drawCup, podium, tickCup, turn } from './cup.js';
 
 const html = (tag, cls, h) => { const e = el(tag, cls); e.innerHTML = h; return e; }; // chỉ dùng cho nội dung của game, không cho tên người chơi
-const ERR = { noroom: 'Không tìm thấy phòng', full: 'Phòng đã đủ người', started: 'Giải đã bắt đầu', version: 'Có bản mới, cả hai tải lại trang nhé', nobody: 'Không tìm thấy người này nữa', many: 'Hôm nay bạn đã gửi quá nhiều' };
+const ERR = { noroom: 'Không tìm thấy phòng', full: 'Phòng đã đủ người', started: 'Giải đã bắt đầu', version: 'Có bản mới, cả hai tải lại trang nhé', nobody: 'Không tìm thấy người này nữa', many: 'Hôm nay bạn đã gửi quá nhiều', login: 'Chưa đăng nhập được', busy: 'Rời phòng rồi đăng nhập nhé', code: 'Hết hạn, đăng nhập lại nhé', banned: 'Tài khoản đã bị khoá' };
+const VIA = { google: 'Google', facebook: 'Facebook' };
 const OFFLINE = 'Không có kết nối', BANNED = 'Tài khoản đã bị khoá. Cần hỏi lại: Cài đặt → Hỗ trợ';
 const newToken = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const why = (w, label) => `<button class="btn" data-act="report" data-why="${w}">${label}</button>`;
@@ -16,7 +17,7 @@ const why = (w, label) => `<button class="btn" data-act="report" data-why="${w}"
 const VS = '<em class="vs">VS</em>';
 /** [id, html, class] cho Menu. */
 export const LOBBY_SCREENS = [
-  ['name', `<h2>Tên của bạn</h2><nav><input id="on-name" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="Tên của bạn"><label class="unit-in"><span>Đơn vị trên áo</span><input id="on-unit" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></label>${btn('named', 'Xong', 'gold')}</nav><p class="note">Bấm Xong là đồng ý với ${doc('dieu-khoan', 'Điều khoản')} và ${doc('quyen-rieng-tu', 'Quyền riêng tư')}</p>`],
+  ['name', `<h2>Tên của bạn</h2><nav><input id="on-name" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="Tên của bạn"><label class="unit-in"><span>Đơn vị trên áo</span><input id="on-unit" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></label>${btn('named', 'Xong', 'gold')}</nav><div class="links login" id="on-login"></div><p class="note">Bấm Xong hoặc đăng nhập là đồng ý với ${doc('dieu-khoan', 'Điều khoản')} và ${doc('quyen-rieng-tu', 'Quyền riêng tư')}</p>`],
   ['search', `<h2>Đang tìm đối thủ</h2><div class="duel"><div class="card chung" id="on-self"></div>${VS}<div class="card hong seek"><i class="badge">?</i></div></div><p class="clock" id="on-clock"></p>${btn('cancel', 'Huỷ', 'ghost')}`],
   ['friend', `${head('Chơi với bạn')}<div class="choice"><button class="big" data-act="room">${icon('friends')}<b>Đấu tay đôi</b></button><button class="big" data-act="newcup">${icon('trophy')}<b>Tạo giải</b></button>
     <div class="big"><input id="on-code" class="code" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Mã phòng" aria-label="Mã phòng">${btn('join', 'Vào phòng', 'primary')}</div></div>`, 'page'],
@@ -25,7 +26,7 @@ export const LOBBY_SCREENS = [
   ['top', `${head('Bảng xếp hạng')}<div class="ranks"><div class="podium" id="on-podium"></div><div class="list"><ol id="on-list" data-allow-scroll></ol><div id="on-mine"></div></div></div>`, 'page'],
   ['person', `${head('<span id="on-who"></span>', '', 'unperson')}<div class="person"><div><h3>Báo cáo</h3>${why('name', 'Tên phản cảm')}${why('cheat', 'Gian lận')}${why('other', 'Phá trận, lý do khác')}</div><div><h3>Không muốn gặp lại</h3>${btn('block', 'Chặn người này', 'primary')}<p class="note">Hai bạn sẽ không bị ghép trận và không vào phòng của nhau được.</p></div></div>`, 'page'],
   ['blocked', `${head('Người đã chặn', '', 'settings')}<div class="list blocked"><ol id="on-blocked" data-allow-scroll></ol></div>`, 'page'],
-  ['forget', `<h2>Xoá dữ liệu online?</h2><p class="note">Tên, điểm xếp hạng và danh sách chặn sẽ mất hẳn, không lấy lại được. Giải đấu lưu trên máy này thì còn.</p><nav>${btn('settings', 'Giữ lại', 'primary')}${btn('forgotten', 'Xoá hẳn', 'ghost')}</nav>`],
+  ['forget', `<h2>Xoá dữ liệu online?</h2><p class="note">Tên, điểm xếp hạng, danh sách chặn và liên kết đăng nhập sẽ mất hẳn, không lấy lại được. Giải đấu lưu trên máy này thì còn.</p><nav>${btn('settings', 'Giữ lại', 'primary')}${btn('forgotten', 'Xoá hẳn', 'ghost')}</nav>`],
   ['leave', `<h2>Rời trận?</h2><p class="note">Bạn sẽ bị xử thua</p><nav>${btn('stay', 'Đấu tiếp', 'primary')}${btn('leave', 'Rời trận', 'ghost')}</nav>`],
 ];
 const LOBBY = ['main', 'name', 'search', 'friend', 'room', 'top', 'cup'];
@@ -39,6 +40,7 @@ export class Lobby {
     this.cur = null;  // trận đang đấu
     this.room = null; // tình trạng phòng
     this.me = null;   // điểm, hạng của mình
+    this.auth = {};   // đăng nhập được bằng gì, đang đăng nhập bằng gì
     this.known = false; // máy chủ đã biết tên của kết nối này chưa
     this.then = null; // việc đang chờ người chơi đặt tên xong
     this.foe = null;  // tên đối thủ vừa gặp, null nếu là máy
@@ -52,6 +54,11 @@ export class Lobby {
     onSettings((s) => { if (s.look !== face && this.online.open) this.online.hello(this.online.name).catch(() => {}); face = s.look; }); // đổi nhân vật: báo lại cho máy kia vẽ đúng
     if (this.name) this.online.hello(this.name).catch(() => {}); // lấy điểm để hiện ở sảnh; không nối được thì khi bấm đấu sẽ báo
     document.addEventListener('visibilitychange', () => { if (!document.hidden && settings.name && this.known) this.online.wake(); });
+    const back = location.hash.match(/^#login=(\d*)$/);
+    if (back) { // vừa từ trang đăng nhập về
+      history.replaceState(null, '', location.pathname);
+      if (back[1]) this.tell({ t: 'code', code: back[1] }); else this.fail(ERR.login);
+    }
     const code = new URLSearchParams(location.search).get('phong');
     if (code) { // mở từ link mời
       history.replaceState(null, '', location.pathname);
@@ -68,7 +75,13 @@ export class Lobby {
     if (this.online.open && this.known) return true;
     try { const me = await this.online.hello(this.name); if (me.name) return true; if (me.banned) { this.fail(BANNED); return false; } this.online.name = ''; this.askName(this.then); this.fail('Tên này không dùng được'); return false; } catch { this.fail(OFFLINE); return false; }
   }
-  askName(then = null) { this.then = then; this.$('name').value = settings.name; this.$('unit').value = settings.unit; this.hintUnit(); this.menu.show('name'); this.$('name').focus(); }
+  askName(then = null) { this.then = then; this.$('name').value = settings.name; this.$('unit').value = settings.unit; this.hintUnit(); this.drawLogin(); this.menu.show('name'); this.$('name').focus();
+    if (!this.online.open) this.online.hello(this.name).catch(() => {}); // hỏi máy chủ đăng nhập được bằng gì
+  }
+  drawLogin() {
+    const { via, logins = [] } = this.auth;
+    this.$('login').innerHTML = via ? `<span class="note">Đã đăng nhập bằng ${VIA[via]}</span>${btn('logout', 'Đăng xuất', 'ghost')}` : logins.filter((v) => VIA[v]).map((v) => `<button class="btn ${v}" data-act="login" data-via="${v}">${LOGO[v]}Đăng nhập bằng ${VIA[v]}</button>`).join('');
+  }
 
   /** Để trống thì áo in chữ gì. */
   hintUnit() { this.$('unit').placeholder = shortName(this.$('name').value) || 'VIE'; }
@@ -91,6 +104,8 @@ export class Lobby {
         if (then) this.act(then); else this.enter();
         return true;
       }
+      case 'login': this.tell({ t: 'login', via: data.via }); return true;
+      case 'logout': this.tell({ t: 'logout' }); return true;
       case 'find': if (!LOBBY.includes(this.menu.current)) { this.onLeave(); this.menu.show('main'); } go({ t: 'find' }); return true;
       case 'room': go({ t: 'room' }); return true;
       case 'newcup': go({ t: 'room', cup: true }); return true;
@@ -126,11 +141,11 @@ export class Lobby {
   /** Trang báo cáo, chặn. @param {{at:'foe'|'seat'|'top', name:string, i?:number, key?:number}} who */
   openPerson(who) { this.who = who; this.from = this.menu.current; this.$('who').textContent = who.name; this.menu.show('person'); }
   /** Máy chủ đã xoá: máy này cũng quên, lần sau là người mới. */
-  forgot() {
-    for (const [k, v] of Object.entries({ name: '', unit: '', agreed: false, token: newToken() })) setSetting(k, v);
+  forgot(text = 'Đã xoá dữ liệu online', fresh = true) {
+    for (const [k, v] of Object.entries({ name: '', unit: '', agreed: false, token: fresh ? newToken() : settings.token })) setSetting(k, v);
     const { ws } = this.online; this.online.ws = null; ws?.close(); // nối lại từ đầu bằng mã mới
-    this.online.token = settings.token; this.online.name = ''; this.known = false; this.me = null; this.foe = null;
-    this.setRoom(null); this.drawMe(); this.menu.show('main'); this.fail('Đã xoá dữ liệu online');
+    this.online.token = settings.token; this.online.name = ''; this.known = false; this.me = null; this.foe = null; this.auth = {};
+    this.setRoom(null); this.drawMe(); this.menu.show('main'); this.fail(text);
   }
 
   /** Về sảnh từ trong trận. */
@@ -143,7 +158,7 @@ export class Lobby {
 
   message(m) {
     if (m.t === 'me') {
-      this.me = m.name ? m : null; this.known = !!m.name; this.drawMe();
+      this.me = m.name ? m : null; this.auth = m; this.known = !!m.name; this.drawMe(); this.drawLogin();
       if (m.badUnit) { setSetting('unit', ''); this.fail('Chữ trên áo này không dùng được'); }
       if (this.room && !m.room) { const here = ['room', 'cup', 'quitcup'].includes(this.menu.current); this.setRoom(null); if (here) { this.menu.show('main'); this.fail('Phòng đã đóng'); } }
       if (this.cur?.win !== undefined && !this.cur.rated) this.online.say({ t: 'result', match: this.cur.id, win: this.cur.win, s: this.cur.s });
@@ -166,6 +181,14 @@ export class Lobby {
     else if (m.t === 'done') { if (this.menu.current === 'person') this.act('unperson'); this.fail(m.what === 'block' ? 'Đã chặn' : 'Đã gửi báo cáo, cảm ơn bạn'); }
     else if (m.t === 'blocks') this.drawBlocked(m.rows);
     else if (m.t === 'forgot') this.forgot();
+    else if (m.t === 'login') location.href = m.url;
+    else if (m.t === 'logged') {
+      if (m.name) { setSetting('name', m.name); setSetting('agreed', true); }
+      this.known = false; this.online.hello(this.name).catch(() => {}); // chào lại bằng người chơi của tài khoản này
+      this.drawMe();
+      if (!this.name) this.askName();
+      this.fail(`Đã đăng nhập bằng ${VIA[m.via]}`);
+    } else if (m.t === 'out') this.forgot('Đã đăng xuất', m.fresh);
     else if (m.t === 'error') this.fail(ERR[m.code] || 'Có lỗi, thử lại nhé');
     else if (m.t === 'check') { if (m.match === this.cur?.id) this.onCheck(); }
     else if (m.t === 'rated') {

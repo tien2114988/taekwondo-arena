@@ -50,7 +50,7 @@ npm run dev -- --host       # mở thêm cho điện thoại cùng Wi-Fi
 npm test
 npm run build && npm run preview
 npx wrangler dev -c server/wrangler.toml --var ADMIN_KEY:thu    # máy chủ đấu online, cổng 5190
-node --experimental-websocket server/try.mjs # thử máy chủ
+node --experimental-websocket server/try.mjs # thử máy chủ; thử đăng nhập: lệnh ở đầu server/try-login.mjs
 ```
 
 Trang game và máy chủ là hai Worker riêng trên Cloudflare, nối với repo này qua Workers Builds, đẩy lên `master` là tự cập nhật:
@@ -63,6 +63,31 @@ Trang game và máy chủ là hai Worker riêng trên Cloudflare, nối với re
 Địa chỉ máy chủ nằm trong `.env.production`.
 
 Điều khoản, quyền riêng tư, hỗ trợ là ba trang tĩnh trong `public/`; game và hai store trỏ tới đó.
+
+### Đăng nhập Google, Facebook
+
+Không bắt buộc đăng nhập; đăng nhập để đổi máy vẫn còn tên và điểm. Chưa đặt đủ khoá của bên nào thì game không hiện nút bên đó.
+
+**Google** (<https://console.cloud.google.com/auth/clients>): tạo project → Branding: tên game, email hỗ trợ, trang chủ, link `quyen-rieng-tu.html` → Audience: External rồi **Publish app** → Clients: tạo loại **Web application**, Authorized redirect URI:
+
+```
+https://taekwondo-arena.tiennguyen2283.workers.dev/auth/google
+```
+
+**Facebook** (<https://developers.facebook.com/apps>): tạo app có Facebook Login → Settings của Facebook Login: thêm Valid OAuth Redirect URI ở dưới → App settings → Basic: link quyền riêng tư, link xoá dữ liệu `ho-tro.html#xoa` → bật Advanced Access cho `public_profile` → chuyển app sang **Live**. Meta có thể đòi xác minh trước khi cho người lạ đăng nhập.
+
+```
+https://taekwondo-arena.tiennguyen2283.workers.dev/auth/facebook
+```
+
+Đặt khoá, mỗi lệnh sẽ hỏi giá trị để dán vào:
+
+```bash
+npx wrangler secret put GOOGLE_ID -c server/wrangler.toml       # Client ID
+npx wrangler secret put GOOGLE_SECRET -c server/wrangler.toml   # Client secret
+npx wrangler secret put FACEBOOK_ID -c server/wrangler.toml     # App ID
+npx wrangler secret put FACEBOOK_SECRET -c server/wrangler.toml # App secret
+```
 
 ### Xử lý báo cáo
 
@@ -89,7 +114,7 @@ src/
   net/       lockstep (hai máy cùng chạy một trận), ahead (hình đi trước trận thật cho kịp tay), online (WebSocket + WebRTC)
   ui/        hud, menu, lobby (đấu online), cup (giải của nhóm bạn), career (giải đấu), award (trao huy chương), shell (xoay ngang, PWA)
   audio/     sfx (tổng hợp Web Audio)
-server/      máy chủ ghép trận, phòng, xếp hạng (Cloudflare Worker + Durable Object); rules.js tính điểm, cup.js bốc thăm và xếp hạng giải của nhóm bạn
+server/      máy chủ ghép trận, phòng, xếp hạng (Cloudflare Worker + Durable Object); rules.js tính điểm, login.js đăng nhập Google và Facebook, cup.js bốc thăm và xếp hạng giải của nhóm bạn
 scripts/     dựng lại nhân vật: blender/build.sh (người, võ phục, giáp, ảnh bề mặt bằng Blender), model.mjs (khớp, trọng số da), build-character.mjs (gắn xương, xuất GLB), bake-motion.mjs (mocap → motion.json), video/ (quay video demo)
 ```
 

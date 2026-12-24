@@ -117,6 +117,7 @@ button.card { cursor: pointer; } .card.empty { background: rgba(255, 255, 255, 0
 .flagged { flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: rgba(255, 255, 255, 0.6); font-size: 16px; cursor: pointer; } .flagged:hover { color: #fff; } .card .flagged { position: absolute; right: 6px; bottom: 6px; } .crew .flagged { margin-right: -8px; min-height: 0; padding: 0; } .crew .flagged .i { color: inherit; }
 .result .foe { position: absolute; top: calc(12px + var(--sat)); right: calc(18px + var(--sar)); min-height: 44px; font-size: 15px; }
 .person { display: flex; gap: 28px; width: min(760px, 100%); } .person > div { flex: 1; display: flex; flex-direction: column; gap: 8px; } .person h3 { font: 700 16px/1.2 var(--cond); color: var(--gold); } .blocked { width: min(560px, 100%); min-height: 0; } .blocked li .btn { min-height: 40px; font-size: 15px; } .blocked .note { text-align: center; }
+.login { justify-content: center; align-items: center; } .login .i { width: 20px; height: 20px; margin-right: 8px; } .btn.google { background: #fff; color: #1f1f1f; } .btn.facebook { background: #1877f2; color: #fff; }
 .links { display: flex; flex-wrap: wrap; gap: 8px; } .links .btn { display: inline-flex; align-items: center; font-size: 15px; } a { color: inherit; } a.btn { text-decoration: none; }
 /* bảng xếp hạng */
 .ranks { display: flex; gap: 18px; width: min(1000px, 100%); flex: 1; min-height: 0; }
