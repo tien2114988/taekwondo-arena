@@ -133,7 +133,11 @@ export class Combat {
   fouls() {
     const bad = [], { chung, hong } = this.f;
     for (const [f, o] of [[chung, hong], [hong, chung]]) {
-      if (f.outside && f.canBeHit) bad.push(f.clock - f.shovedAt < RULES.pushOut ? { side: o.side, reason: 'Đẩy đối thủ ra vạch', minor: true, foul: 'push' } : { side: f.side, reason: 'Ra khỏi vạch', foul: 'line' });
+      if (f.outside && f.canBeHit) {
+        const shoved = f.clock - f.shovedAt < RULES.pushOut;
+        if (shoved && o.state === 'attack' && (o.move.kind === 'push' || o.phase !== 'recovery')) continue; // vừa bị đẩy ra: chờ xem người đẩy có đá theo không
+        bad.push(shoved && o.attackNo === f.shovedNo ? { side: o.side, reason: 'Đẩy ra vạch mà không đá', minor: true, foul: 'push' } : { side: f.side, reason: 'Ra khỏi vạch', foul: 'line' });
+      }
       else if (this.training) continue;
       else if (f.evade >= RULES.evadeLimit) bad.push({ side: f.side, reason: 'Lùi né 3 nhịp, không ra đòn' });
       else if (f.feints >= RULES.feintLimit) bad.push({ side: f.side, reason: `Nhấc chân doạ ${RULES.feintLimit} lần`, minor: true, foul: 'leg' });
@@ -233,6 +237,7 @@ export class Combat {
     if (!hit.off && move.kind !== 'push' && def.counter && def.move?.spin && def.phase !== 'recovery' && this.rng() < CFG.counter.slip[move.zone]) hit.off = 'graze';
     const graze = !!hit.off;
     att.struck = true;
+    if (hit.off === 'near' && move.kind === 'kick' && (def.canAct || def.state === 'step')) return this.jam(att, def, hit);
     const attacking = def.phase === 'active' || (def.phase === 'startup' && def.t > def.startup * 0.35 && def.move.kind === 'kick');
     const st = m.stats[att.side], trip = def.move?.leg === 'back' ? RULES.trip.heel : RULES.trip.turn;
     const out = def.receiveHit(move, att, this.rng() < (graze ? 0 : downChance(m, def.side, move)), this.rng() < trip);
@@ -258,7 +263,7 @@ export class Combat {
 
     const head = move.zone === 'head', down = out === 'down' || out === 'fall';
     this.cue(att, def, hit, out, pts);
-    if (pts || graze) fx.floatScore(hit.x, hit.y + 0.3, hit.z, pts ? '+' + pts : hit.off === 'near' ? 'GẦN QUÁ' : 'SƯỢT', !pts ? '#9aa6bd' : head ? '#ffd166' : '#eaf2ff');
+    if (pts || graze) fx.floatScore(hit.x, hit.y + 0.3, hit.z, pts ? '+' + pts : 'SƯỢT', !pts ? '#9aa6bd' : head ? '#ffd166' : '#eaf2ff');
     if (pts) this.hud.tag(att.side, move.spin ? (head ? 'XOAY MẶT' : 'XOAY GIÁP') : head ? 'MẶT' : move.kind === 'punch' ? 'ĐẤM' : 'GIÁP', pts);
     const both = this.lastHit.side === def.side && this.clock - this.lastHit.at < 0.45;
     this.lastHit = { side: att.side, at: this.clock };
@@ -266,6 +271,16 @@ export class Combat {
     else if (both) this.onEvent({ type: 'both' });
     if (down && !this.training) this.knockdown(out, def, move);
     this.onEvent({ type: 'hit', side: att.side, move, counter: hit.counter, points: pts });
+  }
+
+  /** Áp sát quá nên cú đá dư chân: 0 điểm, người bị đá không khựng, người đá hở như đá hụt. */
+  jam(att, def, hit) {
+    att.extraRec = CFG.whiffExtra;
+    this.match.stats[def.side].dodges++;
+    resetCombo(this.match, att.side);
+    this.cue(att, def, hit, 'jam', 0);
+    this.fx.floatScore(hit.x, hit.y + 0.3, hit.z, 'DƯ CHÂN', '#9aa6bd');
+    this.onEvent({ type: 'jam', side: def.side, move: hit.move });
   }
 
   /** Tiếng, tia lửa, rung lúc chân chạm người. Mỗi cú chỉ diễn một lần. */
@@ -286,6 +301,7 @@ export class Combat {
   /** Đẩy ở thế áp sát: được đẩy một cái rồi tách ra. Đẩy lúc đối thủ đang đá, hoặc đẩy liên tục, là lỗi. */
   shove(att, def, hit, attacking) {
     def.shovedAt = def.clock;
+    def.shovedNo = att.attackNo;
     att.shoves = [...att.shoves.filter((t) => att.clock - t < RULES.pushAgain), att.clock];
     this.fx.sparks(hit.x, hit.y, hit.z, 0x9fd0ff, 5);
     this.fx.shake(0.1);
@@ -344,7 +360,6 @@ export class Combat {
     if (dodged) {
       const perfect = lead <= CFG.perfectWindow, st = this.match.stats[def.side];
       st.dodges++;
-      def.evade = Math.max(0, def.evade - CFG.backStep.dist); // lùi để né đòn thật không phải là né tránh trận đấu
       if (perfect) {
         st.perfects++;
         att.extraRec += CFG.perfectExtra;

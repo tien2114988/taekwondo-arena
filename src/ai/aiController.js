@@ -70,7 +70,7 @@ export class AIController {
     const me = this.self, c = this.cfg, it = { axis: 0, side: 0, step: 0, block: false, attack: null };
     this.time += dt;
     const now = this.time, dir = me.facing;
-    const gap = me.gapTo(opp), tired = me.evade > 1; // lùi hai nhịp rồi thì không lùi nữa kẻo bị phạt
+    const gap = me.gapTo(opp), tired = me.evade > 1, spent = me.evade + CFG.backStep.dist >= RULES.evadeLimit; // lùi hai nhịp rồi thì không lùi nữa kẻo bị phạt
 
     // --- mắt nhìn: trễ `react` giây ---
     this.seen.push({ at: now, x: opp.x, z: opp.z, no: opp.attackNo, move: opp.move, phase: opp.phase, exposed: opp.exposed, t: opp.t, startup: opp.startup });
@@ -90,15 +90,13 @@ export class AIController {
       if (gap < rangeOf(s.move) + 0.2) {
         const contact = s.at + s.startup - s.t; // ước lượng lúc đòn chạm
         const r = this.rng();
-        if (r < c.dodge && me.roomBehind > 1.15) this.stepAt = Math.max(now + 0.001, contact - 0.16 + this.rand(-c.sloppy, 0.06));
+        if (r < c.dodge && me.roomBehind > 1.15 && !spent) this.stepAt = Math.max(now + 0.001, contact - 0.16 + this.rand(-c.sloppy, 0.06));
         else if (r < c.dodge + c.block || r < c.dodge) this.blockTo = contact + 0.28;
       }
     }
     if (this.stepAt && now >= this.stepAt) {
       this.stepAt = 0;
-      this.nextThink = now + 0.35;
-      it.step = -dir;
-      return it;
+      if (!spent) { this.nextThink = now + 0.35; it.step = -dir; return it; }
     }
 
     // --- 2. thấy đối thủ đá hụt → phản đòn ---

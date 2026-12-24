@@ -6,6 +6,7 @@ export const KEYS = {
   left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], block: ['Digit8', 'Space'],
   truoc: ['Digit1', 'KeyJ'], sau: ['Digit2', 'KeyK'], che: ['Digit3', 'KeyL'], tuyt: ['Digit4', 'KeyU'], dam: ['Digit5', 'KeyI'], day: ['Digit6', 'KeyO'], xoay: ['Digit7', 'KeyP'],
 };
+const TAP = 0.27; // giây: bấm hướng tới hai lần trong khoảng này = nhảy bước
 
 export class Keyboard {
   constructor() {
@@ -25,10 +26,12 @@ export class Keyboard {
 }
 
 export class PlayerInput {
-  constructor(kb) { this.kb = kb; this.prev = {}; }
+  constructor(kb) { this.kb = kb; this.prev = {}; this.reset(); }
+  reset() { this.fwdAt = -9; this.time = 0; }
 
-  /** @param events danh sách phím từ Keyboard.drain() */
-  read(events) {
+  /** @param events danh sách phím từ Keyboard.drain()  @param facing hướng nhìn của võ sĩ */
+  read(dt, events, facing) {
+    this.time += dt;
     const k = KEYS, held = (n) => k[n].some((c) => this.kb.down.has(c));
     const it = { axis: (held('right') ? 1 : 0) - (held('left') ? 1 : 0), side: (held('up') ? 1 : 0) - (held('down') ? 1 : 0), step: 0, block: held('block'), attack: null, head: false };
     let head = held('up');
@@ -52,7 +55,8 @@ export class PlayerInput {
 
     for (const n of pressed) {
       const d = n === 'left' ? -1 : n === 'right' ? 1 : 0;
-      if (d) it.step = d; // chạm = lùi 1 nhịp / lao vào / đẩy ra ngay, không chờ
+      if (d && d !== facing) it.step = d;               // chạm lùi = lùi 1 nhịp ngay, không chờ
+      else if (d) { if (this.time - this.fwdAt < TAP) it.step = d; this.fwdAt = this.time; }
       else if (BUTTONS.includes(n)) { it.attack = n; it.head = head; }
     }
     return it;

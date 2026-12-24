@@ -22,14 +22,15 @@ Tự động cho người chơi (`assist()` trong `fighterCore.js`, máy không 
 
 - Buông cần: tự đỡ cú đang tới. Đỡ xong một cú thì 0,8 giây sau mới đỡ được tiếp (`guardGap`, áp dụng cho cả máy).
 - Giữ cần tới: đi tới rồi dừng ở cự ly đá vừa tầm (`holdGap` 1,25 m), không tự dính vào người.
-- Đang sát mà giữ cần tới 0,25 giây (`autoPush`): tự đẩy.
+- Vừa kéo tới để đẩy mà đối thủ ra đòn: rút tay về, khỏi bị phạt.
 
-Chạm nhanh mũi tên (`flush()`):
+Kéo trượt cần gạt (`Flick` trong `touch.js`, bàn phím là chạm lùi hoặc chạm tới 2 lần; xử lý ở `flush()`). Giữ cần thì chỉ là đi:
 
-- Chạm lùi: lùi 1 nhịp. Chạm tới: nhảy bước, nếu bước đó đã tới gần thì vào sát hẳn. Đang sát mà chạm tới: đẩy ra ngay.
-- Chỉ đẩy được khi đúng luật (`canPush()`): đối thủ không đang tung đòn, không sát vạch, cú đẩy trước đã qua 2 giây.
+- Ra sau: giật lùi 1 nhịp. Kéo 2 lần là 2 nhịp, né được 2 cú liền. Nhịp thứ 3, hoặc giữ lùi quá lâu, là phạm lỗi.
+- Tới: nhảy bước, nếu bước đó đã tới gần thì vào sát hẳn, cú đá đang tới sẽ dư chân. Đang sát mà kéo tới nữa: đẩy ra.
+- Chỉ đẩy được khi đúng luật (`canPush()`): đối thủ không đang tung đòn, cú đẩy trước đã qua 2 giây. Sát vạch vẫn đẩy được nhưng phải đá theo.
 
-Bấm dồn: từ lúc ra một cú mà bấm đòn từ 2 lần trở lên thì mất nhịp, không nối được liên hoàn (`presses`). Muốn liên hoàn thì bấm đúng một lần cho mỗi cú.
+Bấm dồn: từ lúc ra một cú mà bấm đòn hoặc kéo cần từ 2 lần trở lên thì mất nhịp: không nối được liên hoàn, thu chân chậm thêm 0,12 giây (`presses`, `mash`). Muốn liên hoàn thì bấm đúng một lần cho mỗi cú.
 
 Bàn phím có thêm phím tắt: 5 đấm, 6 áp sát/đẩy, 7 xoay 360, 8 giữ để đỡ (bấm ngay sau khi nhấc chân = giả đòn).
 
@@ -59,7 +60,7 @@ Cự ly đổi chân nằm ở `PICK`, luật chọn đòn ở `moveFor()`.
 **Khi nào có điểm** (`off()` trong `combat.js`, thông số `CFG.full`): chỉ xét khoảng cách, riêng lúc bị đón đòn thì có thể trượt (xem dưới).
 
 - Mặt: chạm bất kỳ chỗ nào của bàn chân vào đầu là có điểm, trừ khi đứng dính sát (tâm bàn chân cách trục người dưới 0,15 m).
-- Thân: cả bàn chân phải nằm trên giáp, tức tâm bàn chân cách trục người 0,21–0,30 m và lệch ngang không quá 0,12 m. Xa quá thì "SƯỢT", gần quá thì "GẦN QUÁ": vẫn đẩy lùi nhẹ nhưng 0 điểm. Lưng là giáp nên tính như trước ngực.
+- Thân: cả bàn chân phải nằm trên giáp, tức tâm bàn chân cách trục người 0,21–0,30 m và lệch ngang không quá 0,12 m. Xa quá thì "SƯỢT", gần quá thì "DƯ CHÂN", cả hai đều 0 điểm. Dư chân (`jam()`): người bị đá không khựng, người đá hở như đá hụt; riêng khi hai người cùng đá thì tính như "SƯỢT". Lưng là giáp nên tính như trước ngực.
 - Đứng dính sát (0,75 m) thì chân chưa duỗi: chỉ đấm và tạt mặt còn ăn điểm, muốn đá thì phải đẩy ra trước.
 
 "Hồi khi hụt" chính là cửa sổ phản đòn: đòn trả phải **chạm** trong lúc đó mới tính là PHẢN ĐÒN.
@@ -162,10 +163,10 @@ Theo thể thức thắng 2 trong 3 hiệp của luật WT 06/2026; thông số 
 | Ngã | Ngã vì bị đạp lúc đang tuýt, lái, xoay: gam-jeom, trừ khi cú xoay vừa ăn điểm. Mệt mà đá xoay hụt thì có thể mất đà tự ngã (tối đa `slip` = 50% lúc cạn sức): gam-jeom. Ngã vì trúng đòn: đếm, không phạt |
 | Trọng tài phạt | Chỉ người phạm lỗi, làm lại động tác lỗi (chỉ vạch, đẩy tay, nhấc gối, chỉ sàn, xua tay), rồi giơ nắm tay (`signalTime`). Lần thứ 4 báo "thêm 1 lỗi là thua hiệp". Luật mới không có hình minh hoạ nên động tác theo thói quen trên sàn |
 | Vào lại sau khi ra vạch | Hai người đi bộ (`markSpeed`) về chỗ cách nhau như cũ, gần nơi vừa dừng, trong vạch khoảng 1 m (`resumeIn`, theo hướng dẫn trọng tài Paris 2024) |
-| Lùi né | Lùi quá `evadeLimit` 1,88 m (nhịp thứ 3) mà không ra đòn. Bước lùi né trúng một cú đá thật thì không tính; đứng lại thì quên dần 0,3 m mỗi giây |
+| Lùi né | Lùi quá `evadeLimit` 1,88 m (nhịp thứ 3) mà không ra đòn. Né trúng cú đá cũng vẫn tính; ra đòn thì xoá hết, đứng lại thì quên dần 0,3 m mỗi giây |
 | Nhấc chân doạ | 4 lần liền (`feintLimit`) không đá thật |
 | Luật 5 giây | Một người 5 giây (`passiveLimit`) không ra đòn: gam-jeom. Cả hai đứng im 3 giây thì "Gong-gyeok", đủ 5 giây thì phạt người lùi hoặc cả hai. Đẩy không tính là ra đòn |
-| Đẩy | Gam-jeom nếu đẩy đối thủ ra vạch, đẩy lúc đối thủ đang đá, hoặc đẩy tiếp trong 2 giây |
+| Đẩy | Gam-jeom nếu đẩy đối thủ ra vạch mà không đá theo (có đá theo thì người ra vạch bị phạt), đẩy lúc đối thủ đang đá, hoặc đẩy tiếp trong 2 giây |
 | Hoà điểm hiệp | Xét lần lượt: điểm đá xoay, đá mặt, đá giáp, đấm, gam-jeom, số lần trúng, rồi trọng tài chọn |
 | Áp sát 3 giây (`clinchTime`) không ai ra đòn | "Kal-yeo", tách hai người, không phạt |
 | Ngã vì trúng đòn | "Kal-yeo", dừng giờ, đếm tới 8, "Kye-sok" |

@@ -162,7 +162,7 @@ async function boot() {
     if (m.type === 'train') showPads();
     if (intro.on) intro.stop();
     rig.play(null);
-    kb.drain();
+    kb.drain(); player.reset();
     chung.tempo = hong.tempo = 1;
     combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train', late: !!c?.late });
     chung.auto = side === 'chung'; hong.auto = side === 'hong';
@@ -184,7 +184,7 @@ async function boot() {
     paused = false; overT = -1; acc = 0; cardT = CARD;
     hud.clear(); hud.lesson(null); hud.online(true); hud.show(true);
     touch.show(false);
-    kb.drain();
+    kb.drain(); player.reset();
     RULES.roundDuration = m.secs;
     let s = m.seed; // số ngẫu nhiên duy nhất trong trận (hoà mọi mặt) phải giống nhau ở hai máy
     combat.rng = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
@@ -274,7 +274,7 @@ async function boot() {
     if (cardT > 0 && (cardT -= dt) <= 0) { if (net && !net.heard && net.silent < SILENT) cardT = 0.1; else { hud.versus(null); combat.enterReady(); } }
     if (!paused) {
       const events = kb.drain();
-      let me = mode.type === 'demo' ? null : merge(player.read(events), touch.read());
+      let me = mode.type === 'demo' ? null : merge(player.read(dt, events, toward()), touch.read());
       if (me) touch.label(chung.gapTo(hong), me);
       if (menu.current === 'leave') me = NO_INTENT;
       if (net) runNet(dt, me);

@@ -48,9 +48,9 @@ describe('đòn & mục tiêu', () => {
     }
   });
   it('đứng sát người vẫn trúng, cả hai bên', () => {
-    for (const id of Object.keys(MOVES).filter((x) => x !== 'day')) {
-      expect(bout(CFG.minGap).run(1.2, { attack: id }).count('hit', 'chung'), id).toBe(1);
-      expect(bout(CFG.minGap).run(1.2, {}, { attack: id }).count('hit', 'hong'), id).toBe(1);
+    for (const id of Object.keys(MOVES).filter((x) => x !== 'day')) for (const [me, foe, ...its] of [['chung', 'hong', { attack: id }, {}], ['hong', 'chung', {}, { attack: id }]]) {
+      const b = bout(CFG.minGap).run(1.2, ...its);
+      expect(b.count('hit', me) + b.count('jam', foe), id).toBe(1); // chạm người, dư chân thì không có điểm
     }
   });
   it('một đòn chỉ tính điểm một lần', () => {
@@ -108,7 +108,7 @@ describe('đá liên hoàn N cú cần N nhịp lùi', () => {
   }
   const h2 = (b) => b.count('whiff', 'hong') + b.count('hit', 'hong');
   for (const n of [1, 2, 3]) {
-    it(`${n} cú: lùi ${n} nhịp thì né hết`, () => {
+    if (n < 3) it(`${n} cú: lùi ${n} nhịp thì né hết`, () => {
       const b = combo(n, n);
       expect(b.count('hit', 'hong')).toBe(0);
       expect(b.count('dodge', 'chung')).toBe(n);
@@ -235,7 +235,7 @@ describe('Tự đỡ, tự áp sát, tự đẩy (người chơi)', () => {
     expect(bout(1.6).run(0.6, {}, { attack: 'tat' }).count('block')).toBe(0);
   });
 
-  it('giữ cần tới thì dừng ở cự ly đá; chạm TỚI thì vào sát hẳn, chạm nữa thì đẩy ra, đá nối ăn điểm', () => {
+  it('giữ cần tới thì dừng ở cự ly đá; kéo TỚI thì vào sát hẳn, kéo nữa thì đẩy ra, đá nối ăn điểm', () => {
     const b = human(CFG.startGap).run(2, { axis: 1 });
     expect(b.chung.gapTo(b.hong)).toBeGreaterThan(CFG.clinch);
     expect(b.chung.gapTo(b.hong)).toBeLessThan(CFG.holdGap);
@@ -247,18 +247,50 @@ describe('Tự đỡ, tự áp sát, tự đẩy (người chơi)', () => {
     expect(b.m.current.scores.chung).toBe(2);
     expect(b.count('gamjeom')).toBe(0);
   });
-  it('đang dính sát mà giữ cần tới thì tự đẩy một lần, không phạm lỗi', () => {
-    const b = human(0.8).run(1.5, { axis: 1 });
-    expect(b.count('push', 'chung')).toBe(1);
-    expect(b.count('gamjeom') + b.count('kalyeo')).toBe(0);
+  it('đang sát mà chỉ giữ cần tới thì không tự đẩy', () => {
+    expect(human(0.8).run(1.5, { axis: 1 }).count('push')).toBe(0);
   });
-  it('chạm TỚI lúc đẩy là phạm luật (đối thủ đang đá, sát vạch, vừa đẩy xong) thì không đẩy', () => {
-    const edge = human(0.9);
-    while (edge.hong.roomBehind > 0.4) { edge.hong.x += 0.05; edge.chung.x += 0.05; }
-    expect(edge.run(0.5, { step: 1 }).run(1, { axis: 1 }).count('push')).toBe(0);
-    expect(human(0.9).run(0.02, {}, { attack: 'tat' }).run(0.25, { step: 1 }).count('push')).toBe(0);
+  it('kéo TỚI lúc đối thủ đang đá, hoặc vừa đẩy xong, thì không đẩy', () => {
+    expect(human(0.9).run(0.02, {}, { attack: 'tat' }).run(0.05, { step: 1 }).run(0.2).count('push')).toBe(0);
     const twice = human(0.9).run(0.6, { step: 1 }); twice.chung.x = twice.hong.x - 0.9;
     expect(twice.run(0.6, { step: 1 }).count('push')).toBe(1);
+  });
+  it('áp sát lúc đối thủ tung chân thì họ dư chân: 0 điểm, mình không khựng; kéo tới nữa thì đẩy ra', () => {
+    const b = human(1.6).run(0.03, {}, { attack: 'tat' }).run(0.35, { step: 1 });
+    expect([b.count('jam', 'chung'), b.m.current.scores.hong, b.chung.state === 'hit', b.hong.phase]).toEqual([1, 0, false, 'recovery']);
+    b.run(0.25, { step: 1 });
+    expect([b.count('push', 'chung'), b.count('gamjeom')]).toEqual([1, 0]);
+  });
+  it('bị áp sát thì giật lùi 1 nhịp là có chỗ đá trả ăn điểm', () => {
+    const b = human(0.8).run(0.3, {}, { step: 1 }).run(1, {}, { attack: 'sau' });
+    expect(b.count('block', 'chung') + b.m.current.scores.hong).toBeGreaterThan(0);
+  });
+  it('kéo lùi liền 2 lần thì đủ 2 nhịp, né hết 2 cú rồi đá trả được; kéo lần 3 thì phạm lỗi', () => {
+    const b = bout(1.6, 1.4).run(atContact('tat', 0.15), {}, { attack: 'tat' });
+    b.run(0.03, BACK, { attack: 'tat' }).run(0.62, BACK); // hai lần kéo cách nhau 0,03 giây
+    expect([b.count('hit', 'hong'), b.count('gamjeom')]).toEqual([0, 0]);
+    expect(b.chung.evade).toBeGreaterThan(CFG.backStep.dist * 1.8);
+    expect(b.count('dodge', 'chung')).toBe(2);
+    b.run(1, { attack: 'sau' });
+    expect(b.m.current.scores.chung).toBe(2);
+    const c = bout(1.6); for (let i = 0; i < 3; i++) c.run(0.32, BACK);
+    expect(c.run(1).count('gamjeom', 'chung')).toBe(1);
+  });
+  it('xen kéo cần giữa các cú đá vẫn tính là bấm dồn: không nối được, thu chân chậm hơn', () => {
+    const go = (...its) => { const b = human(1.6).run(0.05, { attack: 'sau' }); for (const it of its) b.run(0.05, it); return b; };
+    expect(go({ attack: 'sau' }).chung.queued).toBe('tat');
+    const m = go({ attack: 'sau' }, { step: 1 });
+    expect(m.chung.queued).toBe(null);
+    expect(m.chung.recovery - go({ attack: 'sau' }).chung.recovery).toBeCloseTo(CFG.mash, 5);
+  });
+  it('giữ lùi mãi không đánh cũng phạm lỗi', () => {
+    expect(bout(1.6).run(3, { axis: -1 }).count('gamjeom', 'chung')).toBe(1);
+  });
+  it('đẩy đối thủ ra vạch: không đá thì người đẩy bị phạt, đá theo thì người ra vạch bị phạt', () => {
+    const edge = () => { const b = human(0.9); while (b.hong.roomBehind > 0.4) { b.hong.x += 0.05; b.chung.x += 0.05; } return b; };
+    expect(edge().run(1.5, { step: 1 }).events.filter((e) => e.type === 'gamjeom').map((e) => e.side)).toEqual(['chung']);
+    const b = edge().run(0.18, { step: 1 }).run(2, { attack: 'sau' });
+    expect([b.m.current.scores.chung, b.count('gamjeom', 'chung'), b.count('gamjeom', 'hong')]).toEqual([3, 0, 1]);
   });
   it('dính sát thì mọi cú đá cần duỗi chân đều không có điểm; đấm thì có', () => {
     for (const id in MOVES) if (id !== 'day' && id !== 'dam' && id !== 'ap_mat') { const b = bout(CFG.minGap).run(1, { attack: id }); expect(b.m.current.scores.chung, id).toBe(0); }

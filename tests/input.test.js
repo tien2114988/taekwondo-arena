@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classifySwipe } from '../src/input/touch.js';
+import { classifySwipe, Flick } from '../src/input/touch.js';
 import { KEYS } from '../src/input/keyboard.js';
 import { BUTTONS } from '../src/combat/config.js';
 
@@ -16,6 +16,22 @@ describe('Cử chỉ vuốt', () => {
     const c = Array.from({ length: 25 }, (_, i) => [40 * Math.cos(i / 4), 40 * Math.sin(i / 4)]);
     expect(classifySwipe(c)).toBe('xoay');
   });
+});
+
+describe('Kéo trượt cần gạt', () => {
+  /** Đi qua các điểm [x, ms] (tâm cần ở x = 0), 8 ms một mẫu. Trả về các lần giật. */
+  const drag = (...pts) => {
+    const f = new Flick(52), out = [];
+    f.start(...pts[0]);
+    for (let i = 1; i < pts.length; i++) for (let [x0, t0] = pts[i - 1], [x1, t1] = pts[i], t = t0 + 8; t <= t1; t += 8) { const x = x0 + ((x1 - x0) * (t - t0)) / (t1 - t0), d = f.move(x, x, t); if (d) out.push(d); }
+    return out;
+  };
+  it('kéo nhanh thì giật 1 nhịp, đúng phía', () => { expect(drag([0, 0], [-50, 80])).toEqual([-1]); expect(drag([0, 0], [50, 80])).toEqual([1]); });
+  it('đặt ngón lên mũi tên rồi giữ, hoặc kéo chậm, thì chỉ là đi', () => { expect(drag([-45, 0], [-48, 600])).toEqual([]); expect(drag([0, 0], [-50, 400])).toEqual([]); });
+  it('đang giữ mũi tên mà kéo trượt thêm thì vẫn giật', () => expect(drag([-40, 0], [-40, 500], [-80, 580])).toEqual([-1]));
+  it('không nhấc ngón: kéo về rồi kéo ra lần nữa là 2 nhịp, đường kéo về không tính là giật tới', () => expect(drag([0, 0], [-50, 80], [-8, 160], [-55, 240])).toEqual([-1, -1]));
+  it('lùi rồi kéo thẳng sang phía kia thì áp sát', () => expect(drag([0, 0], [-50, 80], [50, 200])).toEqual([-1, 1]));
+  it('một cú kéo dài chỉ là 1 nhịp', () => expect(drag([0, 0], [-160, 250])).toEqual([-1]));
 });
 
 describe('Bàn phím', () => {

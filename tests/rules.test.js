@@ -44,7 +44,7 @@ describe('di chuyển hai chiều', () => {
   });
   it('mọi đòn đều trúng trong tầm và hụt ngoài tầm, theo cả 8 hướng, cho cả hai bên', () => {
     for (const id of IDS) for (let i = 0; i < 8; i++) for (const side of ['chung', 'hong']) {
-      const go = (gap) => { const b = place(bout(1.6), gap, (i * Math.PI) / 4 + 0.2); return b.run(1.4, side === 'chung' ? { attack: id } : {}, side === 'hong' ? { attack: id } : {}).count('hit', side); };
+      const go = (gap) => { const b = place(bout(1.6), gap, (i * Math.PI) / 4 + 0.2); return b.run(1.4, side === 'chung' ? { attack: id } : {}, side === 'hong' ? { attack: id } : {}).events.filter((e) => (e.type === 'hit' && e.side === side) || (e.type === 'jam' && e.side !== side)).length; };
       const r = rangeOf(MOVES[id]);
       expect(go(r - 0.06), `${id} ${i} ${side} trong tầm`).toBe(1);
       expect(go(CFG.minGap + 0.02), `${id} ${i} ${side} sát người`).toBe(1);
@@ -110,7 +110,8 @@ describe('đá vào thân: cả bàn chân phải nằm trên giáp mới có đ
     }
   });
   it('quá gần thì chân chưa duỗi, quá xa thì chỉ sượt', () => {
-    expect(pts(bout(0.85).run(1, { attack: 'tat' }))).toEqual([1, 0]);
+    const b = bout(0.85).run(1, { attack: 'tat' });
+    expect([...pts(b), b.count('jam', 'hong')]).toEqual([0, 0, 1]);
     expect(pts(bout(rangeOf(MOVES.tat) - 0.04).run(1, { attack: 'tat' }))).toEqual([1, 0]);
   });
   it('đối thủ đi vòng thì cú đá lệch sang bên', () => {

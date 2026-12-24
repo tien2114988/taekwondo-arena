@@ -19,8 +19,7 @@ export const CFG = {
   stepCancel: 0.45,       // sau bao nhiêu phần bước lùi thì được ra đòn
   clinch: 1.05,           // gần hơn mức này là đang áp sát: đẩy được, vòng cầu thành đá tạt
   guardGap: 0.8,          // đỡ xong một cú thì tay chưa kịp về: cú liền sau trong khoảng này là trúng
-  holdGap: 1.25,          // người chơi giữ cần tới thì dừng ở cự ly đá vừa tầm này; muốn áp sát hẳn thì chạm nhanh TỚI
-  autoPush: 0.25,         // đang dính sát mà giữ cần tới bấy nhiêu giây thì tự đẩy (chạm nhanh TỚI thì đẩy ngay)
+  holdGap: 1.25,          // người chơi giữ cần tới thì dừng ở cự ly đá vừa tầm này; muốn áp sát hẳn thì kéo trượt TỚI
   minGap: 0.75,           // hai người không áp sát hơn mức này
   startGap: 2.4,          // khoảng cách khi vào hiệp
   foot: 0.3,              // mỗi bàn chân cách tâm người bao xa theo hướng nhìn → xét chạm vạch
@@ -46,6 +45,7 @@ export const CFG = {
   comboMax: 3,            // số cú tối đa khi đá liên hoàn
   comboGap: 0.04,
   buffer: 0.2,            // nhớ nút bấm sớm
+  mash: 0.12,             // trong một cú mà bấm hoặc kéo cần từ 2 lần: mất nhịp, thu chân chậm thêm bấy nhiêu giây
 
   // --- thể lực (0..1): chỉ để chặn bấm loạn. Đá qua đá lại nhanh thì gần như không mệt; đá gió liên tục mới cạn, cạn thì chậm lại ---
   gas: { punch: 0.025, push: 0.03, kick: 0.045, head: 0.055, spin: 0.09, step: 0.012, rest: 0.24, move: 0.18, touch: 0.6 }, // tốn mỗi cú / mỗi bước; hồi mỗi giây khi đứng yên / đang đi; cú chạm được người thì hoàn lại phần `touch`
@@ -70,12 +70,12 @@ export const RULES = {
   stillWarn: 3,           // cả hai đứng im 3 giây → "Gong-gyeok"…
   stillLimit: 2,          // …thêm 2 giây nữa (đủ 5 giây) → phạt người lùi, hoặc cả hai
   evadeWarn: 1.17,        // tự lùi bấy nhiêu mét liền không ra đòn → nhắc…
-  evadeLimit: 1.88,       // …lùi tới nhịp thứ 3 → gam-jeom "né tránh"; nhịp né trúng một cú đá thật thì không tính
+  evadeLimit: 1.88,       // …lùi liền tới nhịp thứ 3 → gam-jeom "né tránh", kể cả khi hai nhịp trước né trúng: lùi 2 nhịp là phải đánh trả
   evadeFade: 0.3,         // m/s: đứng lại thì khoảng đã lùi được quên dần
   feintLimit: 4,          // nhấc chân doạ liên tiếp tới lần thứ 4 → gam-jeom (Điều 14, 4.1.5 d)
   clinchTime: 3,          // áp sát 3 giây mà không ai ra đòn → "Kal-yeo", tách ra (RESEARCH §1.6)
   pushAgain: 2,           // đẩy xong phải tách ra; đẩy tiếp trong 2 giây → gam-jeom
-  pushOut: 0.9,           // bị đẩy mà ra vạch trong khoảng này → phạt người đẩy
+  pushOut: 0.9,           // bị đẩy mà ra vạch trong khoảng này → phạt người đẩy, trừ khi đẩy xong đá luôn
   lastSeconds: 10,        // hành vi bị động trong 10 giây cuối hiệp…
   lastSecondsPoints: 2,   // …đối thủ được 2 điểm
   countTo: 8,             // ngã vì trúng đòn: trọng tài đếm tới "yeo-dul"

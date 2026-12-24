@@ -12,7 +12,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 - **Giải của nhóm bạn**: Phòng → Tạo giải, mời bằng mã hoặc link; 3–16 người loại trực tiếp hoặc 3–8 người vòng tròn, các cặp đấu cùng lúc, xong thì trao huy chương. Ô trên giáp xanh, ô dưới giáp đỏ.
 - **Lễ trao huy chương** 3D: gọi tên từ hạng ba lên, pháo lửa, pháo hoa, giấy màu.
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
-- Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ; chạm nhanh tới để áp sát rồi đẩy ra.
+- Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ; kéo trượt tới để áp sát rồi đẩy ra.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
 - Chỉ cú đạp chặn được cú đá của đối thủ. Ghi điểm thuần kỹ năng: đá thân phải đúng cự ly để cả bàn chân nằm trên giáp (kể cả giáp lưng), đá mặt chạm là có điểm.
 - Màn vào sân (vẫy tay, đi vào, chào, đội mũ) có khán giả hò hét và nhạc nền, bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
@@ -28,8 +28,8 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 |---|---|---|
 | Di chuyển | `A` `D` hoặc `←` `→` | Cần trái |
 | Đi vòng quanh đối thủ | `W` `S` hoặc `↑` `↓` | Giữ cần lên / xuống |
-| Lùi 1 nhịp | chạm phím lùi | Chạm nhanh mũi tên lùi |
-| Lao vào sát | chạm phím tới | Chạm nhanh mũi tên tới |
+| Lùi 1 nhịp | chạm phím lùi | Kéo trượt cần ra sau |
+| Lao vào sát, kéo nữa là đẩy ra | chạm phím tới 2 lần | Kéo trượt cần tới |
 | Nhắm mặt | giữ `W` hoặc `↑` + đòn | Kéo cần lên + nút |
 | 1 Vòng cầu chân trước (áp sát: đấm) | `1` `J` | TRƯỚC / ĐẤM |
 | 2 Vòng cầu chân sau (áp sát: tạt) | `2` `K` | SAU / TẠT |

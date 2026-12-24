@@ -1,6 +1,6 @@
 /**
  * Điều khiển cảm ứng: joystick ảo + nút (hoặc vuốt). Xuất cùng kiểu ý định với bàn phím.
- * Joystick: chạm mũi tên (hoặc gạt nhanh) ra sau = lùi 1 nhịp, tới = lao vào sát, đã sát thì đẩy ra; giữ = đi, giữ lên/xuống = đi vòng quanh đối thủ.
+ * Joystick: giữ = đi, giữ lên/xuống = đi vòng quanh đối thủ; kéo trượt nhanh ra sau = lùi 1 nhịp, tới = lao vào sát, đã sát thì đẩy ra.
  * Đang kéo lên mà bấm nút đá = đá MẶT.
  */
 import { settings, onSettings } from '../core/settings.js';
@@ -12,7 +12,27 @@ const PADS = [['che', 3], ['tuyt', 4], ['truoc', 1], ['sau', 2]];
 /** Chữ trên nút = đòn sẽ ra nếu bấm ngay lúc này. */
 const LABEL = { nhanh: 'TRƯỚC', tat: 'SAU', ap: 'TẠT', dam: 'ĐẤM', dap: 'ĐẠP', dap_sau: 'ĐẠP', che_truoc: 'CHẺ', che_sau: 'CHẺ', tuyt: 'TUÝT', lai: 'LÁI', xoay: '360' };
 const labelOf = (...a) => LABEL[moveFor(...a).replace('_mat', '')];
-const FLICK = 180; // ms từ lúc chạm/đứng giữa tới lúc gạt hết cỡ
+
+/** Kéo trượt nhanh trên cần gạt = giật 1 nhịp. Tính theo quãng ngón tay lướt, nên đặt ngón ở đâu cũng được; đặt yên hay kéo chậm thì chỉ là đi. */
+export class Flick {
+  constructor(r) { this.r = r; }
+  start(x, t) { this.pts = [[x, t]]; this.peak = null; }
+  /** @param x chỗ ngón tay  @param off ngón cách tâm cần bao xa  @returns {number} -1 | 1 = vừa giật về phía đó, 0 = không */
+  move(x, off, t) {
+    if (this.peak) { // giật xong phải kéo ngược lại một đoạn (hoặc nhấc ngón) mới giật tiếp được
+      const [px, d] = this.peak;
+      if ((x - px) * d > 0) this.peak[0] = x;
+      if ((this.peak[0] - x) * d < this.r * 0.3) return 0;
+      this.start(x, t);
+    }
+    this.pts = this.pts.filter((p) => t - p[1] <= 140);
+    this.pts.push([x, t]);
+    const d = Math.sign(off), far = Math.max(...this.pts.map((p) => (x - p[0]) * d));
+    if (Math.abs(off) < this.r * 0.3 || far < this.r * 0.55) return 0;
+    this.peak = [x, d];
+    return d;
+  }
+}
 
 export class TouchPad {
   /** @param {HTMLElement} root */
@@ -58,19 +78,18 @@ export class TouchPad {
   }
 
   bindStick(zone) {
-    const R = 52;
+    const R = 52, flick = new Flick(R);
     zone.addEventListener('pointerdown', (e) => {
       if (this.sid !== null) return;
       this.sid = e.pointerId;
       zone.setPointerCapture(e.pointerId);
       const r = zone.getBoundingClientRect(), s = this.stick.getBoundingClientRect(), cx = s.left + s.width / 2, cy = s.top + s.height / 2;
-      const arrow = Math.hypot(e.clientX - cx, e.clientY - cy) < R + 34; // chạm vào chính cần gạt: như bấm nút mũi tên; chạm chỗ khác thì cần hiện ngay dưới ngón
+      const arrow = Math.hypot(e.clientX - cx, e.clientY - cy) < R + 34; // chạm vào chính cần gạt: đi theo mũi tên đó; chạm chỗ khác thì cần hiện ngay dưới ngón
       this.ox = arrow ? cx : e.clientX; this.oy = arrow ? cy : e.clientY;
       this.stick.style.left = this.ox - r.left + 'px';
       this.stick.style.top = this.oy - r.top + 'px';
       this.stick.classList.add('on');
-      this.restAt = e.timeStamp;
-      this.flicked = false;
+      flick.start(e.clientX, e.timeStamp);
       if (arrow) move(e);
     });
     const move = (e) => {
@@ -84,11 +103,8 @@ export class TouchPad {
       this.stick.classList.toggle('head', this.head);
       this.x = Math.abs(nx) > 0.3 ? Math.sign(nx) : 0;
       this.y = Math.abs(dy / R) > 0.45 ? -Math.sign(dy) : 0;
-      if (Math.abs(nx) < 0.3) { this.restAt = e.timeStamp; this.flicked = false; }
-      else if (Math.abs(nx) > 0.55 && !this.flicked) {
-        this.flicked = true;
-        if (e.timeStamp - this.restAt < FLICK) { this.step = Math.sign(nx); this.buzz(10); }
-      }
+      const d = flick.move(e.clientX, dx, e.timeStamp);
+      if (d) { this.step = d; this.buzz(10); }
     };
     zone.addEventListener('pointermove', move);
     const end = (e) => {
