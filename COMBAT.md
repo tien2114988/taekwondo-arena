@@ -14,14 +14,22 @@ Thời gian tính bằng giây, khoảng cách bằng mét. Mô phỏng chạy b
 | giữ cần TỚI + 2 | Xoay 360 | Xoay 360 (gạt chéo lên) |
 | 1 khi áp sát (gần hơn 1,05 m) | Đấm bụng | Tạt mặt |
 | 2 khi áp sát | Tạt bụng | Tạt mặt |
-| 1, 2 liên tiếp | vòng cầu đổi chân, tối đa 3 cú | vòng cầu mặt đổi chân |
+| 1, 2 nối nhịp | vòng cầu đổi chân, tối đa 3 cú | vòng cầu mặt đổi chân |
 
 Đẩy xong bấm đòn khác ngay thì đòn đó nối luôn.
 
 Tự động cho người chơi (`assist()` trong `fighterCore.js`, máy không dùng):
 
 - Buông cần: tự đỡ cú đang tới. Đỡ xong một cú thì 0,8 giây sau mới đỡ được tiếp (`guardGap`, áp dụng cho cả máy).
-- Giữ cần tới khi gần hơn 1,35 m (`autoClose`): tự lao vào sát. Đã sát mà giữ thêm 0,35 giây (`autoPush`): tự đẩy, chỉ khi đối thủ không ra đòn, không sát vạch, và cú đẩy trước đã qua 2 giây.
+- Giữ cần tới: đi tới rồi dừng ở cự ly đá vừa tầm (`holdGap` 1,25 m), không tự dính vào người.
+- Đang sát mà giữ cần tới 0,25 giây (`autoPush`): tự đẩy.
+
+Chạm nhanh mũi tên (`flush()`):
+
+- Chạm lùi: lùi 1 nhịp. Chạm tới: nhảy bước, nếu bước đó đã tới gần thì vào sát hẳn. Đang sát mà chạm tới: đẩy ra ngay.
+- Chỉ đẩy được khi đúng luật (`canPush()`): đối thủ không đang tung đòn, không sát vạch, cú đẩy trước đã qua 2 giây.
+
+Bấm dồn: từ lúc ra một cú mà bấm đòn từ 2 lần trở lên thì mất nhịp, không nối được liên hoàn (`presses`). Muốn liên hoàn thì bấm đúng một lần cho mỗi cú.
 
 Bàn phím có thêm phím tắt: 5 đấm, 6 áp sát/đẩy, 7 xoay 360, 8 giữ để đỡ (bấm ngay sau khi nhấc chân = giả đòn).
 
@@ -48,10 +56,11 @@ Cự ly đổi chân nằm ở `PICK`, luật chọn đòn ở `moveFor()`.
 | Xoay 360 bụng | Dolgae chagi | 4 | 0,46 | 0,08 | 0,40 | 0,58 | 0,73 | 2,23 | 1,08–2,17 |
 | Xoay 360 mặt | Eolgul dolgae chagi | 6 | 0,51 | 0,08 | 0,44 | 0,62 | 0,77 | 2,08 | chạm là có |
 
-**Khi nào có điểm** (`off()` trong `combat.js`, thông số `CFG.full`): không có may rủi.
+**Khi nào có điểm** (`off()` trong `combat.js`, thông số `CFG.full`): chỉ xét khoảng cách, riêng lúc bị đón đòn thì có thể trượt (xem dưới).
 
-- Mặt: chạm bất kỳ chỗ nào của bàn chân vào đầu là có điểm.
+- Mặt: chạm bất kỳ chỗ nào của bàn chân vào đầu là có điểm, trừ khi đứng dính sát (tâm bàn chân cách trục người dưới 0,15 m).
 - Thân: cả bàn chân phải nằm trên giáp, tức tâm bàn chân cách trục người 0,21–0,30 m và lệch ngang không quá 0,12 m. Xa quá thì "SƯỢT", gần quá thì "GẦN QUÁ": vẫn đẩy lùi nhẹ nhưng 0 điểm. Lưng là giáp nên tính như trước ngực.
+- Đứng dính sát (0,75 m) thì chân chưa duỗi: chỉ đấm và tạt mặt còn ăn điểm, muốn đá thì phải đẩy ra trước.
 
 "Hồi khi hụt" chính là cửa sổ phản đòn: đòn trả phải **chạm** trong lúc đó mới tính là PHẢN ĐÒN.
 Ví dụ đối thủ đá vòng cầu chân sau hụt (0,48), bạn đá chân trước lại mất 0,21 → còn 0,27 giây để bấm; né hoàn hảo thì còn 0,42.
@@ -78,14 +87,30 @@ vươn tới theo `ext` và `y`; IK kéo chân tay của nhân vật tới đún
 
 Trong bài tập, đối thủ ra đòn chậm hơn (×1,6) và hồi đòn lâu thêm 0,2 giây (`src/ai/training.js`).
 
+## Đón đòn (`CFG.counter`)
+
+Để người thủ có cửa trước người lao vào đánh liên tục. Có hiệu lực khi đối thủ đang tung đòn mà mình đã nghỉ ra đòn ít nhất 0,35 giây (`ready`), nên bấm loạn thì không bao giờ được hưởng.
+
+| Đòn đón | Khởi động | Cú đang tới có thể trượt (`slip`) |
+|---|---|---|
+| Đạp | ×0,6 | không, nhưng đạp trúng thì chặn đứng đòn |
+| Tuýt | ×0,95 | vào thân 10%, vào mặt 50% |
+| Lái | ×1,1 | vào thân 10%, vào mặt 50% |
+
+- Không trượt thì cả hai cùng có điểm.
+- Trúng đòn đúng lúc vừa đá hụt thì choáng thêm 0,1 giây (`stun`).
+- Đá bị đỡ thì hồi đòn lâu thêm 0,1 giây (`blockExtra`), người đỡ trả đòn được.
+
+Vòng khắc chế (đo 30–40 trận mỗi cặp): lùi 1 nhịp rồi đá chân sau thắng mọi kiểu bấm loạn 93–100%; tuýt / lái đón đòn thắng người bấm loạn vòng cầu vào thân 87–100%, vào mặt thì ngang ngửa, và thua người chuyên đạp; doạ rồi đạp phạt được người chờ tuýt, doạ rồi đá phạt được người chỉ biết lùi.
+
 ## Hai người cùng đá
 
 - Đang tung đòn mà trúng một cú đá thì đòn vẫn đi tiếp, hai bên cùng ghi điểm nếu cùng chạm.
-- Ngoại lệ: trúng cú đạp thì đòn bị chặn (đang xoay thì ngã); trúng lái hoặc xoay 360 vào mặt, hoặc cú nào làm ngã, thì cũng dừng.
+- Ngoại lệ: trúng cú đạp thì đòn bị chặn (đang tuýt, lái thì 60% ngã, đang xoay 360 thì 5%, xem `RULES.trip`); trúng lái hoặc xoay 360 vào mặt, hoặc cú nào làm ngã, thì cũng dừng.
 
 ## Thể lực (`CFG.gas`, `CFG.tired`)
 
-Chỉ để chặn người bấm loạn xạ, không để cản lối đánh nhanh. Mỗi cú đá tốn 0,045 (đá mặt 0,055, đòn xoay 0,09, đạp 0,03, đấm 0,025), mỗi bước nhảy 0,012; trúng đối thủ thì được trả lại 60%. Đứng yên hồi 0,24 mỗi giây, đang đi 0,18. Sang hiệp mới thì đầy lại.
+Chỉ để chặn người bấm loạn xạ, không để cản lối đánh nhanh. Mỗi cú đá tốn 0,045 (đá mặt 0,055, đòn xoay 0,09, đạp 0,03, đấm 0,025), mỗi bước nhảy 0,012; trúng đối thủ thì được trả lại 60%, bị đỡ hay đá gió thì không. Đứng yên hồi 0,24 mỗi giây, đang đi 0,18. Sang hiệp mới thì đầy lại.
 Dưới 0,35 bắt đầu chậm; cạn sạch thì khởi động ×1,4, hồi đòn ×1,5, đi chậm 30%. Bước lùi không chậm đi để người chơi vẫn đoán được cú né.
 Đá trượt liên tục không nghỉ: chừng 13 cú đầu bình thường rồi mới chậm dần. Đánh bình thường, kể cả đá liên hoàn, thì không bao giờ chậm (máy đấu máy: 0% thời gian bị chậm).
 
@@ -94,13 +119,14 @@ Dưới 0,35 bắt đầu chậm; cạn sạch thì khởi động ×1,4, hồi 
 | Loại đòn | Ngã ngay cú đầu | Chịu được | Mỗi cú sau đó thêm | Knock-out từ lần đếm thứ 3 |
 |---|---|---|---|---|
 | Đấm bụng | 0% | 7 cú | 1% | 8% |
-| Đá giáp (2 điểm) | 0,3% | 4 cú | 1,5% | 12% |
-| Xoay vào giáp (4) | 2% | 2 cú | 5% | 22% |
-| Đá mặt (3) | 2% | 2 cú | 2,5% | 28% |
-| Lái, 360 vào mặt (6) | 12% | 2 cú | 12% | 45% |
+| Đạp | 0,2% | – | 0% | 10% |
+| Đá giáp (2 điểm) | 0,2% | 6 cú | 0,4% | 10% |
+| Xoay vào giáp (4) | 1,5% | 3 cú | 1,5% | 18% |
+| Đá mặt (3) | 1,5% | 3 cú | 1,2% | 20% |
+| Lái, 360 vào mặt (6) | 8% | 2 cú | 5% | 35% |
 
-Tất cả nhân với độ mệt theo giờ thi đấu (`fatigue`: 0,75 đầu trận → 1,3 cuối hiệp 3). Số cú đếm riêng từng loại; nghỉ giữa hiệp hoặc vừa được đếm xong thì còn một nửa.
-Đo bằng máy đấu máy (250 trận mỗi mức): khoảng 2 lần đếm mỗi trận, knock-out 2% (Dễ), 9% (Vừa), 8% (Khó), 13% (Đỉnh cao).
+Tất cả nhân với độ mệt theo giờ thi đấu (`fatigue`: 0,75 đầu trận → 1,3 cuối hiệp 3). Số cú đếm riêng từng loại; nghỉ giữa hiệp hoặc vừa được đếm xong thì còn một nửa. Một cú không bao giờ quá 25% (`downMax`).
+Đo bằng máy đấu máy (250 trận mỗi mức): 0,5–0,8 lần đếm mỗi trận, knock-out dưới 1%.
 
 ## Máy đấu
 
@@ -133,7 +159,7 @@ Theo thể thức thắng 2 trong 3 hiệp của luật WT 06/2026; thông số 
 | Gam-jeom | Đối thủ +1; ra vạch, ngã, né tránh trong 10 giây cuối thì +2. Đủ 5 lần trong hiệp thì thua hiệp |
 | Trình tự phạt | "Kal-yeo" → dừng giờ (`kalyeoTime` 0,7 giây) → trọng tài chỉ người phạm lỗi, bảng điểm mới đổi (`signalTime` 2,1 giây) → đi bộ về chỗ → "Kye-sok" |
 | Ra vạch | Chân chạm ra ngoài hình bát giác (cạnh cách tâm 4 m), kể cả khi bị đá văng ra |
-| Ngã | Ngã vì bị đạp lúc đang xoay: gam-jeom, trừ khi cú xoay vừa ăn điểm. Mệt mà đá xoay hụt thì có thể mất đà tự ngã (tối đa `slip` = 50% lúc cạn sức): gam-jeom. Ngã vì trúng đòn: đếm, không phạt |
+| Ngã | Ngã vì bị đạp lúc đang tuýt, lái, xoay: gam-jeom, trừ khi cú xoay vừa ăn điểm. Mệt mà đá xoay hụt thì có thể mất đà tự ngã (tối đa `slip` = 50% lúc cạn sức): gam-jeom. Ngã vì trúng đòn: đếm, không phạt |
 | Trọng tài phạt | Chỉ người phạm lỗi, làm lại động tác lỗi (chỉ vạch, đẩy tay, nhấc gối, chỉ sàn, xua tay), rồi giơ nắm tay (`signalTime`). Lần thứ 4 báo "thêm 1 lỗi là thua hiệp". Luật mới không có hình minh hoạ nên động tác theo thói quen trên sàn |
 | Vào lại sau khi ra vạch | Hai người đi bộ (`markSpeed`) về chỗ cách nhau như cũ, gần nơi vừa dừng, trong vạch khoảng 1 m (`resumeIn`, theo hướng dẫn trọng tài Paris 2024) |
 | Lùi né | Lùi quá `evadeLimit` 1,88 m (nhịp thứ 3) mà không ra đòn. Bước lùi né trúng một cú đá thật thì không tính; đứng lại thì quên dần 0,3 m mỗi giây |

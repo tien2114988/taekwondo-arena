@@ -78,8 +78,23 @@ describe('hai người cùng đá', () => {
     const b = bout(1.8).run(1.3, { attack: 'dap' }, { attack: 'tat' });
     expect([b.count('hit', 'chung'), b.count('hit', 'hong')]).toEqual([1, 0]);
   });
+  /** HONG tung cú xoay, CHUNG đạp chặn; `roll` là số ngẫu nhiên của trọng tài. */
+  const trip = (id, roll, wait = 0.1) => { const b = bout(1.5); b.combat.rng = () => roll; return b.run(wait, {}, { attack: id }).run(1.5, { attack: 'dap' }); };
+  it('đạp trúng người đang tuýt / lái thì dễ ngã, đang xoay 360 thì hiếm; không ngã thì cú xoay vẫn bị chặn đứng', () => {
+    for (const [id, roll, falls] of [['tuyt', 0.55, 1], ['lai', 0.55, 1], ['tuyt', 0.65, 0], ['xoay', 0.55, 0], ['xoay', 0.04, 1]]) {
+      const b = trip(id, roll);
+      expect([b.count('hit', 'chung'), b.count('hit', 'hong'), b.m.current.gamjeom.hong], `${id} ${roll}`).toEqual([1, 0, falls]);
+    }
+  });
+  it('đạp bình thường thì gần như không bao giờ ngã, ngấm bao nhiêu cú cũng vậy', () => {
+    const m = bout().m; m.round = 3; m.current.time = 0;
+    for (let i = 0; i < 20; i++) hurt(m, 'hong', MOVES.dap);
+    expect(downChance(m, 'hong', MOVES.dap)).toBeLessThan(0.005);
+    for (const id in MOVES) if (id !== 'dap' && id !== 'dap_sau') for (let i = 0; i < 20; i++) hurt(m, 'hong', MOVES[id]);
+    for (const id in MOVES) expect(downChance(m, 'hong', MOVES[id])).toBeLessThanOrEqual(RULES.downMax);
+  });
   it('đang xoay mà bị đạp trúng: ngã, bị gam-jeom, không đếm; trúng giáp sau lưng vẫn có điểm', () => {
-    const b = bout(1.5).run(1.5, { attack: 'dap' }, { attack: 'xoay' });
+    const b = trip('tuyt', 0.5);
     expect(b.m.current.gamjeom.hong).toBe(1);
     expect(b.m.current.scores.chung).toBe(3); // 2 điểm đạp trúng giáp + 1 điểm lỗi ngã
     expect(b.combat.count).toBeNull();
@@ -199,11 +214,11 @@ describe('trọng tài dừng trận', () => {
     const m = bout().m, p = (id) => downChance(m, 'hong', MOVES[id]), ko = (id) => koChance(m, 'hong', MOVES[id]);
     expect(p('tat')).toBeLessThan(p('tuyt')); expect(p('tat_mat')).toBeLessThan(p('lai'));
     const first = p('tat'), spin = p('lai');
-    for (let i = 0; i < 4; i++) hurt(m, 'hong', MOVES.tat);
-    expect(p('tat')).toBeGreaterThan(first * 4); // cú thứ 5
+    for (let i = 0; i < 8; i++) hurt(m, 'hong', MOVES.tat);
+    expect(p('tat')).toBeGreaterThan(first * 4); // cú thứ 9
     expect([p('lai'), downChance(m, 'chung', MOVES.tat)]).toEqual([spin, first]); // loại khác, người khác thì không dính
-    for (let i = 0; i < 2; i++) hurt(m, 'hong', MOVES.lai);
-    expect(p('lai')).toBeGreaterThan(spin * 1.5); // cú lái thứ 3
+    for (let i = 0; i < 3; i++) hurt(m, 'hong', MOVES.lai);
+    expect(p('lai')).toBeGreaterThan(spin * 1.5); // cú lái thứ 4
     const early = p('tat'); m.round = 3; m.current.time = 0;
     expect(p('tat') / early).toBeCloseTo(RULES.fatigue[1] / RULES.fatigue[0], 5);
     expect(ko('lai')).toBe(0);

@@ -1,6 +1,6 @@
 /**
  * Điều khiển cảm ứng: joystick ảo + nút (hoặc vuốt). Xuất cùng kiểu ý định với bàn phím.
- * Joystick: gạt nhanh ra sau = lùi 1 nhịp, gạt nhanh tới = nhảy bước, giữ lên/xuống = đi vòng quanh đối thủ.
+ * Joystick: chạm mũi tên (hoặc gạt nhanh) ra sau = lùi 1 nhịp, tới = lao vào sát, đã sát thì đẩy ra; giữ = đi, giữ lên/xuống = đi vòng quanh đối thủ.
  * Đang kéo lên mà bấm nút đá = đá MẶT.
  */
 import { settings, onSettings } from '../core/settings.js';
@@ -12,7 +12,7 @@ const PADS = [['che', 3], ['tuyt', 4], ['truoc', 1], ['sau', 2]];
 /** Chữ trên nút = đòn sẽ ra nếu bấm ngay lúc này. */
 const LABEL = { nhanh: 'TRƯỚC', tat: 'SAU', ap: 'TẠT', dam: 'ĐẤM', dap: 'ĐẠP', dap_sau: 'ĐẠP', che_truoc: 'CHẺ', che_sau: 'CHẺ', tuyt: 'TUÝT', lai: 'LÁI', xoay: '360' };
 const labelOf = (...a) => LABEL[moveFor(...a).replace('_mat', '')];
-const FLICK = 140; // ms từ lúc chạm/đứng giữa tới lúc gạt hết cỡ
+const FLICK = 180; // ms từ lúc chạm/đứng giữa tới lúc gạt hết cỡ
 
 export class TouchPad {
   /** @param {HTMLElement} root */
@@ -63,15 +63,17 @@ export class TouchPad {
       if (this.sid !== null) return;
       this.sid = e.pointerId;
       zone.setPointerCapture(e.pointerId);
-      const r = zone.getBoundingClientRect();
-      this.ox = e.clientX; this.oy = e.clientY;
-      this.stick.style.left = e.clientX - r.left + 'px';
-      this.stick.style.top = e.clientY - r.top + 'px';
+      const r = zone.getBoundingClientRect(), s = this.stick.getBoundingClientRect(), cx = s.left + s.width / 2, cy = s.top + s.height / 2;
+      const arrow = Math.hypot(e.clientX - cx, e.clientY - cy) < R + 34; // chạm vào chính cần gạt: như bấm nút mũi tên; chạm chỗ khác thì cần hiện ngay dưới ngón
+      this.ox = arrow ? cx : e.clientX; this.oy = arrow ? cy : e.clientY;
+      this.stick.style.left = this.ox - r.left + 'px';
+      this.stick.style.top = this.oy - r.top + 'px';
       this.stick.classList.add('on');
       this.restAt = e.timeStamp;
       this.flicked = false;
+      if (arrow) move(e);
     });
-    zone.addEventListener('pointermove', (e) => {
+    const move = (e) => {
       if (e.pointerId !== this.sid) return;
       let dx = e.clientX - this.ox, dy = e.clientY - this.oy;
       const len = Math.hypot(dx, dy);
@@ -87,12 +89,13 @@ export class TouchPad {
         this.flicked = true;
         if (e.timeStamp - this.restAt < FLICK) { this.step = Math.sign(nx); this.buzz(10); }
       }
-    });
+    };
+    zone.addEventListener('pointermove', move);
     const end = (e) => {
       if (e.pointerId !== this.sid) return;
       this.sid = null; this.x = this.y = 0; this.head = false;
       this.stick.classList.remove('on', 'head');
-      this.knob.style.transform = '';
+      this.knob.style.transform = this.stick.style.left = this.stick.style.top = '';
     };
     zone.addEventListener('pointerup', end);
     zone.addEventListener('pointercancel', end);

@@ -162,13 +162,14 @@ function fatigue(match) {
   const [a, b] = RULES.fatigue, d = RULES.roundDuration;
   return a + (b - a) * Math.min(1, ((match.round - 1) * d + d - match.current.time) / (3 * d));
 }
-/** Khả năng cú này làm `side` ngã phải đếm: đòn nặng thì cao, trúng nhiều cú cùng loại thì cao dần, càng về cuối trận càng cao. */
+const downs = (move) => RULES.down[/^dap/.test(move.id) ? 'dap' : typeOf(move)];
+/** Khả năng cú này làm `side` ngã phải đếm: đòn nặng thì cao, trúng nhiều cú cùng loại thì cao dần, càng về cuối trận càng cao. Đạp thường thì rất hiếm. */
 export function downChance(match, side, move) {
-  const d = RULES.down[typeOf(move)];
-  return d ? (d[0] + d[2] * Math.max(0, (match.hurt[side][typeOf(move)] || 0) + 1 - d[1])) * fatigue(match) : 0;
+  const d = downs(move);
+  return d ? Math.min(RULES.downMax, (d[0] + d[2] * Math.max(0, (match.hurt[side][typeOf(move)] || 0) + 1 - d[1])) * fatigue(match)) : 0;
 }
 /** Khả năng cú làm ngã này là knock-out; hai lần đếm đầu luôn đứng dậy được. */
-export const koChance = (match, side, move) => (match.downs[side] < RULES.koFrom - 1 ? 0 : RULES.down[typeOf(move)][3] * fatigue(match));
+export const koChance = (match, side, move) => (match.downs[side] < RULES.koFrom - 1 ? 0 : downs(move)[3] * fatigue(match));
 export function hurt(match, side, move) { const h = match.hurt[side], k = typeOf(move); h[k] = (h[k] || 0) + 1; }
 export function recover(match, side) { const h = match.hurt[side]; for (const k in h) h[k] = Math.floor(h[k] * RULES.recover); }
 

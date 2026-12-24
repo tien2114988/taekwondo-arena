@@ -12,7 +12,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 - **Giải của nhóm bạn**: Phòng → Tạo giải, mời bằng mã hoặc link; 3–16 người loại trực tiếp hoặc 3–8 người vòng tròn, các cặp đấu cùng lúc, xong thì trao huy chương. Ô trên giáp xanh, ô dưới giáp đỏ.
 - **Lễ trao huy chương** 3D: gọi tên từ hạng ba lên, pháo lửa, pháo hoa, giấy màu.
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
-- Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ, tự áp sát, tự đẩy theo cần gạt.
+- Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ; chạm nhanh tới để áp sát rồi đẩy ra.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
 - Chỉ cú đạp chặn được cú đá của đối thủ. Ghi điểm thuần kỹ năng: đá thân phải đúng cự ly để cả bàn chân nằm trên giáp (kể cả giáp lưng), đá mặt chạm là có điểm.
 - Màn vào sân (vẫy tay, đi vào, chào, đội mũ) có khán giả hò hét và nhạc nền, bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
@@ -28,15 +28,15 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 |---|---|---|
 | Di chuyển | `A` `D` hoặc `←` `→` | Cần trái |
 | Đi vòng quanh đối thủ | `W` `S` hoặc `↑` `↓` | Giữ cần lên / xuống |
-| Lùi 1 nhịp | chạm phím lùi | Gạt nhanh cần ra sau |
-| Nhảy bước tới | chạm hai lần phím tới | Gạt nhanh cần tới trước |
+| Lùi 1 nhịp | chạm phím lùi | Chạm nhanh mũi tên lùi |
+| Lao vào sát | chạm phím tới | Chạm nhanh mũi tên tới |
 | Nhắm mặt | giữ `W` hoặc `↑` + đòn | Kéo cần lên + nút |
 | 1 Vòng cầu chân trước (áp sát: đấm) | `1` `J` | TRƯỚC / ĐẤM |
 | 2 Vòng cầu chân sau (áp sát: tạt) | `2` `K` | SAU / TẠT |
 | Xoay 360 | giữ phím tới + `2`, hoặc `7` | Giữ cần tới + SAU |
 | 3 Đạp (nhắm mặt: chẻ) | `3` `L` | ĐẠP / CHẺ |
 | 4 Tuýt (nhắm mặt: lái) | `4` `U` | TUÝT / LÁI |
-| Áp sát, đẩy | giữ phím tới, hoặc `6` | Giữ cần tới (tự động) |
+| Đang sát: đẩy ra | chạm hoặc giữ phím tới, hoặc `6` | Chạm hoặc giữ mũi tên tới |
 | Đỡ | buông phím đi, hoặc giữ `8` `Space` | Buông cần (tự động) |
 
 `Esc` tạm dừng, `Enter` bỏ qua màn vào sân và giờ nghỉ giữa hiệp.
@@ -86,7 +86,7 @@ src/
   career/    luật chế độ Giải đấu: lịch, điểm, điều kiện dự, bốc thăm, nhánh đấu
   ai/        aiController (các mức máy), training (8 bài tập)
   input/     keyboard (+ tay cầm), touch
-  net/       lockstep (hai máy cùng chạy một trận), online (WebSocket + WebRTC)
+  net/       lockstep (hai máy cùng chạy một trận), ahead (hình đi trước trận thật cho kịp tay), online (WebSocket + WebRTC)
   ui/        hud, menu, lobby (đấu online), cup (giải của nhóm bạn), career (giải đấu), award (trao huy chương), shell (xoay ngang, PWA)
   audio/     sfx (tổng hợp Web Audio)
 server/      máy chủ ghép trận, phòng, xếp hạng (Cloudflare Worker + Durable Object); rules.js tính điểm, cup.js bốc thăm và xếp hạng giải của nhóm bạn

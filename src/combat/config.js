@@ -19,8 +19,8 @@ export const CFG = {
   stepCancel: 0.45,       // sau bao nhiêu phần bước lùi thì được ra đòn
   clinch: 1.05,           // gần hơn mức này là đang áp sát: đẩy được, vòng cầu thành đá tạt
   guardGap: 0.8,          // đỡ xong một cú thì tay chưa kịp về: cú liền sau trong khoảng này là trúng
-  autoClose: 1.35,        // người chơi giữ cần tới mà gần hơn mức này thì tự lao vào áp sát…
-  autoPush: 0.35,         // …đã sát mà vẫn giữ thêm bấy nhiêu giây thì tự đẩy
+  holdGap: 1.25,          // người chơi giữ cần tới thì dừng ở cự ly đá vừa tầm này; muốn áp sát hẳn thì chạm nhanh TỚI
+  autoPush: 0.25,         // đang dính sát mà giữ cần tới bấy nhiêu giây thì tự đẩy (chạm nhanh TỚI thì đẩy ngay)
   minGap: 0.75,           // hai người không áp sát hơn mức này
   startGap: 2.4,          // khoảng cách khi vào hiệp
   foot: 0.3,              // mỗi bàn chân cách tâm người bao xa theo hướng nhìn → xét chạm vạch
@@ -30,6 +30,10 @@ export const CFG = {
   perfectWindow: 0.16,    // bắt đầu lùi trong khoảng này trước khi đòn chạm = NÉ HOÀN HẢO
   whiffExtra: 0.18,       // đá hụt thì hồi đòn lâu thêm → cửa sổ phản đòn
   perfectExtra: 0.15,     // né hoàn hảo → cửa sổ dài thêm
+  // Đón đòn: đang thủ mà tung tuýt / lái / đạp đúng lúc đối thủ ra đòn. Phải nghỉ ra đòn `ready` giây trước đó (bấm loạn thì không có).
+  // Khởi động nhân với số của từng đòn. Tuýt / lái thì người đã xoay nghiêng, đầu ngả ra xa nên cú đang tới có thể trượt (`slip`), không trượt thì hai bên cùng có điểm
+  counter: { ready: 0.35, tuyt: 0.95, lai: 1.1, dap: 0.6, dap_sau: 0.6, slip: { body: 0.1, head: 0.5 }, stun: 0.1 }, // stun: trúng đòn đúng lúc vừa đá hụt thì choáng thêm bấy nhiêu giây
+  blockExtra: 0.1,        // đá bị đỡ thì hồi đòn lâu thêm → người đỡ trả đòn được
 
   // --- đòn ---
   commit: 0.5,            // sau phần này của pha khởi động, đòn hết đuổi theo mục tiêu
@@ -38,7 +42,7 @@ export const CFG = {
   hopBack: 0.15,          // đứng sát quá thì vừa đá vừa nhảy lùi để có chỗ duỗi chân
   strikeR: 0.12,          // bán kính bàn chân / nắm tay
   hurt: { body: { y: 1.27, r: 0.24 }, head: { y: 1.68, r: 0.14 } },
-  full: { near: 0.21, far: 0.3, side: 0.12 }, // cú vào thân có điểm khi tâm bàn chân cách trục người trong khoảng này và không lệch quá `side`: cả bàn chân nằm trên giáp
+  full: { near: 0.21, head: 0.15, far: 0.3, side: 0.12 }, // đứng dính sát thì chân chưa duỗi: đá không có điểm (`near` thân, `head` mặt). Cú vào thân có điểm khi tâm bàn chân cách trục người trong khoảng này và không lệch quá `side`: cả bàn chân nằm trên giáp
   comboMax: 3,            // số cú tối đa khi đá liên hoàn
   comboGap: 0.04,
   buffer: 0.2,            // nhớ nút bấm sớm
@@ -76,8 +80,11 @@ export const RULES = {
   lastSecondsPoints: 2,   // …đối thủ được 2 điểm
   countTo: 8,             // ngã vì trúng đòn: trọng tài đếm tới "yeo-dul"
   countTime: 0.38,        // mỗi nhịp đếm (luật là 1 giây)
+  // Đang tuýt / lái mà bị đạp thì dễ ngã (`heel`); đang xoay 360 thì hiếm (`turn`). Không ngã thì cú xoay vẫn bị chặn đứng
+  trip: { heel: 0.6, turn: 0.05 },
   // Khả năng ngã phải đếm theo loại đòn: [ngay cú đầu, chịu được mấy cú cùng loại, mỗi cú sau đó thêm bao nhiêu, knock-out]. Căn cứ: RESEARCH.md §1.9
-  down: { punch_body: [0, 7, 0.01, 0.08], kick_body: [0.003, 4, 0.015, 0.12], spin_body: [0.02, 2, 0.05, 0.22], kick_head: [0.02, 2, 0.025, 0.28], spin_head: [0.12, 2, 0.12, 0.45] },
+  down: { punch_body: [0, 7, 0.01, 0.08], dap: [0.002, 99, 0, 0.1], kick_body: [0.002, 6, 0.004, 0.1], spin_body: [0.015, 3, 0.015, 0.18], kick_head: [0.015, 3, 0.012, 0.2], spin_head: [0.08, 2, 0.05, 0.35] },
+  downMax: 0.25,          // ngấm bao nhiêu cú thì một cú cũng không quá mức này
   fatigue: [0.75, 1.3],   // đầu trận nhân 0,75, về cuối hiệp 3 nhân dần tới 1,3: mệt thì dễ gục hơn
   recover: 0.5,           // nghỉ giữa hiệp, hoặc vừa được đếm xong: các đòn đã ngấm còn lại một nửa
   koFrom: 3,              // bị đếm lần thứ 3 trong trận trở đi thì có thể knock-out (số cuối ở `down`): thua luôn cả trận

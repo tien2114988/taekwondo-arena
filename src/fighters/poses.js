@@ -341,7 +341,7 @@ export function bottleDir(t) {
 }
 /** Dáng nghi thức. Đi bộ: chu kỳ tính theo quãng đường nên bàn chân không trượt. */
 export function actPose(name, f) {
-  const helmetOn = f.helmetOn, left = helmetOn ? [0.29, -0.44, 0.03] : HOLD;
+  const helmetOn = f.helmetOn || f.held?.visible === false, left = helmetOn ? [0.29, -0.44, 0.03] : HOLD;
   if (name === 'walk') {
     const ph = ((f.walked / STRIDE) % 1 + 1) % 1, moving = Math.min(1, Math.hypot(f.ux, f.uz) / 0.8), p = upright(left, 0.05), still = p.slice();
     for (const [i, o] of [[9, 0], [18, 0.5]]) { const [z, y, tz, ty] = footfall((ph + o) % 1); p[i + 1] = y; p[i + 2] = z; p[i + 3] *= BALL; p[i + 4] = ty; p[i + 5] = tz; }
@@ -359,6 +359,7 @@ export function actPose(name, f) {
     return p;
   }
   if (name === 'wave') return stand(left, [-0.3, 0.62 + 0.03 * Math.sin(f.t * 9), 0.1 + 0.06 * Math.sin(f.t * 9)], 0, -0.02, 0.12);
+  if (name === 'flag') { const u = 0.02 * Math.sin(f.t * 3.1); return stand([0.66, 0.4 + u, -0.05], [-0.66, 0.4 - u, -0.05], 0, -0.06, 0.12); } // hai tay giương cờ sau lưng, chữ V
   if (name === 'helmet') return stand([0.13, 0.5, 0.16], [-0.13, 0.5, 0.16], 0, 0.1, 0.13);
   return upright(left); // nghiêm
 }

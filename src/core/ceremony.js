@@ -93,6 +93,8 @@ export class Ceremony {
       f.fx = 0; f.fz = 1; f.rest(f.x, f.z);
       f.wearHelmet(false); f.held.visible = false; f.ring.visible = false; f.armed(false);
       f.perform('attention');
+      for (let k = 0; k < 90; k++) { f.t += 1 / 60; f.clock += 1 / 60; f.render(1 / 60, FAR); } // đứng nghiêm hẳn rồi mới khoác cờ, không thì tay chọc qua vải
+      f.root.position.y = STEP[i];
       this.medals[i].metal.color.setHex(METAL[Math.min(i, 2)]); this.medals[i].metal.emissive.setHex(METAL[Math.min(i, 2)]);
     });
     for (const f of this.flags) f?.off();
@@ -152,8 +154,8 @@ export class Ceremony {
       this.wave = wave;
       if (t > this.next) { this.next = t + r(1.1, 0.45) * (u > 10 ? 2.5 : 1); this.burst((Math.random() < 0.5 ? 1 : -1) * r(5.6, 2.2), r(4.8, 3.2), r(-3.5, -5.5), PAPERS[Math.floor(r(PAPERS.length))]); if (u < 9) this.arena.cheer(1); }
     }
-    if (past(STARE[0])) this.team[0].perform('attention');
-    if (past(STARE[1])) this.team[0].celebrate(true);
+    if (past(STARE[0]) && !this.flags[0]?.f) this.team[0].perform('attention');
+    if (past(STARE[1])) this.cheer();
     this.gag(dt);
     // võ sĩ
     this.team.forEach((f, i) => {
@@ -187,9 +189,12 @@ export class Ceremony {
     for (let n = dt * 420 * (1 - 0.6 * u); n > 0; n--) if (Math.random() < n) this.spark(tip.x, tip.y, tip.z, v.x + r(0.8, -0.8), v.y + r(0.8, -0.8), v.z + r(0.8, -0.8), r(1.2, 0.6), r(0.13, 0.05), FOAM);
   }
 
+  /** Có cờ thì giương cờ, không thì ăn mừng tay không. */
+  cheer() { if (!this.flags[0]?.f) this.team[0].celebrate(true); else if (this.team[0].act !== 'flag') this.team[0].perform('flag'); }
+
   champion() {
     this.lit = true; this.next = this.t;
-    this.team[0].celebrate(true); this.flags[0]?.raise();
+    this.cheer(); this.flags[0]?.raise();
     this.toss();
     for (let i = 0; i < 90; i++) this.spark(this.x[0], STEP[0] + 0.1, Z - 0.5, r(4, -4), r(7, 2), r(1.5, -1.5), r(1.1, 0.5), 0.13, PAPERS[0]);
     if (!this.still) this.rig.shake(0.55);

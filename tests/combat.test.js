@@ -132,6 +132,25 @@ describe('phản đòn', () => {
     const b = bout(2.1).run(atContact('tat', 0.1), {}, { attack: 'tat' }).run(0.18, BACK).run(0.7, { attack: 'tuyt' });
     expect(b.events.find((e) => e.type === 'hit' && e.side === 'chung')?.counter).toBe(true);
   });
+  it('đang thủ mà tuýt đúng lúc đối thủ ra đòn thì xoay nhanh hơn; vừa đá xong mà tuýt ngay thì không', () => {
+    const b = bout(1.7).run(0.6).run(0.1, {}, { attack: 'tat' }).run(DT, { attack: 'tuyt' });
+    expect([b.chung.counter, b.chung.startup]).toEqual([true, MOVES.tuyt.startup * CFG.counter.tuyt]);
+    const m = bout(1.7).run(0.6, { attack: 'nhanh' }).run(0.1, {}, { attack: 'tat' }).run(DT, { attack: 'tuyt' });
+    expect([m.chung.move.id, m.chung.counter]).toEqual(['tuyt', false]);
+  });
+  it('đang xoay đón đòn thì cú đang tới có thể trượt, không có điểm', () => {
+    for (const [roll, pts] of [[0.05, 0], [0.5, 2]]) {
+      const b = bout(1.5).run(0.6); b.combat.rng = () => roll;
+      b.run(0.1, {}, { attack: 'tat' }).run(0.3, { attack: 'tuyt' });
+      expect(b.m.current.scores.hong, `${roll}`).toBe(pts);
+    }
+  });
+  it('bấm dồn thì không nối được liên hoàn; bấm một cái đúng nhịp thì nối', () => {
+    const b = bout(1.5).run(0.12, { attack: 'nhanh' }).run(0.6, { attack: 'sau' });
+    expect(b.chung.attackNo).toBe(2);
+    const m = bout(1.5).run(0.06, { attack: 'nhanh' }).run(0.08, { attack: 'sau' }).run(0.25, { attack: 'sau' });
+    expect(m.chung.attackNo).toBe(1);
+  });
   it('ngoài cửa sổ thì đỡ được', () => {
     const b = dodge().run(0.8).run(0.7, { attack: 'tat' }, { block: true });
     expect(b.count('hit', 'chung')).toBe(0);
@@ -216,19 +235,34 @@ describe('Tự đỡ, tự áp sát, tự đẩy (người chơi)', () => {
     expect(bout(1.6).run(0.6, {}, { attack: 'tat' }).count('block')).toBe(0);
   });
 
-  it('giữ cần tới: tự vào sát rồi tự đẩy một lần, không phạm lỗi', () => {
+  it('giữ cần tới thì dừng ở cự ly đá; chạm TỚI thì vào sát hẳn, chạm nữa thì đẩy ra, đá nối ăn điểm', () => {
     const b = human(CFG.startGap).run(2, { axis: 1 });
+    expect(b.chung.gapTo(b.hong)).toBeGreaterThan(CFG.clinch);
+    expect(b.chung.gapTo(b.hong)).toBeLessThan(CFG.holdGap);
+    b.run(0.4, { step: 1 });
+    expect(b.chung.gapTo(b.hong)).toBeCloseTo(CFG.minGap, 1);
+    b.run(0.2, { step: 1 });
     expect(b.count('push', 'chung')).toBe(1);
-    b.run(2.5, { axis: 1 });
-    expect(b.events.filter((e) => e.type === 'gamjeom' && /Đẩy/.test(e.reason))).toEqual([]);
+    b.run(0.7, { attack: 'sau' });
+    expect(b.m.current.scores.chung).toBe(2);
+    expect(b.count('gamjeom')).toBe(0);
   });
-
-  it('đối thủ sát vạch hoặc đang ra đòn thì không tự đẩy', () => {
+  it('đang dính sát mà giữ cần tới thì tự đẩy một lần, không phạm lỗi', () => {
+    const b = human(0.8).run(1.5, { axis: 1 });
+    expect(b.count('push', 'chung')).toBe(1);
+    expect(b.count('gamjeom') + b.count('kalyeo')).toBe(0);
+  });
+  it('chạm TỚI lúc đẩy là phạm luật (đối thủ đang đá, sát vạch, vừa đẩy xong) thì không đẩy', () => {
     const edge = human(0.9);
     while (edge.hong.roomBehind > 0.4) { edge.hong.x += 0.05; edge.chung.x += 0.05; }
-    expect(edge.run(1.5, { axis: 1 }).count('push')).toBe(0);
-    const b = human(0.9).run(CFG.autoPush + 0.05, { axis: 1 }).run(1, { axis: 1 }, { attack: 'tat' });
-    expect(b.count('push')).toBe(0);
+    expect(edge.run(0.5, { step: 1 }).run(1, { axis: 1 }).count('push')).toBe(0);
+    expect(human(0.9).run(0.02, {}, { attack: 'tat' }).run(0.25, { step: 1 }).count('push')).toBe(0);
+    const twice = human(0.9).run(0.6, { step: 1 }); twice.chung.x = twice.hong.x - 0.9;
+    expect(twice.run(0.6, { step: 1 }).count('push')).toBe(1);
+  });
+  it('dính sát thì mọi cú đá cần duỗi chân đều không có điểm; đấm thì có', () => {
+    for (const id in MOVES) if (id !== 'day' && id !== 'dam' && id !== 'ap_mat') { const b = bout(CFG.minGap).run(1, { attack: id }); expect(b.m.current.scores.chung, id).toBe(0); }
+    expect(bout(CFG.minGap).run(1, { attack: 'dam' }).m.current.scores.chung).toBe(1);
   });
 
   it('giữ tới + nút 2 ra 360, bấm liên tiếp vẫn là liên hoàn', () => {

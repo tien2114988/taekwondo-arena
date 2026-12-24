@@ -28,6 +28,7 @@ import { fillAward } from './ui/award.js';
 import { icon } from './ui/icons.js';
 import { SERVER } from './net/online.js';
 import { stateHash } from './net/lockstep.js';
+import { Ahead } from './net/ahead.js';
 import { sfx } from './audio/sfx.js';
 import { initShell, enterImmersive } from './ui/shell.js';
 
@@ -59,6 +60,7 @@ async function boot() {
   });
   const combat = new Combat({ fx, hud, onEvent: (e) => { react(e); if (mode.type === 'train') training.onEvent(e); } });
 
+  const ahead = new Ahead(combat);
   const intro = new Intro({ rig, hud, arena, referee, chung, hong, onEnd: (atMarks) => { combat.enterReady(atMarks); showPads(); } });
   const skip = () => { intro.skip(); combat.skipRest(); if (medics.on && medics.t > 1.5 && overT < 99) overT = Math.min(overT, 0); }; // cảnh khiêng cáng: chờ báo kết quả xong mới cho bỏ qua
 
@@ -160,7 +162,7 @@ async function boot() {
     if (m.type === 'train') showPads();
     if (intro.on) intro.stop();
     rig.play(null);
-    kb.drain(); player.reset();
+    kb.drain();
     chung.tempo = hong.tempo = 1;
     combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train', late: !!c?.late });
     chung.auto = side === 'chung'; hong.auto = side === 'hong';
@@ -182,7 +184,7 @@ async function boot() {
     paused = false; overT = -1; acc = 0; cardT = CARD;
     hud.clear(); hud.lesson(null); hud.online(true); hud.show(true);
     touch.show(false);
-    kb.drain(); player.reset();
+    kb.drain();
     RULES.roundDuration = m.secs;
     let s = m.seed; // số ngẫu nhiên duy nhất trong trận (hoà mọi mặt) phải giống nhau ở hai máy
     combat.rng = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
@@ -247,6 +249,7 @@ async function boot() {
     if (combat.match.phase === 'over') { net.flush(); return void (acc += dt); } // ngã ngũ rồi thì tự diễn nốt, không cần nút của ai
     if (cardT > 0) return net.flush();
     net.update(dt, me, (mine, theirs) => combat.update(STEP, side === 'hong' ? { chung: theirs, hong: mine } : { chung: mine, hong: theirs }), () => stateHash(combat));
+    if (combat.match.phase === 'over') acc += net.lead; // hình đang đi trước: chạy bù cho khỏi giật lùi
     if (net.desync) { lobby.report(true); return stopOnline(null, 'Lỗi kết nối'); } // cả hai cùng báo thắng → máy chủ huỷ trận
     if (net.silent > SILENT) {
       if (lobby.online.open) { lobby.report(true); stopOnline(true, 'Đối thủ mất kết nối'); } else stopOnline(null, 'Bạn bị mất kết nối');
@@ -271,7 +274,7 @@ async function boot() {
     if (cardT > 0 && (cardT -= dt) <= 0) { if (net && !net.heard && net.silent < SILENT) cardT = 0.1; else { hud.versus(null); combat.enterReady(); } }
     if (!paused) {
       const events = kb.drain();
-      let me = mode.type === 'demo' ? null : merge(player.read(dt, events, toward()), touch.read());
+      let me = mode.type === 'demo' ? null : merge(player.read(events), touch.read());
       if (me) touch.label(chung.gapTo(hong), me);
       if (menu.current === 'leave') me = NO_INTENT;
       if (net) runNet(dt, me);
@@ -288,9 +291,12 @@ async function boot() {
       if (net) { /* Lockstep tự nhớ */ } else if (me?.attack) combat.f[side].buffer({ attack: me.attack, head: me.head }); else if (me?.step) combat.f[side].buffer({ step: me.step });
       intro.update(dt);
       const lead = combat.match.phase === 'fight' ? Math.min(STEP, net ? net.acc : acc) : 0;
+      const guess = net && cardT <= 0 && combat.match.phase !== 'over'; // hình đi trước trận thật cho kịp tay
+      if (guess) ahead.play(net, side);
       chung.render(dt, hong, lead);
       hong.render(dt, chung, lead);
       for (const f of [chung, hong]) { const hit = f.state === 'down' && f.t >= THUD; if (hit && !f.floored) { fx.shake(0.45); sfx.boom(0.3); } f.floored = hit; } // lưng chạm thảm
+      if (guess) ahead.back();
       if (medics.on) playMedics(dt);
       referee.update(dt, chung, hong, combat.count);
       if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); hud.stamina(combat.f); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; const [ev, st] = mode.career?.board ?? ['TAEKWONDO']; arena.score([ev, `${st ? st + ' · ' : ''}HIỆP ${r.index}`]); }

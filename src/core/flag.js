@@ -1,6 +1,6 @@
 /**
  * Quốc kỳ khoác vai lúc nhận huy chương: tấm vải lưới điểm (Verlet), mép trên ghim quanh gáy và hai vai, còn lại rũ theo người.
- * `raise()`: hai tay giương hai góc cờ sau lưng.
+ * `raise()`: hai tay giương hai góc cờ sau lưng. Lúc tay đang đưa lên thì kéo cả tấm vải ra sau cánh tay, nên giương xong tay không chọc qua cờ.
  */
 import * as THREE from 'three';
 
@@ -45,7 +45,7 @@ export class Flag {
     g.setAttribute('position', new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
     this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ roughness: 0.62, side: THREE.DoubleSide }));
     Object.assign(this.mesh, { castShadow: true, receiveShadow: true, frustumCulled: false, visible: false });
-    this.caps = BODY.map(([a, b, r, off = 0]) => ({ a, b, r: r + 0.012, off, A: new THREE.Vector3(), D: new THREE.Vector3() }));
+    this.caps = BODY.map(([a, b, r, off = 0]) => ({ a, b, r: r + 0.012, off, arm: /(ForeArm|Hand)$/.test(b), A: new THREE.Vector3(), D: new THREE.Vector3() }));
     scene.add(this.mesh);
   }
 
@@ -72,6 +72,8 @@ export class Flag {
     this.f.root.updateMatrixWorld(true);
     this.held = Math.min(1, this.held + (this.lift ? dt / 0.45 : 0));
     for (const c of this.caps) { c.A.setFromMatrixPosition(bones[c.a].matrixWorld); c.D.setFromMatrixPosition(bones[c.b].matrixWorld).sub(c.A); c.A.x += c.off; c.l = c.D.lengthSq(); }
+    this.back = this.held ? this.f.x * this.f.fx + this.f.z * this.f.fz - 0.2 : null; // đang giương: vải phải nằm sau mặt phẳng này (theo hướng người quay)
+    this.solid = this.held && this.held < 1 ? this.caps.filter((c) => !c.arm) : this.caps; // tay đang đưa lên thì cho vải lọt ra sau
     pin.fill(0);
     this.yoke.forEach((y, i) => { if (!y || (this.held && y.d > 0.14)) return; pin[i] = 1; V.copy(y.v).applyMatrix4(bones.Spine2.matrixWorld).toArray(to, i * 3); });
     if (this.held) for (const [i, s] of [[0, 'Right'], [NX - 1, 'Left']]) { pin[i] = this.held ** 2; V.setFromMatrixPosition(bones[s + 'Hand'].matrixWorld).lerp(D.setFromMatrixPosition(bones[s + 'ForeArm'].matrixWorld), -0.3).toArray(to, i * 3); }
@@ -87,13 +89,14 @@ export class Flag {
   }
 
   step() {
-    const { p, q, pin, to, caps } = this, t = (this.time += STEP), gust = 0.5 + 0.5 * Math.sin(t * 0.9), g = 9.8 * STEP * STEP;
+    const { p, q, pin, to, back, solid: caps, f: { fx, fz } } = this, t = (this.time += STEP), gust = 0.5 + 0.5 * Math.sin(t * 0.9), g = 9.8 * STEP * STEP;
     for (let k = 0, i = 0; k < N; k++, i += 3) {
       if (pin[k] === 1) { for (let e = 0; e < 3; e++) { q[i + e] = p[i + e]; p[i + e] = to[i + e]; } continue; }
       const wind = (Math.sin(t * 2.3 + p[i] * 5 + p[i + 1] * 3) * 0.12 - 0.04) * gust * g;
       for (let e = 0; e < 3; e++) { const v = (p[i + e] - q[i + e]) * 0.985; q[i + e] = p[i + e]; p[i + e] += Math.max(-0.04, Math.min(0.04, v)); }
       p[i + 1] -= g; p[i + 2] += wind;
       if (pin[k]) for (let e = 0; e < 3; e++) p[i + e] += (to[i + e] - p[i + e]) * pin[k];
+      else if (back !== null) { const u = (back - p[i] * fx - p[i + 2] * fz) * 0.15; if (u < 0) { p[i] += u * fx; q[i] += u * fx; p[i + 2] += u * fz; q[i + 2] += u * fz; } }
     }
     for (let n = 0; n < ROUNDS; n++) {
       for (let m = 0; m < LA.length; m++) {

@@ -86,9 +86,10 @@ describe('Tập luyện', () => {
       const btn = L.btn?.call ? L.btn(t.ok) : L.btn, head = !!L.head?.(t.ok);
       if (h.phase === 'startup' && h.startup - h.t < lead && stepped !== h.attackNo) { stepped = h.attackNo; me.step = -1; }
       else if (L.kicks.length) { if (t.dodged >= L.kicks.length && t.window > 0 && t.window <= 1.2 - lag && c.state !== 'attack') me.attack = moveFor(btn, head, gap); }
-      else if (i === 3) { me.axis = 1; if (t.pushed && c.state === 'attack' && c.move.id === 'day') me.attack = 'truoc'; } // giữ cần tới cho tự đẩy rồi đá nối
+      else if (i === 3) { if (c.canAct && wait <= 0) { me.step = 1; wait = 0.6; } if (t.pushed && c.state === 'attack' && c.move.id === 'day') me.attack = 'truoc'; } // chạm TỚI vào sát, chạm nữa để đẩy, rồi đá nối
       else if (c.canAct && h.canBeHit && wait <= 0) {
-        if (gap > (i === 4 ? CFG.clinch : 1.6) + (L.fwd ? 0.6 : 0)) me.axis = 1;
+        if (i === 4 && gap > CFG.clinch) { me.step = 1; wait = 0.6; }
+        else if (gap > 1.6 + (L.fwd ? 0.6 : 0)) me.axis = 1;
         else me.attack = btn, me.head = head, me.axis = L.fwd ? 1 : 0;
         if (me.attack) wait = 0.35;
       }

@@ -65,6 +65,7 @@ export class Fighter extends FighterCore {
     this.vel = new Array(STANCE.length).fill(0);
     this.off = this.vel.slice();      // độ lệch còn lại từ động tác trước, tắt dần
     this.offV = this.vel.slice();
+    this.landing = false; this.drawn = { no: 0, leg: '' }; // cú đá đang vẽ
     this.src = 'idle0'; this.half = this.halfLeg = 0.075;
     this.clipK = 0;
     this.playing = null;
@@ -131,15 +132,6 @@ export class Fighter extends FighterCore {
     if (m === this.mir) return;
     this.mir = m;
     for (const k of ['pose', 'vel', 'off', 'offV']) this[k] = flipPose(this[k]);
-  }
-
-  start(id, combo, opp) {
-    if (this.pose) {
-      // chân vừa đá đã (hoặc sẽ, nếu liên hoàn) đặt xuống phía trước → chân kia đá tiếp
-      if (this.landing || (combo > 0 && this.move?.leg === 'back')) this.setMirror(!this.mir);
-      this.landing = false;
-    }
-    super.start(id, combo, opp);
   }
 
   reset(x, z = 0) {
@@ -251,7 +243,10 @@ export class Fighter extends FighterCore {
 
   draw(dt, opp) {
     // hạ chân đá xuống phía trước xong thì chân đó là chân trước mới
-    if (this.state !== 'attack' && this.landing) this.setMirror(!this.mir);
+    if (this.state === 'attack' && this.attackNo !== this.drawn.no) {
+      if (this.landing || (this.combo > 0 && this.drawn.leg === 'back')) this.setMirror(!this.mir); // chân vừa đá đã (hoặc sẽ, nếu liên hoàn) đặt xuống phía trước → chân kia đá tiếp
+      this.drawn = { no: this.attackNo, leg: this.move.leg };
+    } else if (this.state !== 'attack' && this.landing) this.setMirror(!this.mir);
     this.landing = this.state === 'attack' && KEYS[this.move.id].land && this.t > this.startup + this.move.active + this.recovery * 0.55;
     { // vị trí hiển thị bám logic qua lò xo ngắn nên người không khởi động/dừng tức thì
       const y = 1.3862944 / 0.016, e = Math.exp(-y * dt), x0 = this.vx, z0 = this.vz;

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { Lockstep, pack, unpack, stateHash, TICK } from '../src/net/lockstep.js';
+import { Ahead } from '../src/net/ahead.js';
+import { FIELDS } from '../src/fighters/fighterCore.js';
 import { bout, DT } from './helpers.js';
 import { BUTTONS } from '../src/combat/config.js';
 import { FLOOR, change, cleanCode, cleanName, roomCode, rude, stranger, verdict } from '../server/rules.js';
@@ -14,7 +16,8 @@ function network({ lag, jitter, loss, seconds, fps = [60, 60], cut = () => false
   const r = seeded(7), wire = [], now = () => time;
   const side = (n) => {
     const b = bout(2.4), press = seeded(n + 1); b.combat.rng = seeded(5); // máy chủ phát cùng một số cho hai máy
-    const p = { b, log: [], held: { axis: 0, side: 0, step: 0, block: false, attack: null, head: false }, next: 0, stall: 0 };
+    const p = { b, log: [], held: { axis: 0, side: 0, step: 0, block: false, attack: null, head: false }, next: 0, stall: 0, waits: [] };
+    const ahead = new Ahead(b.combat), me = n ? 'hong' : 'chung';
     p.net = new Lockstep({ now, send: (x) => { if (r() >= loss && !cut(time)) wire.push({ at: time + lag + r() * jitter, to: 1 - n, x: x.slice().buffer }); } });
     p.frame = () => {
       const it = { ...p.held };
@@ -23,13 +26,20 @@ function network({ lag, jitter, loss, seconds, fps = [60, 60], cut = () => false
       if (press() < 0.04) p.held = { ...p.held, axis: Math.floor(press() * 3) - 1, side: Math.floor(press() * 3) - 1, block: press() < 0.15 };
       if (it.attack || it.step) p.pressed = time;
       if (it.attack) p.sent = (p.sent || 0) + 1;
-      const t0 = p.net.tick;
+      const h0 = p.net.half, was = b.combat.f[me], ready = was.canAct && !was.buffered;
       p.net.update(1 / fps[n], it, (mine, theirs) => {
         if (mine.attack) p.used = (p.used || 0) + 1;
         b.combat.update(DT, n ? { chung: theirs, hong: mine } : { chung: mine, hong: theirs });
       }, () => stateHash(b.combat));
-      if (!p.net.odd) p.log[p.net.tick] = stateHash(b.combat);
-      if (p.net.tick === t0) p.stall++;
+      const h = stateHash(b.combat);
+      p.log[p.net.tick] = h;
+      if (p.net.half === h0) p.stall++;
+      ahead.play(p.net, me);
+      if (it.attack && ready && b.combat.match.phase === 'fight') p.asked = [time, was.attackNo]; // bấm xong bao lâu thì thấy mình ra đòn
+      if (p.asked && was.attackNo > p.asked[1]) { p.waits.push(time - p.asked[0]); p.asked = null; } else if (p.asked && time - p.asked[0] > 400) p.asked = null;
+      p.lead = Math.max(p.lead || 0, p.net.lead);
+      ahead.back();
+      expect(stateHash(b.combat)).toBe(h); // diễn thử xong thì trận thật còn nguyên
     };
     return p;
   };
@@ -41,6 +51,7 @@ function network({ lag, jitter, loss, seconds, fps = [60, 60], cut = () => false
   }
   return P;
 }
+const mid = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 const same = ([a, b]) => { let n = 0; a.log.forEach((h, t) => { if (b.log[t] !== undefined) { n++; expect(b.log[t], `nhịp ${t}`).toBe(h); } }); return n; };
 
 describe('đấu online khoá bước', () => {
@@ -51,13 +62,22 @@ describe('đấu online khoá bước', () => {
   it('mạng tốt: hai máy ra cùng một trận, gần như không khựng', () => {
     const P = network({ lag: 15, jitter: 6, loss: 0, seconds: 40 });
     expect(same(P)).toBeGreaterThan(40);
-    for (const p of P) { expect(p.net.desync).toBe(false); expect(p.net.tick).toBeGreaterThan(38 / TICK); expect(p.net.delay).toBeLessThanOrEqual(4); expect(p.stall).toBeLessThan(40); }
+    for (const p of P) { expect(p.net.desync).toBe(false); expect(p.net.tick).toBeGreaterThan(38 / TICK); expect(p.net.delay).toBe(2); expect(p.stall).toBeLessThan(40); }
     expect(P[0].b.events.filter((e) => e.type === 'hit').length).toBeGreaterThan(3);
   });
   it('mạng xấu (trễ 90ms, lắc 60ms, mất 15% gói), máy 144Hz gặp máy 30Hz: vẫn khớp', () => {
     const P = network({ lag: 90, jitter: 60, loss: 0.15, seconds: 40, fps: [144, 30] });
     expect(same(P)).toBeGreaterThan(30);
     for (const p of P) { expect(p.net.desync).toBe(false); expect(p.net.tick).toBeGreaterThan(33 / TICK); expect(p.sent - p.used).toBeLessThan(6); }
+  });
+  it('mạng qua máy chủ (trễ 80 ms): bấm là thấy mình ra đòn ngay, trận thật vẫn khớp', () => {
+    const P = network({ lag: 80, jitter: 30, loss: 0, seconds: 60 });
+    expect(same(P)).toBeGreaterThan(50);
+    for (const p of P) { expect(p.net.desync).toBe(false); expect(p.waits.length).toBeGreaterThan(8); expect(mid(p.waits)).toBeLessThanOrEqual(50); expect(p.lead).toBeLessThan(0.2); }
+  });
+  it('chụp lại trạng thái võ sĩ thì không sót trường nào', () => {
+    const b = bout(1.5); b.run(1, { attack: 'tat' }).run(0.5, { step: -1 }, { attack: 'day' }).run(1, { attack: 'tuyt' }, { attack: 'dap' });
+    for (const f of [b.chung, b.hong]) expect(Object.keys(f).filter((k) => !FIELDS.includes(k))).toEqual([]);
   });
   it('đứt mạng 2 giây rồi có lại: đứng chờ rồi đấu tiếp, không lệch', () => {
     const P = network({ lag: 30, jitter: 10, loss: 0, seconds: 20, cut: (t) => t > 8000 && t < 10000 });

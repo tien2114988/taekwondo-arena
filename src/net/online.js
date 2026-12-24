@@ -54,7 +54,7 @@ export class Online {
     this.match = id;
     this.relayAt = 0;
     this.oneWay = false;
-    this.net = new Lockstep({ send: (b) => this.send(b) });
+    this.net = new Lockstep({ send: (b, now) => this.send(b, now) });
     try {
       const pc = (this.pc = new RTCPeerConnection({ iceServers: ICE }));
       this.dc = pc.createDataChannel('nut', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
@@ -78,15 +78,15 @@ export class Online {
   }
 
   /**
-   * Đi thẳng nếu đường thẳng đang thông cả hai chiều, không thì gửi thêm qua máy chủ, tối đa 30 gói/giây.
+   * Đi thẳng nếu đường thẳng đang thông cả hai chiều, không thì gửi thêm qua máy chủ, tối đa 30 gói/giây; vừa bấm nút thì gửi ngay.
    * Đường thẳng có thể chết một chiều: mình vẫn nghe mà máy kia điếc. Đã bị một lần thì gửi cả hai đường tới hết trận.
    */
-  send(b) {
+  send(b, urgent) {
     const now = performance.now(), dc = this.dc?.readyState === 'open';
     if (dc) try { this.dc.send(b); } catch { /* nghẽn: gói sau bù */ }
     const heard = dc && now - this.direct < 500, deaf = this.net?.deaf ?? Infinity;
     if (heard && deaf > 400 && deaf < Infinity) this.oneWay = true;
-    if ((heard && deaf < Infinity && !this.oneWay) || now - this.relayAt < 30 || !this.open) return;
+    if ((heard && deaf < Infinity && !this.oneWay) || (!urgent && now - this.relayAt < 30) || !this.open) return;
     this.relayAt = now;
     this.ws.send(b);
   }
