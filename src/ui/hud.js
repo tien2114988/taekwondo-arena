@@ -5,7 +5,7 @@ import { badge } from './icons.js';
 
 const SIDES = ['chung', 'hong'];
 export const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`); // tên người chơi tự đặt
-const row = (s) => `<div class="sb-side ${s}"><b class="sb-name" data-name="${s}"></b><span class="sb-sub"><i></i><i></i><em data-gj="${s}"></em></span><b class="sb-pts" data-pts="${s}">0</b><span class="sb-tag" data-tag="${s}"></span></div>`;
+const row = (s) => `<div class="sb-side ${s}"><b class="sb-name" data-name="${s}"></b><span class="sb-sub"><i></i><i></i><em data-gj="${s}"></em></span><b class="sb-pts" data-pts="${s}">0</b><span class="sb-tag" data-tag="${s}"></span><span class="sb-gas" role="meter" aria-label="Thể lực" aria-valuemin="0" aria-valuemax="100"><u data-gas="${s}"></u></span></div>`;
 /** Dòng thống kê hai bên, thanh dài theo tỉ lệ. */
 const bar = (label, a, b, text = (v) => v) => { const t = a + b || 1; return `<div class="st"><b>${text(a)}</b><span>${label}<i><u style="width:${(a / t) * 100}%"></u><u style="width:${(b / t) * 100}%"></u></i></span><b>${text(b)}</b></div>`; };
 /** Thông số một hiệp hoặc cả trận từ `tech` (xem createRound). */
@@ -32,7 +32,7 @@ export class Hud {
         <div id="announce" role="status"></div>
       </div>`);
     const $ = (s) => root.querySelector(s), pair = (a) => Object.fromEntries(SIDES.map((s) => [s, $(`[data-${a}="${s}"]`)]));
-    this.el = { hud: $('#hud'), board: $('.scoreboard'), versus: $('.versus'), athlete: $('.athlete'), rstats: $('.rstats'), skip: $('.skip'), announce: $('#announce'), lesson: $('.lesson'), cue: $('.cue'), toast: $('.toast'), time: $('[data-time]'), round: $('[data-round]'), pts: pair('pts'), gj: pair('gj'), tag: pair('tag'), warn: pair('warn'), call: pair('call'), name: pair('name') };
+    this.el = { hud: $('#hud'), board: $('.scoreboard'), versus: $('.versus'), athlete: $('.athlete'), rstats: $('.rstats'), skip: $('.skip'), announce: $('#announce'), lesson: $('.lesson'), cue: $('.cue'), toast: $('.toast'), time: $('[data-time]'), round: $('[data-round]'), pts: pair('pts'), gj: pair('gj'), tag: pair('tag'), gas: pair('gas'), warn: pair('warn'), call: pair('call'), name: pair('name') };
     $('.pause').addEventListener('click', () => cb.onPause());
     this.el.skip.addEventListener('click', () => cb.onSkip());
     this.timers = {};
@@ -56,6 +56,18 @@ export class Hud {
     this.el.time.classList.toggle('last', t <= 10);
     this.el.time.classList.toggle('stopped', match.phase === 'fight' && !r.running); // giờ đang dừng
     this.set(this.el.round, `HIỆP ${r.index}`);
+  }
+
+  /** Thanh thể lực dưới tên: vàng là bắt đầu chậm, đỏ là sắp cạn. */
+  stamina(f) {
+    for (const s of SIDES) {
+      const v = Math.round(f[s].gas * 100), e = this.el.gas[s];
+      if (e.v === v) continue;
+      e.v = v;
+      e.style.transform = `scaleX(${v / 100})`;
+      e.className = v < 25 ? 'out' : v < 50 ? 'low' : '';
+      e.parentElement.setAttribute('aria-valuenow', v);
+    }
   }
 
   replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }

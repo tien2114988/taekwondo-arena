@@ -18,11 +18,11 @@ const fnv = (bytes) => { let h = 0x811c9dc5; for (const b of bytes) h = Math.imu
 /** Dấu vân tay trạng thái trận: hai máy phải ra cùng một số ở cùng một nhịp. */
 export function stateHash({ f, match, clock }) {
   const r = match.current, v = [clock, match.round, r.time, r.scores.chung, r.scores.hong, r.gamjeom.chung, r.gamjeom.hong];
-  for (const p of [f.chung, f.hong]) v.push(p.x, p.z, p.fx, p.fz, p.t, p.push, p.evade, p.attackNo, p.hits, r.downs[p.side]);
+  for (const p of [f.chung, f.hong]) v.push(p.x, p.z, p.fx, p.fz, p.t, p.push, p.evade, p.attackNo, p.hits, p.gas, p.va, match.downs[p.side], ...Object.values(match.hurt[p.side]));
   return fnv(new Uint8Array(Float64Array.from(v).buffer));
 }
 /** Hai máy khác thông số đòn hoặc luật thì không được ghép với nhau. Đổi cách tính trong lõi trận thì tăng số đầu. */
-export const VERSION = '4-' + fnv(new TextEncoder().encode(JSON.stringify([CFG, MOVES, POINTS, { ...RULES, roundDuration: 0 }]))).toString(36);
+export const VERSION = '5-' + fnv(new TextEncoder().encode(JSON.stringify([CFG, MOVES, POINTS, { ...RULES, roundDuration: 0 }]))).toString(36);
 
 export class Lockstep {
   /** @param {{send:(b:Uint8Array)=>void, now?:()=>number}} d */

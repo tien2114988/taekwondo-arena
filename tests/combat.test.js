@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bout } from './helpers.js';
+import { bout, DT } from './helpers.js';
 import { BUTTONS, CFG, MOVES, RULES, moveFor, rangeOf, reachOf } from '../src/combat/config.js';
 
 const BACK = { step: -1 }; // CHUNG đứng bên trái nên lùi là -1
@@ -149,7 +149,7 @@ describe('khác', () => {
     expect(b.chung.state).not.toBe('attack');
   });
   it('xoay 360 trúng mặt: 6 điểm và ngã', () => {
-    const b = bout(1.5).run(0.8, { attack: 'xoay_mat' });
+    const b = bout(1.5); b.combat.rng = () => 0; b.run(0.8, { attack: 'xoay_mat' });
     expect(b.m.current.scores.chung).toBe(6);
     expect(b.hong.state).toBe('down');
   });
@@ -233,5 +233,29 @@ describe('Tự đỡ, tự áp sát, tự đẩy (người chơi)', () => {
   it('giữ tới + nút 2 ra 360, bấm liên tiếp vẫn là liên hoàn', () => {
     expect(human(2.2).run(0.05, { axis: 1, attack: 'sau' }).chung.move.id).toBe('xoay');
     expect(human(1.6).run(0.05, { attack: 'truoc' }).run(0.5, { axis: 1, attack: 'sau' }).chung.move.id).toBe('tat');
+  });
+});
+
+describe('thể lực và bước chân', () => {
+  it('đá dồn dập thì cạn dần, đòn chậm lại; đứng thở thì hồi', () => {
+    const b = bout(3.4), fresh = (b.run(0.02, { attack: 'tat' }), b.chung.startup); // cú đầu
+    let kicks = 0, slowest = 0, low = 1;
+    for (let i = 0; i < 600 && b.chung.gas > 0.1; i++) { b.chung.x = -1.7; b.hong.x = 1.7; b.run(0.02, { attack: 'tat' }); kicks = b.chung.attackNo; slowest = Math.max(slowest, b.chung.startup); low = Math.min(low, b.chung.gas); }
+    expect(kicks).toBeGreaterThan(7);
+    expect(slowest).toBeGreaterThan(fresh * 1.2);
+    b.run(1.5).run(3);
+    expect(b.chung.gas).toBeGreaterThan(low + 0.35);
+  });
+  it('đá một cú rồi nghỉ một nhịp thì không bao giờ thấy chậm', () => {
+    const b = bout(3.4);
+    for (let i = 0; i < 20; i++) { b.chung.x = -1.7; b.hong.x = 1.7; b.run(1.4, { attack: 'tat' }); expect(b.chung.weary).toBe(0); }
+  });
+  it('đi, dừng, nối bước đều có đà: vận tốc không nhảy vọt', () => {
+    const b = bout(3.6), v = [];
+    const go = (s, it) => { for (let i = 0; i < s / DT; i++) { const x = b.chung.x; b.run(DT, i ? { axis: it.axis } : it); v.push((b.chung.x - x) / DT); } };
+    go(0.4, { axis: 1 }); go(0.3, {}); go(0.6, { axis: -1, step: -1 });
+    for (let i = 1; i < v.length; i++) expect(Math.abs(v[i] - v[i - 1])).toBeLessThan(1.2); // m/s mỗi 1/120 giây
+    expect(Math.max(...v.map(Math.abs))).toBeLessThan(4.4);
+    expect(Math.min(...v.slice(-30).map(Math.abs))).toBeGreaterThan(0.8); // hết bước lùi thì đi lùi tiếp, không khựng
   });
 });

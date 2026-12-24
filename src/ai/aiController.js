@@ -115,11 +115,16 @@ export class AIController {
     if (now >= this.nextThink && me.canAct) {
       const must = now - this.lastAttack >= this.limit; // không để bị phạt thụ động
       this.nextThink = now + (must ? this.rand(0.1, 0.35) : Math.min(this.rand(...c.think), Math.max(0.3, this.lastAttack + this.limit - now)));
+      if (me.gas < 0.4 && !must) { // hết hơi: giữ khoảng cách mà thở
+        this.nextThink = now + this.rand(0.3, 0.6);
+        if (gap < 2 && me.roomBehind > 1.5 && !tired) this.move(-dir, now + 0.3); else this.circle(now + 0.5, this.openSide());
+        return it;
+      }
       const cornered = me.roomBehind < 1.1, pressing = opp.roomBehind < 1.4;
       const [p, q] = this.seen, drift = q ? len(q.x - p.x, q.z - p.z) / (q.at - p.at) : 0;
       if (drift > 0.5 && !must && this.chance(c.aim)) { this.nextThink = now + 0.08; return it; } // đối thủ đang di chuyển thì đá dễ sượt: chờ họ đứng lại
       const id = gap < CFG.clinch ? this.chooseClose(opp) : this.chooseAttack(gap);
-      if (id && this.chance(must ? 0.9 : gap < CFG.clinch ? 0.7 : c.attack + (cornered || pressing ? 0.15 : 0))) return this.attack(it, id, now);
+      if (id && this.chance(must ? 0.9 : gap < CFG.clinch ? 0.7 : c.attack + (cornered || pressing || opp.gas < 0.3 ? 0.15 : 0))) return this.attack(it, id, now);
       if (gap > 2.3 || must) { // áp sát
         if (this.chance(0.35)) it.step = dir;
         this.move(dir, now + this.rand(0.25, 0.55));
@@ -153,7 +158,7 @@ export class AIController {
     this.axisTo = 0;
     this.nextThink = now + (id === 'day' ? 0.3 : this.rand(...this.cfg.think) + 0.3); // lao vào sát rồi thì ra tay ngay
     this.feinting = this.self.feints < RULES.feintLimit - 2 && this.chance(this.cfg.feint); // doạ nhiều quá thì bị phạt
-    this.chain = !this.feinting && /^(tat|nhanh)/.test(id) && this.chance(this.cfg.combo[0])
+    this.chain = !this.feinting && /^(tat|nhanh)/.test(id) && this.self.gas > 0.4 && this.chance(this.cfg.combo[0])
       ? 1 + Math.floor(this.rng() * (this.cfg.combo[1] - 1)) : 0;
     this.chainNo = -1;
     return it;

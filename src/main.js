@@ -13,7 +13,7 @@ import { AIController, AI_PRESETS, presetFor } from './ai/aiController.js';
 import { Training } from './ai/training.js';
 import { AssetStore } from './fighters/assetStore.js';
 import { Fighter } from './fighters/fighter.js';
-import { NO_INTENT } from './fighters/fighterCore.js';
+import { NO_INTENT, STEP } from './fighters/fighterCore.js';
 import { CFG, RULES } from './combat/config.js';
 import { Combat } from './combat/combat.js';
 import { roundsWon } from './combat/scoring.js';
@@ -39,7 +39,6 @@ const root = document.getElementById('ui-root');
 const loading = document.getElementById('loading');
 const CARD = 2.6;     // giây hiện bảng tên hai người trước trận online
 const SILENT = 8000;  // mili giây không nghe thấy đối thủ thì coi như họ đã rời trận
-const STEP = 1 / 120; // bước mô phỏng cố định: khung hình tụt cũng không đổi kết quả né/trúng
 
 async function boot() {
   const gpu = engine.init().then(() => arena.reflections(engine.renderer, engine.scene, engine.farScene));
@@ -225,7 +224,7 @@ async function boot() {
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && !mode.online) pause(); });
   addEventListener('resize', () => { if (isPortraitTouch() && !mode.online) pause(); });
-  onSettings((s) => engine.setQuality(s.quality));
+  onSettings((s) => { engine.setQuality(s.quality); engine.cap = s.fps; });
 
   /** Gộp bàn phím/tay cầm với cảm ứng. */
   const merge = (a, b) => ({ axis: a.axis || b.axis, side: a.side || b.side, step: a.step || b.step, block: a.block || b.block, attack: a.attack || b.attack, head: a.attack ? a.head : b.head });
@@ -276,11 +275,12 @@ async function boot() {
       // màn hình 120Hz+: khung không có bước mô phỏng nào vẫn phải nhớ nút bấm
       if (net) { /* Lockstep tự nhớ */ } else if (me?.attack) combat.f[side].buffer({ attack: me.attack, head: me.head }); else if (me?.step) combat.f[side].buffer({ step: me.step });
       intro.update(dt);
-      chung.render(dt, hong);
-      hong.render(dt, chung);
+      const lead = combat.match.phase === 'fight' ? Math.min(STEP, net ? net.acc : acc) : 0;
+      chung.render(dt, hong, lead);
+      hong.render(dt, chung, lead);
       if (medics.on) playMedics(dt);
       referee.update(dt, chung, hong, combat.count);
-      if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; const [ev, st] = mode.career?.board ?? ['TAEKWONDO']; arena.score([ev, `${st ? st + ' · ' : ''}HIỆP ${r.index}`]); }
+      if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); hud.stamina(combat.f); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; const [ev, st] = mode.career?.board ?? ['TAEKWONDO']; arena.score([ev, `${st ? st + ' · ' : ''}HIỆP ${r.index}`]); }
 
       // chờ một giây cho máy kia chạy nốt rồi mới báo, vì báo xong là máy chủ thôi chuyển nút
       if (mode.online && overT >= 0 && overT < overAll - 1) { const w = roundsWon(combat.match); lobby.report(combat.match.winner === mode.online.side, [w.chung, w.hong]); }

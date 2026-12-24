@@ -61,8 +61,8 @@ Không có chiếu chậm hay đứng hình khi trúng đòn: trận đấu luô
 
 | Tên trong `CFG` | Giá trị | Ý nghĩa |
 |---|---|---|
-| `backStep` | 0,75 m / 0,18 giây | "Lùi 1 nhịp", luôn cố định để đoán được |
-| `stepCancel` | 0,55 | Sau 55% bước lùi thì ra đòn được |
+| `backStep` | 0,7 m / 0,3 giây | "Lùi 1 nhịp", luôn cố định để đoán được |
+| `stepCancel` | 0,45 | Sau 45% bước lùi thì ra đòn được |
 | `perfectWindow` | 0,16 | Bắt đầu lùi trong khoảng này trước khi đòn chạm = NÉ HOÀN HẢO |
 | `whiffExtra` | 0,18 | Đá hụt thì hồi đòn lâu thêm |
 | `perfectExtra` | 0,15 | Né hoàn hảo thì cửa sổ dài thêm nữa |
@@ -81,7 +81,26 @@ Trong bài tập, đối thủ ra đòn chậm hơn (×1,6) và hồi đòn lâu
 ## Hai người cùng đá
 
 - Đang tung đòn mà trúng một cú đá thì đòn vẫn đi tiếp, hai bên cùng ghi điểm nếu cùng chạm.
-- Ngoại lệ: trúng cú đạp thì đòn bị chặn (đang xoay thì ngã); trúng lái hoặc xoay 360 vào mặt thì ngã.
+- Ngoại lệ: trúng cú đạp thì đòn bị chặn (đang xoay thì ngã); trúng lái hoặc xoay 360 vào mặt, hoặc cú nào làm ngã, thì cũng dừng.
+
+## Thể lực (`CFG.gas`, `CFG.tired`)
+
+Mỗi cú đá tốn 0,075 (đá mặt 0,09, đòn xoay 0,14, đấm 0,04), mỗi bước nhảy 0,025; đứng yên hồi 0,17 mỗi giây, đang đi 0,11. Sang hiệp mới thì đầy lại.
+Dưới 0,5 bắt đầu chậm; cạn sạch thì khởi động ×1,5, hồi đòn ×1,6, đi chậm 35%. Bước lùi không chậm đi để người chơi vẫn đoán được cú né.
+Đá liên tục: 6–7 cú đầu bình thường, tới cú thứ 12 chậm 40%. Đá mỗi giây một cú thì không bao giờ chậm.
+
+## Bị đếm, knock-out (`RULES.down`)
+
+| Loại đòn | Ngã ngay cú đầu | Chịu được | Mỗi cú sau đó thêm | Knock-out từ lần đếm thứ 3 |
+|---|---|---|---|---|
+| Đấm bụng | 0% | 7 cú | 1% | 8% |
+| Đá giáp (2 điểm) | 0,3% | 4 cú | 1,5% | 12% |
+| Xoay vào giáp (4) | 2% | 2 cú | 5% | 22% |
+| Đá mặt (3) | 2% | 2 cú | 2,5% | 28% |
+| Lái, 360 vào mặt (6) | 12% | 2 cú | 12% | 45% |
+
+Tất cả nhân với độ mệt theo giờ thi đấu (`fatigue`: 0,75 đầu trận → 1,3 cuối hiệp 3). Số cú đếm riêng từng loại; nghỉ giữa hiệp hoặc vừa được đếm xong thì còn một nửa.
+Đo bằng máy đấu máy (250 trận mỗi mức): khoảng 2 lần đếm mỗi trận, knock-out 2% (Dễ), 9% (Vừa), 8% (Khó), 13% (Đỉnh cao).
 
 ## Máy đấu
 
@@ -101,7 +120,7 @@ Trong Giải đấu, mức máy = 65% theo giải và vòng + 35% theo sức c�
 ## Di chuyển
 
 Vị trí là hai chiều `(x, z)`; hai người luôn quay mặt vào nhau cho tới khi đòn đã khoá hướng (`commit`). CHUNG luôn ở bên trái màn hình
-vì máy quay đứng vuông góc với đường nối hai người. Đi vòng `walkSide` 1,7 m/giây; lùi không bị chặn ở mép sân.
+vì máy quay đứng vuông góc với đường nối hai người. Đi vòng `walkSide` 1,5 m/giây; `accel` 13 m/s² để lấy đà và hãm từ từ; lùi không bị chặn ở mép sân.
 
 ## Luật trong game
 
@@ -114,8 +133,8 @@ Theo thể thức thắng 2 trong 3 hiệp của luật WT 06/2026; thông số 
 | Gam-jeom | Đối thủ +1; ra vạch, ngã, né tránh trong 10 giây cuối thì +2. Đủ 5 lần trong hiệp thì thua hiệp |
 | Trình tự phạt | "Kal-yeo" → dừng giờ (`kalyeoTime` 0,7 giây) → trọng tài chỉ người phạm lỗi, bảng điểm mới đổi (`signalTime` 1,6 giây) → về vạch → "Kye-sok" |
 | Ra vạch | Chân chạm ra ngoài hình bát giác (cạnh cách tâm 4 m), kể cả khi bị đá văng ra |
-| Ngã | Ngã vì bị đạp lúc đang xoay: gam-jeom, trừ khi cú xoay vừa ăn điểm. Ngã vì trúng đòn vào đầu: đếm, không phạt |
-| Lùi né | Lùi quá `evadeLimit` 2,02 m (nhịp thứ 3) mà không ra đòn. Bước lùi né trúng một cú đá thật thì không tính; đứng lại thì quên dần 0,3 m mỗi giây |
+| Ngã | Ngã vì bị đạp lúc đang xoay: gam-jeom, trừ khi cú xoay vừa ăn điểm. Ngã vì trúng đòn: đếm, không phạt |
+| Lùi né | Lùi quá `evadeLimit` 1,88 m (nhịp thứ 3) mà không ra đòn. Bước lùi né trúng một cú đá thật thì không tính; đứng lại thì quên dần 0,3 m mỗi giây |
 | Nhấc chân doạ | 4 lần liền (`feintLimit`) không đá thật |
 | Luật 5 giây | Một người 5 giây (`passiveLimit`) không ra đòn: gam-jeom. Cả hai đứng im 3 giây thì "Gong-gyeok", đủ 5 giây thì phạt người lùi hoặc cả hai. Đẩy không tính là ra đòn |
 | Đẩy | Gam-jeom nếu đẩy đối thủ ra vạch, đẩy lúc đối thủ đang đá, hoặc đẩy tiếp trong 2 giây |

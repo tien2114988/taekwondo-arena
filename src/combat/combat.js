@@ -1,5 +1,5 @@
 import { CFG, RULES, reachOf } from './config.js';
-import { createMatch, awardHit, awardGamJeom, endRound, knockOut, trackPassive, scoreFor, resetCombo, roundsWon, opponentOf } from './scoring.js';
+import { createMatch, awardHit, awardGamJeom, endRound, knockOut, trackPassive, scoreFor, downChance, koChance, hurt, recover, resetCombo, roundsWon, opponentOf } from './scoring.js';
 import { spheresOverlap, len } from './geometry.js';
 import { NO_INTENT } from '../fighters/fighterCore.js';
 import { sfx } from '../audio/sfx.js';
@@ -229,7 +229,7 @@ export class Combat {
     const m = this.match, move = hit.move, fx = this.fx, graze = !!hit.off;
     att.struck = true;
     const attacking = def.phase === 'active' || (def.phase === 'startup' && def.t > def.startup * 0.35 && def.move.kind === 'kick');
-    const st = m.stats[att.side], out = def.receiveHit(move, att, this.rng() < RULES.downChance);
+    const st = m.stats[att.side], out = def.receiveHit(move, att, this.rng() < (graze ? 0 : downChance(m, def.side, move)));
     if (out === 'shoved') return this.shove(att, def, hit, attacking);
 
     if (out === 'blocked') {
@@ -243,7 +243,7 @@ export class Combat {
       return;
     }
     const pts = graze ? 0 : this.training ? scoreFor(move) : awardHit(m, att.side, move);
-    if (graze) def.push *= CFG.push.graze;
+    if (graze) def.push *= CFG.push.graze; else if (!this.training) hurt(m, def.side, move);
     if (pts) {
       st[move.zone]++;
       if (move.kind === 'punch') st.punches++;
@@ -266,7 +266,7 @@ export class Combat {
     else if (both) this.onEvent({ type: 'both' });
     fx.buzz(att.side, 25);
     fx.buzz(def.side, power > 1 ? [40, 30, 60] : 40);
-    if (down && !this.training) this.knockdown(out, def);
+    if (down && !this.training) this.knockdown(out, def, move);
     this.onEvent({ type: 'hit', side: att.side, move, counter: hit.counter, points: pts });
   }
 
@@ -286,15 +286,16 @@ export class Combat {
 
   /**
    * Ngã vì cú đá mạnh thì đếm; đang xoay mà bị đạp ngã thì là lỗi ngã (gam-jeom), không phải đếm.
-   * Từ lần thứ `koFrom` của người đó trong hiệp trở đi thì hên xui: đếm tiếp, hoặc bất tỉnh luôn.
+   * Từ lần đếm thứ `koFrom` của người đó trong trận trở đi thì hên xui: đếm tiếp, hoặc bất tỉnh luôn.
    */
-  knockdown(out, def) {
+  knockdown(out, def, move) {
     const m = this.match;
-    if (out === 'down' && m.current.downs[def.side] >= RULES.koFrom - 1 && this.rng() < RULES.koChance) return this.knockout(def);
+    if (out === 'down' && this.rng() < koChance(m, def.side, move)) return this.knockout(def);
     if (m.current.winner) return; // cú này đã kết thúc hiệp, không đếm nữa
     if (out === 'fall' && def.scoredSpin) { this.halt([], 'Ngã sau khi ăn điểm đòn xoay, không phạt'); return; }
     if (out === 'fall') { this.halt([{ side: def.side, reason: 'Ngã xuống sàn' }]); return; }
-    m.current.downs[def.side]++;
+    m.downs[def.side]++;
+    recover(m, def.side);
     this.count = { t: 0, n: 0 };
     this.match.current.running = false;
     this.toMarks(0, 0);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { FighterCore } from './fighterCore.js';
+import { FighterCore, STEP } from './fighterCore.js';
 import { Rig } from './rig.js';
 import { CFG, MOVES } from '../combat/config.js';
 import { STANCE, LIMP, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex } from './poses.js';
@@ -147,6 +147,7 @@ export class Fighter extends FighterCore {
     // nghiêng người theo gia tốc: lùi thì ngả sau, lao tới thì chúi trước
     const lean = Math.max(-1, Math.min(1, (this.ux * this.fx + this.uz * this.fz) / 5));
     p[4] += lean * 0.12; p[7] += lean * 0.1; p[1] -= Math.abs(lean) * 0.012;
+    if (this.weary) { const w = this.weary; p[4] += w * 0.16; p[7] += w * (0.12 + 0.05 * Math.sin(this.clock * 7)); p[1] -= w * 0.02; } // hết hơi: gập người, vai phập phồng
     return p;
   }
 
@@ -197,8 +198,18 @@ export class Fighter extends FighterCore {
     this.held.rotation.set(0, 0.9 * (1 - up), -0.35 * (1 - up));
   }
 
-  /** Cập nhật hình ảnh sau khi logic đã chạy. */
-  render(dt, opp) {
+  /**
+   * Cập nhật hình ảnh sau khi logic đã chạy.
+   * `lead`: phần giờ lẻ chưa đủ một bước mô phỏng. Hình đi trước bấy nhiêu nên máy chạy 45 hay 90 hình/giây vẫn trượt đều, không giật.
+   */
+  render(dt, opp, lead = 0) {
+    const { x, z, t, clock } = this, k = lead / STEP;
+    this.x += (x - this.ox) * k; this.z += (z - this.oz) * k; this.t += lead; this.clock += lead;
+    this.draw(dt, opp);
+    Object.assign(this, { x, z, t, clock });
+  }
+
+  draw(dt, opp) {
     // hạ chân đá xuống phía trước xong thì chân đó là chân trước mới
     if (this.state !== 'attack' && this.landing) this.setMirror(!this.mir);
     this.landing = this.state === 'attack' && KEYS[this.move.id].land && this.t > this.startup + this.move.active + this.recovery * 0.55;

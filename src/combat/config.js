@@ -7,15 +7,16 @@ export const CFG = {
   beat: 0.4,              // một nhịp nhún
 
   // --- bước chân ---
-  backStep: { dist: 0.75, time: 0.18 },  // "lùi 1 nhịp": cố định để người chơi đoán được
-  dash: { dist: 0.75, time: 0.18 },     // nhảy bước tới
+  backStep: { dist: 0.7, time: 0.3 },    // "lùi 1 nhịp": cố định để người chơi đoán được
+  dash: { dist: 0.7, time: 0.28 },      // nhảy bước tới
   closeIn: 1.7,           // lao vào áp sát xa nhất (đủ từ vạch xuất phát)…
-  closeSpeed: 4.6,        // …với tốc độ này (m/s), chậm đủ để đối thủ kịp đá chặn
-  walk: 2.0,              // đi tới (m/s)
+  closeSpeed: 3.6,        // …với tốc độ này (m/s), chậm đủ để đối thủ kịp đá chặn
+  walk: 1.8,              // đi tới (m/s)
+  accel: 13,              // m/s²: lấy đà và hãm lại từ từ, không vọt đi hay đứng khựng
   walkBack: 1.0,          // đi lùi — chậm, không đủ để né đòn
   walkBlock: 0.6,
-  walkSide: 1.7,          // đi vòng quanh đối thủ
-  stepCancel: 0.55,       // sau bao nhiêu phần bước lùi thì được ra đòn
+  walkSide: 1.5,          // đi vòng quanh đối thủ
+  stepCancel: 0.45,       // sau bao nhiêu phần bước lùi thì được ra đòn
   clinch: 1.05,           // gần hơn mức này là đang áp sát: đẩy được, vòng cầu thành đá tạt
   guardGap: 0.8,          // đỡ xong một cú thì tay chưa kịp về: cú liền sau trong khoảng này là trúng
   autoClose: 1.35,        // người chơi giữ cần tới mà gần hơn mức này thì tự lao vào áp sát…
@@ -42,6 +43,10 @@ export const CFG = {
   comboGap: 0.04,
   buffer: 0.2,            // nhớ nút bấm sớm
 
+  // --- thể lực (0..1): đá dồn dập thì cạn, cạn thì đá và đi chậm lại; thở ra là hồi ---
+  gas: { punch: 0.04, push: 0.05, kick: 0.075, head: 0.09, spin: 0.14, step: 0.025, rest: 0.17, move: 0.11 }, // tốn mỗi cú / mỗi bước; hồi mỗi giây khi đứng yên / đang đi
+  tired: { from: 0.5, startup: 0.5, recovery: 0.6, walk: 0.35 }, // dưới mức `from` thì bắt đầu chậm; các số sau là chậm thêm bao nhiêu phần khi cạn sạch
+
   // --- trúng đòn ---
   stun: { body: 0.3, head: 0.42, block: 0.18, shove: 0.3 },
   push: { body: 0.6, head: 0.7, block: 0.3, trade: 0.14, shove: 0.85, graze: 0.4 }, // trade: trúng đòn khi chính mình cũng đang đá; graze: cú sượt thì đẩy lùi ít hơn
@@ -60,8 +65,8 @@ export const RULES = {
   passiveLimit: 5,        // luật 5 giây: một người 5 giây không ra đòn → gam-jeom
   stillWarn: 3,           // cả hai đứng im 3 giây → "Gong-gyeok"…
   stillLimit: 2,          // …thêm 2 giây nữa (đủ 5 giây) → phạt người lùi, hoặc cả hai
-  evadeWarn: 1.25,        // tự lùi bấy nhiêu mét liền không ra đòn → nhắc…
-  evadeLimit: 2.02,       // …lùi tới nhịp thứ 3 → gam-jeom "né tránh"; nhịp né trúng một cú đá thật thì không tính
+  evadeWarn: 1.17,        // tự lùi bấy nhiêu mét liền không ra đòn → nhắc…
+  evadeLimit: 1.88,       // …lùi tới nhịp thứ 3 → gam-jeom "né tránh"; nhịp né trúng một cú đá thật thì không tính
   evadeFade: 0.3,         // m/s: đứng lại thì khoảng đã lùi được quên dần
   feintLimit: 4,          // nhấc chân doạ liên tiếp tới lần thứ 4 → gam-jeom (Điều 14, 4.1.5 d)
   clinchTime: 3,          // áp sát 3 giây mà không ai ra đòn → "Kal-yeo", tách ra (RESEARCH §1.6)
@@ -71,9 +76,11 @@ export const RULES = {
   lastSecondsPoints: 2,   // …đối thủ được 2 điểm
   countTo: 8,             // ngã vì trúng đòn: trọng tài đếm tới "yeo-dul"
   countTime: 0.38,        // mỗi nhịp đếm (luật là 1 giây)
-  downChance: 0.6,       // lái mặt hoặc 360 mặt trúng sạch thì có thể ngã và bị đếm; không ngã thì chỉ choáng
-  koFrom: 3,              // một người ngã lần thứ 3 trong cùng một hiệp trở đi…
-  koChance: 0.5,          // …thì có thể bất tỉnh: thua luôn cả trận, bác sĩ vào khiêng ra
+  // Khả năng ngã phải đếm theo loại đòn: [ngay cú đầu, chịu được mấy cú cùng loại, mỗi cú sau đó thêm bao nhiêu, knock-out]. Căn cứ: RESEARCH.md §1.9
+  down: { punch_body: [0, 7, 0.01, 0.08], kick_body: [0.003, 4, 0.015, 0.12], spin_body: [0.02, 2, 0.05, 0.22], kick_head: [0.02, 2, 0.025, 0.28], spin_head: [0.12, 2, 0.12, 0.45] },
+  fatigue: [0.75, 1.3],   // đầu trận nhân 0,75, về cuối hiệp 3 nhân dần tới 1,3: mệt thì dễ gục hơn
+  recover: 0.5,           // nghỉ giữa hiệp, hoặc vừa được đếm xong: các đòn đã ngấm còn lại một nửa
+  koFrom: 3,              // bị đếm lần thứ 3 trong trận trở đi thì có thể knock-out (số cuối ở `down`): thua luôn cả trận
   kalyeoTime: 0.7,        // hô "Kal-yeo" rồi mới ra hiệu phạt
   signalTime: 1.6,        // trọng tài chỉ người phạm lỗi, điểm đổi trên bảng
 };

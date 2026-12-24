@@ -55,6 +55,8 @@ export class Engine {
     this._raf = 0;
     this._elapsed = 0;
     this.fps = 60;
+    this.cap = 120;                       // người chơi chọn 30, 60 hoặc 120 (theo màn hình)
+    this._last = 0;
 
     this.setQuality('auto');
 
@@ -93,7 +95,7 @@ export class Engine {
     const w = this._watch;
     if (this.quality !== 'auto' || w.off || document.hidden || raw > 0.25) return;
     w.t += raw; w.n++;
-    if (raw > 1 / 52) w.slow++;
+    if (raw > (this.cap === 30 ? 1 / 26 : 1 / 52)) w.slow++;
     if (w.t < 1) return;
     const avg = w.t / w.n, bad = w.slow > w.n / 8;
     w.t = w.n = w.slow = 0;
@@ -147,6 +149,8 @@ export class Engine {
     const loop = (now) => {
       if (!this._running) return;
       this._raf = requestAnimationFrame(loop);
+      if (now - this._last < 1000 / this.cap - 6) return; // màn hình nhanh hơn hẳn mức đã chọn thì bỏ bớt khung; dư 6 ms để màn 90 Hz không tụt còn 45
+      this._last = now;
       this.timer.update(now); // giờ của màn hình, đều hơn giờ lúc code chạy tới đây
       // clamp dt để không nhảy vị trí khi tab bị ẩn
       const raw = this.timer.getDelta();

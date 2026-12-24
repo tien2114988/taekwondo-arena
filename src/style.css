@@ -208,6 +208,8 @@ button.card { cursor: pointer; } .card.empty { background: rgba(255, 255, 255, 0
 @keyframes bump { 0%, 35% { background: #fff; color: #0a0f1c; } }
 .sb-mid { display: grid; align-content: center; justify-items: center; gap: 2px; width: var(--mid); background: #090d1c; } .sb-mid small { color: var(--muted); font: 700 calc(var(--h) * 0.25)/1 var(--cond); }
 .sb-mid b { font-size: calc(var(--h) * 0.56); font-weight: 800; font-variant-numeric: tabular-nums; } .sb-mid b.stopped { color: var(--gold); } .sb-mid b.last { color: #ff6a6a; }
+.sb-gas { position: absolute; left: 0; right: var(--pts); bottom: 0; height: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.14); border-radius: 0 0 0 8px; } .hong .sb-gas { left: var(--pts); right: 0; border-radius: 0 0 8px 0; }
+.sb-gas u { display: block; height: 100%; background: #4fd18b; transform-origin: right; transition: transform 0.12s linear; } .hong .sb-gas u { transform-origin: left; } .sb-gas u.low { background: var(--gold); } .sb-gas u.out { background: #ff5a4a; }
 .sb-tag { position: absolute; top: calc(100% + 5px); right: 0; padding: 4px 10px; border-radius: 6px; background: rgba(9, 13, 28, 0.86); font-size: calc(var(--h) * 0.29); white-space: nowrap; opacity: 0; transform: translateY(-6px); transition: 0.18s; } .hong .sb-tag { right: auto; left: 0; } .sb-tag.show { opacity: 1; transform: none; }
 
 /* bảng tên lúc vào sân */

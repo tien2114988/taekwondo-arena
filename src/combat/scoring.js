@@ -9,10 +9,10 @@ export { RULES, POINTS };
 
 /** Điểm của một cú trúng; 0 nghĩa là không được công điểm. */
 export function scoreFor({ kind, zone, spin = false }) {
-  if (kind === 'punch') return zone === 'body' ? POINTS.punch_body : POINTS.punch_head;
-  if (spin) return zone === 'head' ? POINTS.spin_head : POINTS.spin_body;
-  return zone === 'head' ? POINTS.kick_head : POINTS.kick_body;
+  return POINTS[typeOf({ kind, zone, spin })];
 }
+/** Loại đòn, cũng là loại "ngấm đòn": cùng cách đánh vào cùng chỗ. */
+export const typeOf = ({ kind, zone, spin }) => `${kind === 'punch' ? 'punch' : spin ? 'spin' : 'kick'}_${zone}`;
 
 const both = (f) => ({ chung: f(), hong: f() });
 
@@ -25,7 +25,6 @@ export function createRound(index) {
     finished: false,
     scores: both(() => 0),
     gamjeom: both(() => 0),
-    downs: both(() => 0),  // số lần bị đá ngã phải đếm
     tech: both(() => ({ spin: 0, head: 0, body: 0, punch: 0, hits: 0, attacks: 0, n: { spin: 0, head: 0, body: 0, punch: 0 } })),
     winner: null,
     reason: null,
@@ -50,6 +49,8 @@ export function createMatch(late = false) {
     passive: both(() => 0),  // giây chưa ra đòn của từng người
     still: 0,                // giây cả hai cùng không ra đòn
     stats: both(createStats),
+    downs: both(() => 0),    // số lần bị đếm trong trận
+    hurt: both(() => ({})),  // đã ngấm mấy cú mỗi loại
     ko: null,                // bên bị knock-out
   };
 }
@@ -148,12 +149,28 @@ export function endRound(match, rng) {
     return 'over';
   }
   match.round += 1;
+  for (const s of ['chung', 'hong']) recover(match, s);
   match.current = createRound(match.round);
   match.phase = 'rest';
   match.passive = both(() => 0);
   match.still = 0;
   return 'continue';
 }
+
+/** Mức mệt theo giờ thi đấu, từ đầu hiệp 1 tới hết hiệp 3. */
+function fatigue(match) {
+  const [a, b] = RULES.fatigue, d = RULES.roundDuration;
+  return a + (b - a) * Math.min(1, ((match.round - 1) * d + d - match.current.time) / (3 * d));
+}
+/** Khả năng cú này làm `side` ngã phải đếm: đòn nặng thì cao, trúng nhiều cú cùng loại thì cao dần, càng về cuối trận càng cao. */
+export function downChance(match, side, move) {
+  const d = RULES.down[typeOf(move)];
+  return d ? (d[0] + d[2] * Math.max(0, (match.hurt[side][typeOf(move)] || 0) + 1 - d[1])) * fatigue(match) : 0;
+}
+/** Khả năng cú làm ngã này là knock-out; hai lần đếm đầu luôn đứng dậy được. */
+export const koChance = (match, side, move) => (match.downs[side] < RULES.koFrom - 1 ? 0 : RULES.down[typeOf(move)][3] * fatigue(match));
+export function hurt(match, side, move) { const h = match.hurt[side], k = typeOf(move); h[k] = (h[k] || 0) + 1; }
+export function recover(match, side) { const h = match.hurt[side]; for (const k in h) h[k] = Math.floor(h[k] * RULES.recover); }
 
 /** Knock-out: thua cả trận ngay, tỉ số đang thế nào cũng mặc. */
 export function knockOut(match, loser) {

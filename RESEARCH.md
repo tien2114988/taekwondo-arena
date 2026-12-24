@@ -33,7 +33,12 @@ Nguồn chính thức: `https://www.worldtaekwondo.org/upload/files/2026/05/9c7b
 - **Thắng sớm 20 điểm chênh lệch: chỉ khi kết thúc hiệp 2, hoặc bất kỳ lúc nào trong hiệp 3** (không áp dụng bán kết/chung kết senior theo quy định giải). ← *PROMPT nói "chênh 20" không rõ thời điểm → cập nhật.*
 - **10 gam-jeom → thua bằng quyết định trừng phạt (PUN).**
 - RSC: bị knock-down không đứng dậy được, từ chối thi đấu 3 lần, bác sĩ yêu cầu dừng.
-  Trong game: một người ngã phải đếm từ lần thứ 3 trong cùng một hiệp trở đi thì 50% bị knock-out (`koFrom`, `koChance`); lái mặt, 360 mặt trúng có điểm thì 60% ngã (`downChance`), số ngẫu nhiên do máy chủ phát nên hai máy ra cùng kết quả.
+  Trong game: bị đếm từ lần thứ 3 trong trận trở đi thì có thể knock-out; khả năng theo loại đòn, số cú đã trúng và giờ thi đấu, xem §1.9 và `RULES.down`. Số ngẫu nhiên do máy chủ phát nên hai máy ra cùng kết quả.
+
+### 1.9 Đòn nào dễ làm ngã (số liệu nghiên cứu)
+- Gia tốc đầu khi bị đá, đo trên hình nộm Hybrid II (Fife 2013, dẫn lại ở [UBC FIB book](https://wiki.ubc.ca/Documentation:FIB_book/Taekwondo_Head_Impact)): vòng cầu 130 g, lái nhảy xoay 99 g, tuýt nhảy 84 g, chẻ ép 55 g, chẻ chân trước 34 g. Ngưỡng dễ chấn động khoảng 85 g.
+- Tần suất chấn động rất khác nhau theo trình độ: giải thế giới 1999 khoảng 8 / 1.000 lượt đấu trên 365 cú trúng đầu (≈2% số cú); sinh viên 35 / 175 cú (20%); trẻ nam 41 / 134 (31%).
+- Không tìm được số liệu riêng về tỉ lệ bị đếm, tỉ lệ knock-out theo từng đòn hay theo hiệp. Vì vậy cú đầu vào mặt để 2% (theo giải thế giới); đòn xoay vào mặt cao hơn vì điểm cao hơn, phần cộng dồn và độ mệt là quy ước của game rồi cân bằng máy đấu máy.
 
 **Chạm mà không có điểm** (quy ước của game, làm theo cách giáp điện tử cần cả bàn chân ép vào vùng hợp lệ; `Combat.off`, `CFG.full`): đá thân mà chỉ sượt mũi chân hoặc đứng gần quá, chân không nằm trọn trên giáp. Không có yếu tố may rủi; đá vào giáp lưng vẫn có điểm; đá mặt chạm là có điểm.
 Đo bằng máy đấu máy, hiệp 90 giây: mức Vừa khoảng 28 điểm mỗi bên, mức Khó khoảng 34 (bản đầu tiên cao nhất 179 điểm cả hai bên).

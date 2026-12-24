@@ -47,7 +47,9 @@ export class Menu {
         <p><b>Luật ${RULES.passiveLimit} giây:</b> ai ${RULES.passiveLimit} giây không ra đòn thì bị phạt 1 gam-jeom, màn hình đếm ngược trước 3 giây. Cả hai đứng im ${RULES.stillWarn} giây thì trọng tài hô "Gong-gyeok" (tấn công), thêm ${RULES.stillLimit} giây nữa thì phạt người lùi, hoặc cả hai. Đẩy không tính là ra đòn.</p>
         <p>Các lỗi khác bị dừng trận và phạt gam-jeom: chân ra ngoài vạch; ngã (trừ khi vừa ăn điểm đòn xoay); lùi né 3 nhịp liền không ra đòn (lùi để né một cú đá thật thì không tính); nhấc chân doạ ${RULES.feintLimit} lần; đẩy đối thủ ra vạch; đẩy lúc đối thủ đang đá; đẩy liên tục không tách ra. Áp sát ${RULES.clinchTime} giây mà không ai đánh thì trọng tài tách hai người, không phạt.</p>
         <p>Mỗi gam-jeom cho đối thủ 1 điểm. Trong ${RULES.lastSeconds} giây cuối hiệp, lỗi ra vạch, ngã và né tránh cho đối thủ ${RULES.lastSecondsPoints} điểm. Đủ ${RULES.maxGamJeom} gam-jeom trong một hiệp thì thua hiệp đó.</p>
-        <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. Lái hoặc xoay 360 trúng mặt có thể làm đối thủ ngã, trọng tài dừng giờ và đếm tới 8. Bị đếm lần thứ ${RULES.koFrom} trong cùng một hiệp trở đi thì có thể bất tỉnh: thua knock-out luôn cả trận.</p>
+        <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. </p>
+        <p><b>Bị đếm và knock-out:</b> đòn nào trúng cũng có thể làm ngã, trọng tài dừng giờ và đếm tới 8. Đòn điểm càng cao càng dễ ngã; trúng nhiều cú cùng loại (từ cú thứ 5 với đá giáp, thứ 3 với đá mặt và đòn xoay) và càng về cuối trận càng dễ. Nghỉ giữa hiệp thì hồi một nửa. Bị đếm lần thứ ${RULES.koFrom} trong trận trở đi thì có thể bất tỉnh: thua knock-out luôn.</p>
+        <p><b>Thể lực:</b> thanh nhỏ dưới tên. Mỗi cú đá tốn một ít, đòn xoay tốn gấp đôi. Dưới một nửa thì đá và đi chậm dần; đứng lại thở vài giây là hồi.</p>
         <h3>Giải đấu</h3><p>Mỗi giải có hệ số G, vô địch được G × 10 điểm: ${kbd('G1')} Vietnam Open, SEA Games; ${kbd('G2')} Korea Open; ${kbd('G4')} châu Á, ASIAD; ${kbd('G6')} Grand Prix; ${kbd('G10')} Grand Prix Final; ${kbd('G20')} Olympic. Điểm mùa trước còn một nửa, mùa trước nữa thì hết.</p><p>Vào tứ kết Đại hội toàn quốc thì lên đội tuyển dự SEA Games, châu Á. Vào tứ kết châu Á thì dự ASIAD. Olympic lấy top 5 thế giới, nhất bảng Grand Slam và người qua vòng loại.</p>
         <p>Top 5 thế giới vào thẳng Olympic, còn lại đánh vòng loại châu lục. Ở Olympic, ai thua người vào chung kết thì được đấu vớt tranh huy chương đồng. Bỏ trận giữa chừng là thua.</p>
         <h3>Giải của nhóm bạn</h3><p>Phòng → Tạo giải, gửi mã cho bạn bè: 3–16 người đánh loại trực tiếp, hoặc 3–8 người đánh vòng tròn (thắng 3 điểm, bằng điểm thì xét đối đầu rồi hiệu số hiệp). Ô trên của cặp đấu mặc giáp xanh, ô dưới giáp đỏ.</p><p>Tới lượt mà 3 phút không vào sân, hoặc đối thủ đã sẵn sàng mà bạn để quá 1 phút, thì bị xử thua. Rời giải là thua các trận còn lại.</p>
@@ -57,6 +59,7 @@ export class Menu {
         <span>Nhạc nền</span><div>${range('music', 0, 100, '%')}</div>
         <span>Mỗi hiệp</span>${seg('roundSeconds', [[60, '60 giây'], [90, '90 giây'], [120, '2 phút']])}
         <span>Đồ hoạ</span>${seg('quality', [['auto', 'Tự động'], ['low', 'Thấp'], ['medium', 'Vừa'], ['high', 'Cao']])}
+        <span>Khung hình/giây</span>${seg('fps', [[30, '30'], [60, '60'], [120, 'Tối đa']])}
         <span>Điều khiển cảm ứng</span>${seg('touchMode', [['buttons', 'Nút'], ['swipe', 'Vuốt']])}
         <span>Cỡ nút</span><div>${range('btnSize', 64, 92, 'px')}</div>
         <span>Độ rõ nút</span><div>${range('btnOpacity', 20, 100, '%')}</div>
