@@ -49,7 +49,6 @@ npm test
 npm run build && npm run preview
 npx wrangler dev -c server/wrangler.toml    # máy chủ đấu online, cổng 5190
 node --experimental-websocket server/try.mjs # thử máy chủ
-npx wrangler deploy -c server/wrangler.toml  # đưa máy chủ lên; địa chỉ của nó nằm trong .env.production
 ```
 
 Trang game và máy chủ là hai Worker riêng trên Cloudflare, nối với repo này qua Workers Builds, đẩy lên `master` là tự cập nhật:
@@ -59,7 +58,7 @@ Trang game và máy chủ là hai Worker riêng trên Cloudflare, nối với re
 | `taekwondo-tournament` (trang) | `/` | `npm test && npm run build` | `npx wrangler deploy` | mọi file |
 | `taekwondo-arena` (máy chủ) | `/server` | không có | `npx wrangler deploy` | `server/*` |
 
-GitHub Pages chỉ còn trang chuyển hướng cho link cũ (`.github/pages`).
+Địa chỉ máy chủ nằm trong `.env.production`. GitHub Pages chỉ còn trang chuyển hướng cho link cũ (`.github/pages`).
 
 ## Cấu trúc
 

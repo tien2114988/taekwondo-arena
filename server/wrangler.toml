@@ -1,3 +1,4 @@
+# Máy chủ đấu online. Đẩy lên master mà có đổi trong server/ thì Cloudflare tự cập nhật (trận đang đấu lúc đó có thể bị ngắt).
 name = "taekwondo-arena"
 main = "worker.js"
 compatibility_date = "2026-05-01"
