@@ -24,7 +24,7 @@ export const CFG = {
   minGap: 0.75,           // hai người không áp sát hơn mức này
   startGap: 2.4,          // khoảng cách khi vào hiệp
   foot: 0.3,              // mỗi bàn chân cách tâm người bao xa theo hướng nhìn → xét chạm vạch
-  markSpeed: 2.2,         // đi về vị trí khi trọng tài dừng trận (m/s)
+  markSpeed: 1.5,         // đi bộ về vị trí khi trọng tài dừng trận (m/s)
 
   // --- né & phản đòn ---
   perfectWindow: 0.16,    // bắt đầu lùi trong khoảng này trước khi đòn chạm = NÉ HOÀN HẢO
@@ -82,7 +82,9 @@ export const RULES = {
   recover: 0.5,           // nghỉ giữa hiệp, hoặc vừa được đếm xong: các đòn đã ngấm còn lại một nửa
   koFrom: 3,              // bị đếm lần thứ 3 trong trận trở đi thì có thể knock-out (số cuối ở `down`): thua luôn cả trận
   kalyeoTime: 0.7,        // hô "Kal-yeo" rồi mới ra hiệu phạt
-  signalTime: 1.6,        // trọng tài chỉ người phạm lỗi, điểm đổi trên bảng
+  signalTime: 2.1,        // trọng tài chỉ người phạm, diễn lỗi, giơ tay hô "Gam-jeom"; điểm đổi trên bảng
+  resumeIn: 1.8,          // đấu tiếp ở gần chỗ cũ, tâm hai người cách giữa sân tối đa bấy nhiêu: người ra vạch đứng lại vào trong chừng 1 m
+  slip: 0.5,              // đá xoay hụt lúc đã mệt thì có thể tự ngã (nhân với độ mệt 0..1) → gam-jeom
 };
 
 export const POINTS = { punch_body: 1, punch_head: 0, kick_body: 2, kick_head: 3, spin_body: 4, spin_head: 6 };

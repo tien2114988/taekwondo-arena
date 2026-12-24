@@ -122,6 +122,21 @@ describe('trọng tài dừng trận', () => {
     expect(b.m.current.time).toBeLessThan(t);
     expect(b.chung.outside).toBe(false);
   });
+  it('phạt ra vạch xong thì đấu tiếp gần chỗ cũ: cách tâm đúng 1 m trong vạch, không về giữa sân', () => {
+    const b = bout(1.6);
+    b.chung.x = -3.2; b.hong.x = -1.4;
+    b.run(0.3, BACK).run(4);
+    expect(b.events.find((e) => e.type === 'gamjeom').foul).toBe('line');
+    expect(b.m.current.running).toBe(true);
+    expect((b.chung.x + b.hong.x) / 2).toBeLessThan(-1);
+    expect(b.chung.outside || b.hong.outside).toBe(false);
+  });
+  it('kiệt sức mà đá xoay hụt thì mất đà ngã và bị gam-jeom; còn sức thì không', () => {
+    const go = (gas) => { const b = bout(3.4); b.combat.rng = () => 0; b.chung.gas = gas; return b.run(1.5, { attack: 'lai' }).run(1.5); };
+    const tired = go(0), fresh = go(1);
+    expect(tired.events.find((e) => e.type === 'gamjeom')).toMatchObject({ side: 'chung', foul: 'fall' });
+    expect(fresh.count('gamjeom')).toBe(0);
+  });
   it('đi vòng ra khỏi vạch bên hông cũng bị phạt', () => {
     const b = place(bout(1.6), 1.6, 0, 0, -3.8).run(0.4, { side: 1 }).run(1);
     expect(b.m.current.gamjeom.chung).toBe(1);

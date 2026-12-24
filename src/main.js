@@ -12,7 +12,7 @@ import { isTouchDevice, isPortraitTouch } from './input/index.js';
 import { AIController, AI_PRESETS, presetFor } from './ai/aiController.js';
 import { Training } from './ai/training.js';
 import { AssetStore } from './fighters/assetStore.js';
-import { Fighter } from './fighters/fighter.js';
+import { Fighter, THUD } from './fighters/fighter.js';
 import { FACES, isWoman, look, mine } from './fighters/looks.js';
 import { NO_INTENT, STEP } from './fighters/fighterCore.js';
 import { CFG, RULES } from './combat/config.js';
@@ -82,7 +82,7 @@ async function boot() {
     else if (e.type === 'shijak' || e.type === 'kyesok') { referee.signal('shijak'); if (e.type === 'shijak') arena.cheer(0.8); if (mode.type === 'ai') bot().reset(); if (mode.type === 'demo') { ai.reset(); demo.reset(); } } // reset đặt lại tốc độ đòn của võ sĩ đó
     else if (e.type === 'kalyeo') referee.signal('kalyeo');
     else if (e.type === 'gonggyeok') referee.signal('gonggyeok');
-    else if (e.type === 'gamjeom') referee.signal(e.side);
+    else if (e.type === 'gamjeom') referee.signal(e.side, e.foul);
     else if (e.type === 'ko') {
       referee.signal('ko');
       touch.show(false);
@@ -288,6 +288,7 @@ async function boot() {
       const lead = combat.match.phase === 'fight' ? Math.min(STEP, net ? net.acc : acc) : 0;
       chung.render(dt, hong, lead);
       hong.render(dt, chung, lead);
+      for (const f of [chung, hong]) { const hit = f.state === 'down' && f.t >= THUD; if (hit && !f.floored) { fx.shake(0.45); sfx.boom(0.3); } f.floored = hit; } // lưng chạm thảm
       if (medics.on) playMedics(dt);
       referee.update(dt, chung, hong, combat.count);
       if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); hud.stamina(combat.f); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; const [ev, st] = mode.career?.board ?? ['TAEKWONDO']; arena.score([ev, `${st ? st + ' · ' : ''}HIỆP ${r.index}`]); }

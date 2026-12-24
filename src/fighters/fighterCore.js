@@ -334,7 +334,9 @@ export class FighterCore {
 
   /** Trọng tài dừng trận: bỏ đòn đang bấm, đi về vị trí. */
   toMark(dt) {
-    const dx = this.mark.x - this.x, dz = this.mark.z - this.z, d = len(dx, dz), k = Math.min(1, (CFG.markSpeed * dt) / (d || 1));
+    const dx = this.mark.x - this.x, dz = this.mark.z - this.z, d = len(dx, dz);
+    this.va = d ? Math.min(this.va + 5 * dt, CFG.markSpeed, d * 4 + 0.1) : 0; // lấy đà rồi hãm lại như đi bộ
+    const k = Math.min(1, (this.va * dt) / (d || 1));
     this.x += dx * k;
     this.z += dz * k;
   }

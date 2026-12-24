@@ -2,17 +2,20 @@ import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { FighterCore, STEP } from './fighterCore.js';
 import { Rig } from './rig.js';
-import { CFG, MOVES } from '../combat/config.js';
+import { CFG, MOVES, reachOf } from '../combat/config.js';
 import { STANCE, LIMP, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex, live } from './poses.js';
 import { Feet, SLACK } from './feet.js';
 import { dress, dressSkin, keepOnly, swapHead } from './surface.js';
 
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 const KEYS = Object.fromEntries(Object.values(MOVES).map((m) => [m.id, buildKeys(m)]));
 const HEEL = /^(dap|tuyt|che)/; // chạm bằng gót hoặc lòng bàn chân
 const COLOR = { chung: 0x1f5fe0, hong: 0xd8203a };
-const FALL = 0.6; // giây từ lúc trúng đòn tới lúc lưng chạm sàn
-const CLIP = { down: ['knocked_down', CFG.downTime], getup: ['getting_up', CFG.getupTime], win: ['victory', 0], lose: ['defeated', 0] };
+// [clip, từ giây, tới giây, tốc độ]: ngã ngửa thì dừng lúc lưng nằm hẳn trên thảm (phần sau của clip lật úp), chống tay ngồi dậy, rồi đứng lên
+const CLIP = { down: ['knocked_down', 0.38, 1.47, 1.35], sit: ['getting_up', 0, 0, 0], getup: ['getting_up', 0, 1.85, 1.85 / CFG.getupTime], win: ['victory'], lose: ['defeated'] };
+export const THUD = 0.56;       // giây từ lúc trúng đòn tới lúc lưng chạm sàn
+const SIT = 0.95, LAID = 0.82; // lúc chống tay ngồi dậy; lúc người bất tỉnh bắt đầu buông lỏng tay chân
+const LIE = new THREE.Vector3(0, 0.13, 0.95); // dáng LIMP dựng đứng, ngả ra nằm ngửa mà hông vẫn ở đúng chỗ
 
 /** Phần nhìn của võ sĩ: đọc FighterCore → dáng IK (hoặc clip Mixamo khi ngã / ăn mừng). */
 export class Fighter extends FighterCore {
@@ -68,6 +71,7 @@ export class Fighter extends FighterCore {
     this.yaw = Math.atan2(this.fx, this.fz);
     this.path = [0, 0];               // quãng đã đi theo hướng nhìn / sang trái, cho vải đuổi theo
     this.walked = 0;
+    this.strolling = false;
     this.width = 0; this.widthAt = 0;
     this.feet.reset();
     this.cloth = null;
@@ -146,11 +150,11 @@ export class Fighter extends FighterCore {
 
   /** Dáng mong muốn lúc này. */
   wanted(oppGap, opp) {
-    if (this.out) return LIMP.slice();
+    if (this.out) return STANCE.slice();
     if (this.state === 'attack') {
       const m = this.move, k = KEYS[m.id], ph = this.phase, st = this.startup, a = st + m.active;
       const t = ph === 'startup' ? (this.t / st) * k.S0 : ph === 'active' ? k.S0 + this.t - st : k.S1 + ((this.t - a) / this.recovery) * (k.T - k.S1);
-      const p = sampleMove(k, t), i = strikeIndex(m) + 2, near = Math.max(0.35, oppGap - CFG.hurt[m.zone].r + 0.04 - (HEEL.test(m.id) ? 0.13 : 0)); // đạp bằng gót: cổ chân nằm sau lòng bàn chân
+      const p = sampleMove(k, t), i = strikeIndex(m) + 2, near = Math.max(0.35, oppGap - CFG.hurt[m.zone].r + 0.04 - (HEEL.test(m.id) ? 0.13 : 0) - (opp.state === 'block' ? 0.1 : 0)); // đạp bằng gót: cổ chân nằm sau lòng bàn chân
       // bàn chân dừng ở mặt giáp, và chỉ tới đó đúng lúc chạm dù đối thủ đứng gần
       const u = Math.min(1, Math.max(0, (t / k.S0 - 0.4) / 0.6)), stop = near - 0.42 * (1 - u * u * (3 - 2 * u));
       if (p[i] > stop) { const d = (stop - p[i]) * Math.min(1, u * 5); p[i] += d; if (m.kind === 'kick') p[2] += Math.max(-0.2, d * u); } // hông lùi theo, chân đá vẫn duỗi thẳng
@@ -158,8 +162,9 @@ export class Fighter extends FighterCore {
     }
     if (this.state === 'act') return actPose(this.act, this);
     if (this.state === 'hit') return hitPose(this.hurtZone, Math.min(1, this.t / this.stun));
+    if (this.strolling) return actPose('walk', this);
     const t = this.clock + this.beatOff * 3.1, p = idlePose(t);
-    if (this.state === 'block') return lerpPose(BLOCK, p, 0.12);
+    if (this.state === 'block') return this.guard(lerpPose(BLOCK, p, 0.12), oppGap, opp);
     if (oppGap < 1.25 && opp.canBeHit) return lerpPose(p, CLINCH, THREE.MathUtils.smoothstep(1.25 - oppGap, 0, 0.35));
     // thỉnh thoảng thu/mở thế chân như đang dò cự ly
     if (this.clock > this.widthAt) { this.widthAt = this.clock + 0.7 + Math.random() * 1.1; this.width = Math.random() * 0.2 - 0.12; }
@@ -170,15 +175,29 @@ export class Fighter extends FighterCore {
     return p;
   }
 
+  /** Đỡ: đưa cẳng tay ra đón đúng chỗ bàn chân sẽ tới; đòn đi thẳng vào giữa thì bắt chéo hai tay. */
+  guard(p, gap, opp) {
+    const m = opp.move, s = this.mir ? -1 : 1;
+    if (!m || m.kind === 'push' || !this.rig.chest || gap > reachOf(m) + 0.35) return p;
+    const after = opp.t - opp.startup - m.active, u = after < 0 ? THREE.MathUtils.smoothstep(opp.t / opp.startup, 0.3, 0.8) : 1 - THREE.MathUtils.smoothstep(after, 0.1, 0.35);
+    const x = -sampleMove(KEYS[m.id], KEYS[m.id].S0)[strikeIndex(m) === 33 ? 0 : strikeIndex(m)] * (opp.mir ? -1 : 1) * s, head = m.zone === 'head', mid = Math.abs(x) < 0.05;
+    for (const [i, e] of [[27, 1], [30, -1]]) {
+      if (!mid && e * x < 0) continue; // chỉ tay cùng bên với chân đang tới
+      this.rig.hand(_v.set((mid ? -e * 0.07 : x + e * 0.05) * s, m.y + (head ? 0.1 : mid ? 0.02 : -0.13), mid ? 0.3 + e * 0.03 : 0.26));
+      [_v.x * s, _v.y, _v.z, e * 0.8, head ? -0.6 : mid ? -0.3 : 0.4, mid ? 0.1 : -0.3].forEach((v, d) => { const j = d < 3 ? i + d : i + 6 + d; p[j] += (v - p[j]) * u; });
+    }
+    return p;
+  }
+
   /** Chuyển động tác mà giữ nguyên vị trí và vận tốc khớp: độ lệch so với dáng mới tắt dần như lò xo. */
   blend(want, dt) {
-    const src = this.state + (this.state === 'attack' ? this.attackNo : this.state === 'hit' ? this.hits : this.state === 'act' ? this.act : 0);
+    const src = this.strolling ? 'stroll' : this.state + (this.state === 'attack' ? this.attackNo : this.state === 'hit' ? this.hits : this.state === 'act' ? this.act : 0);
     if (src !== this.src) {
       this.src = src;
       const turn = Math.round((this.pose[3] - want[3]) / (Math.PI * 2)) * Math.PI * 2;
       for (let i = 0; i < want.length; i++) { this.off[i] = this.pose[i] - (i === 3 || i === 6 ? turn : 0) - want[i]; this.offV[i] = this.vel[i]; }
       this.pose[3] -= turn; this.pose[6] -= turn;
-      this.half = this.state === 'hit' ? 0.035 : this.state === 'attack' ? 0.05 : this.out ? 0.12 : this.state === 'act' ? 0.16 : 0.075;
+      this.half = this.state === 'hit' ? 0.035 : this.state === 'attack' ? 0.05 : this.out || this.mark ? 0.12 : this.state === 'act' ? 0.16 : 0.075;
       // chân đang giơ cao thì hạ xuống từ từ, không rơi phịch
       this.halfLeg = Math.max(this.half, Math.max(this.pose[10], this.pose[19]) > 0.5 ? 0.09 : 0.05);
     }
@@ -239,42 +258,49 @@ export class Fighter extends FighterCore {
       const mx = this.vx - x0, mz = this.vz - z0;
       this.path[0] += mx * this.fx + mz * this.fz; this.path[1] += mx * this.fz - mz * this.fx;
       this.walked += Math.hypot(mx, mz);
-      const turn = Math.atan2(this.fx, this.fz) - this.yaw;
-      this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-22 * dt));
+      // trọng tài dừng trận: quay người đi bộ về chỗ, gần tới mới quay lại nhìn đối thủ
+      const gx = this.mark ? this.mark.x - this.x : 0, gz = this.mark ? this.mark.z - this.z : 0, far = Math.hypot(gx, gz);
+      this.strolling = this.state === 'idle' && far > (this.strolling ? 0.3 : 0.6);
+      const turn = (this.strolling ? Math.atan2(gx, gz) : Math.atan2(this.fx, this.fz)) - this.yaw;
+      this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp((this.mark ? -7 : -22) * dt));
     }
     { const u = this.clock % 3.7 - (this.side === 'hong' ? 1.3 : 0.4); const k = u > 0 && u < 0.18 ? Math.sin((Math.PI * u) / 0.18) : +this.out; for (const m of this.lids) m.morphTargetInfluences[0] = k; }
     this.blend(this.wanted(this.gapTo(opp), opp), dt);
     this.swing(dt);
 
-    const clip = !this.out && CLIP[this.state];
-    if (clip && this.playing !== this.state) {
+    const key = this.state === 'down' && !this.out && this.t > SIT ? 'sit' : this.state, clip = CLIP[key];
+    if (clip && this.playing !== key) {
       const a = this.actions[clip[0]];
       const prev = CLIP[this.playing] && this.actions[CLIP[this.playing][0]];
-      a.reset().setLoop(clip[1] ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+      if (prev !== a) a.reset();
+      a.time = clip[1] ?? 0;
+      a.setLoop(clip.length > 1 ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
       a.clampWhenFinished = true;
-      a.setEffectiveTimeScale(clip[1] ? a.getClip().duration / clip[1] : 1).play();
-      if (prev && this.clipK > 0.5) prev.crossFadeTo(a, 0.15); else if (prev && prev !== a) prev.stop();
-      this.playing = this.state;
+      a.setEffectiveTimeScale(clip[3] ?? 1).play();
+      if (prev && prev !== a) { if (this.clipK > 0.5) { prev.enabled = true; prev.crossFadeTo(a, key === 'sit' ? 0.55 : 0.15); } else prev.stop(); }
+      this.playing = key;
     } else if (!clip) this.playing = null;
     this.clipK += ((clip ? 1 : 0) - this.clipK) * (1 - Math.exp(-12 * dt));
     if (!clip && this.clipK < 0.01) this.clipK = 0;
 
     this.rig.beforeMixer();
-    if (this.clipK > 0) this.mixer.update(dt);
+    if (this.clipK > 0) {
+      this.mixer.update(dt);
+      if (clip?.length > 1) { const a = this.actions[clip[0]]; if (a.time > clip[2]) { a.time = clip[2]; a.setEffectiveTimeScale(0); } }
+    }
     this.rig.afterMixer();
-    const shown = this.pose.slice();
+    const limp = this.out ? THREE.MathUtils.smoothstep(this.t, LAID, LAID + 0.75) : 0, lie = this.out && this.t > LAID;
+    if (lie) { const h = this.rig.bones.Hips; h.quaternion.premultiply(_q); h.position.sub(LIE).applyQuaternion(_q); } // clip dựng theo người đứng, LIMP dựng theo người nằm
+    const shown = lie ? LIMP.slice() : this.pose.slice();
     this.feet.slack = this.state === 'act' ? 0.015 : SLACK; // đứng nghiêm thì chân phải khép đúng chỗ
-    if (this.clipK > 0 || this.out || (this.state === 'act' && this.act === 'walk')) this.feet.reset(); else this.feet.update(shown, { x: this.vx, z: this.vz, yaw: this.yaw }, this.mir, dt);
-    this.rig.apply(shown, this.mir, 1 - this.clipK);
+    if (this.clipK > 0 || this.out || this.strolling || (this.state === 'act' && this.act === 'walk')) this.feet.reset(); else this.feet.update(shown, { x: this.vx, z: this.vz, yaw: this.yaw }, this.mir, dt);
+    this.rig.apply(shown, this.mir, lie ? limp : 1 - this.clipK);
     if (!this.helmetOn) this.carryHelmet();
 
-    { // bất tỉnh: đổ thẳng ra sau, gáy hướng ra xa đối thủ, nảy nhẹ một cái
-      const u = this.out ? Math.min(1, this.t / FALL) : 0, over = this.t - FALL, up = u < 1 ? u * u : 1 - 0.05 * Math.exp(-over * 9) * Math.abs(Math.sin(over * 14));
-      this.model.rotation.x = -up * Math.PI / 2;
-      this.model.position.y = up * 0.13;
-    }
+    this.model.rotation.x = lie ? -Math.PI / 2 : 0;
+    if (lie) this.model.position.copy(LIE); else this.model.position.set(0, 0, 0);
     this.root.position.set(this.vx, 0, this.vz);
-    this.root.rotation.y = this.yaw;
+    this.root.rotation.set(0, this.yaw, 0);
     if (this.ring.visible) {
       const u = (this.clock / CFG.beat) % 1;
       this.ring.position.set(this.vx, 0.03, this.vz);

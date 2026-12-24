@@ -130,10 +130,10 @@ export class Combat {
   fouls() {
     const bad = [], { chung, hong } = this.f;
     for (const [f, o] of [[chung, hong], [hong, chung]]) {
-      if (f.outside && f.canBeHit) bad.push(f.clock - f.shovedAt < RULES.pushOut ? { side: o.side, reason: 'Đẩy đối thủ ra vạch', minor: true } : { side: f.side, reason: 'Ra khỏi vạch' });
+      if (f.outside && f.canBeHit) bad.push(f.clock - f.shovedAt < RULES.pushOut ? { side: o.side, reason: 'Đẩy đối thủ ra vạch', minor: true, foul: 'push' } : { side: f.side, reason: 'Ra khỏi vạch', foul: 'line' });
       else if (this.training) continue;
       else if (f.evade >= RULES.evadeLimit) bad.push({ side: f.side, reason: 'Lùi né 3 nhịp, không ra đòn' });
-      else if (f.feints >= RULES.feintLimit) bad.push({ side: f.side, reason: `Nhấc chân doạ ${RULES.feintLimit} lần`, minor: true });
+      else if (f.feints >= RULES.feintLimit) bad.push({ side: f.side, reason: `Nhấc chân doạ ${RULES.feintLimit} lần`, minor: true, foul: 'leg' });
     }
     if (bad.length) this.halt(bad);
   }
@@ -148,11 +148,11 @@ export class Combat {
   /* ---------------------------------------------- trọng tài dừng trận */
   /**
    * Kal-yeo: dừng giờ, hai người về vị trí → (nếu có lỗi) trọng tài chỉ người phạm, hô gam-jeom → Kye-sok.
-   * @param {{side:string, reason:string, minor?:boolean}[]} offences minor = không nhân đôi điểm ở 10 giây cuối
+   * @param {{side:string, reason:string, minor?:boolean, foul?:string}[]} offences minor = không nhân đôi điểm ở 10 giây cuối; foul = trọng tài diễn lỗi gì (mặc định: né tránh)
    */
   halt(offences, sub = 'Dừng giờ') {
     const { chung, hong } = this.f, mid = [(chung.x + hong.x) / 2, (chung.z + hong.z) / 2];
-    const k = offences.length ? 0 : Math.min(1, 2 / (len(mid[0], mid[1]) || 1)); // chỉ tách ra thì đấu tiếp gần chỗ cũ
+    const k = Math.min(1, RULES.resumeIn / (len(mid[0], mid[1]) || 1));
     this.match.current.running = false;
     this.halted = { t: 0, offences, said: !offences.length };
     this.clinchT = 0;
@@ -177,7 +177,7 @@ export class Combat {
     h.t += dt;
     if (!h.said && h.t >= RULES.kalyeoTime) {
       h.said = true;
-      if (!this.training) this.penalty(h.offences.filter(() => !m.current.winner).map((o) => awardGamJeom(m, o.side, o.reason, !o.minor)));
+      if (!this.training) this.penalty(h.offences.filter(() => !m.current.winner).map((o) => awardGamJeom(m, o.side, o.reason, !o.minor)), h.offences[0].foul || 'avoid');
     }
     if (h.t < RULES.kalyeoTime + (h.offences.length && !this.training ? RULES.signalTime : 0.2)) return;
     if (m.current.winner) { this.halted = null; this.endRound(); } else this.resume(h.t);
@@ -281,8 +281,8 @@ export class Combat {
     sfx.block();
     this.onEvent({ type: 'push', side: att.side });
     if (this.training) return;
-    if (attacking) this.halt([{ side: att.side, reason: 'Đẩy khi đối thủ đang ra đòn', minor: true }]);
-    else if (att.shoves.length > 1) this.halt([{ side: att.side, reason: 'Đẩy liên tục, không tách ra', minor: true }]);
+    if (attacking) this.halt([{ side: att.side, reason: 'Đẩy khi đối thủ đang ra đòn', minor: true, foul: 'push' }]);
+    else if (att.shoves.length > 1) this.halt([{ side: att.side, reason: 'Đẩy liên tục, không tách ra', minor: true, foul: 'push' }]);
   }
 
   /**
@@ -294,7 +294,7 @@ export class Combat {
     if (out === 'down' && this.rng() < koChance(m, def.side, move)) return this.knockout(def);
     if (m.current.winner) return; // cú này đã kết thúc hiệp, không đếm nữa
     if (out === 'fall' && def.scoredSpin) { this.halt([], 'Ngã sau khi ăn điểm đòn xoay, không phạt'); return; }
-    if (out === 'fall') { this.halt([{ side: def.side, reason: 'Ngã xuống sàn' }]); return; }
+    if (out === 'fall') { this.halt([{ side: def.side, reason: 'Ngã xuống sàn', foul: 'fall' }]); return; }
     m.downs[def.side]++;
     recover(m, def.side);
     this.count = { t: 0, n: 0 };
@@ -343,16 +343,22 @@ export class Combat {
     }
     resetCombo(this.match, att.side);
     this.onEvent({ type: 'whiff', side: att.side, move: att.move, dodged });
+    if (att.move.spin && !this.training && !this.halted && this.rng() < RULES.slip * att.weary) { // mệt mà đá xoay hụt: mất đà, tự ngã
+      att.move = att.queued = att.buffered = null;
+      att.combo = 0;
+      att.to('down');
+      this.halt([{ side: att.side, reason: 'Tự ngã xuống sàn', foul: 'fall' }]);
+    }
   }
 
   /* ---------------------------------------------- phạt & hiệp */
   /** @param {{offender:string, creditedTo:string, points:number, reason:string}[]} list */
-  penalty(list) {
+  penalty(list, foul) {
     if (!list.length) return;
-    const p = list[0], who = list.length > 1 ? 'Cả hai' : NAME[p.offender];
-    this.hud.announce('GAM-JEOM', `${who}: ${p.reason} · ${list.length > 1 ? 'mỗi bên' : NAME[p.creditedTo]} +${p.points}`, RULES.signalTime * 1000);
+    const p = list[0], who = list.length > 1 ? 'Cả hai' : NAME[p.offender], last = list.some((o) => this.match.current.gamjeom[o.offender] === RULES.maxGamJeom - 1);
+    this.hud.announce('GAM-JEOM', `${who}: ${p.reason} · ${list.length > 1 ? 'mỗi bên' : NAME[p.creditedTo]} +${p.points}${last ? ' · thêm 1 lỗi là thua hiệp' : ''}`, RULES.signalTime * 1000);
     sfx.whistle();
-    this.onEvent({ type: 'gamjeom', side: list.length > 1 ? 'both' : p.offender, reason: list[0].reason });
+    this.onEvent({ type: 'gamjeom', side: list.length > 1 ? 'both' : p.offender, reason: list[0].reason, foul });
   }
 
   endRound() {

@@ -5,7 +5,7 @@
 | `src/assets/fighter.glb`, `src/assets/*.webp` (võ sĩ + trọng tài) | Người, da, mắt, mày: MakeHuman qua tiện ích MPFB. Tóc: thẻ sợi tự vẽ bằng code (`scripts/blender/hair.py`). Võ phục: mô phỏng vải trong Blender. Giáp, mũ, đai, găng, tất: tự dựng bằng code. Xương + 4 clip: `raw/mixamo/*.fbx` | `scripts/blender/build.sh` |
 | `src/assets/head_*.glb`, `*_skin.webp`, `*_hair.webp` (10 gương mặt thêm, trình duyệt chỉ tải khi có mặt trong trận), `src/assets/faces/` (ảnh trang chọn) | Như trên; ảnh chọn chụp từ chính nhân vật bằng `tools/portrait.tscn` bên bản Godot | `scripts/blender/build.sh` |
 | `src/assets/arena/` (quốc kỳ treo, hình võ sĩ trên màn hình lớn) | Cờ: ghép từ `assets/flags/flat/` của bản Godot. Võ sĩ: vẽ từ nhân vật của game | – |
-| `src/fighters/motion.json` (thế thủ, đòn, trúng đòn) | 4 bản ghi karate B0367 (`raw/karate/*.c3d`) cho vòng cầu, tuýt, lái, xoay 360, đấm; 3 clip `raw/mixamo/*.fbx` cho thế thủ, trúng đòn | `node scripts/bake-motion.mjs` |
+| `src/fighters/motion.json` (thế thủ, đòn, trúng đòn) | 5 bản ghi karate B0367 (`raw/karate/*.c3d`) cho các đòn đá, đấm; 4 clip `raw/mixamo/*.fbx` cho thế thủ, trúng đòn, tuýt | `node scripts/bake-motion.mjs` |
 | Nhà thi đấu, khán giả | Dựng bằng code trong `src/core/arena.js`, không có file | – |
 | `public/icon.svg`, `icon-180.png` | Đồ lại bóng nhân vật của chính game đang đá cao | – |
 | Âm thanh | Tổng hợp bằng Web Audio trong `src/audio/sfx.js`, không có file | – |
@@ -32,12 +32,12 @@ Video trên YouTube chỉ xem để tham khảo dáng, trang phục; không lấ
 https://springernature.figshare.com/articles/dataset/Multimodal_dataset_of_one_Kyokushin_karate_athlete_B0367_/12925757
 (bài báo: https://doi.org/10.1038/s41597-021-00801-5). Chỉ dùng 4 file `.c3d` (điểm đánh dấu trên người, 200 khung/giây), không dùng video hay hình ảnh của người đó.
 Người ghi là võ sĩ karate, nên cú tuýt được uốn từ cú móc xoay; đạp, chẻ, đẩy và phần xoay lấy đà của 360 dựng tay theo video; tay hạ theo kiểu taekwondo.
-`raw/karate/` (31 MB) không để trong repo; muốn dựng lại thì tải `B0367.zip` và chép 4 file tên như trong `scripts/bake-motion.mjs`.
+`raw/karate/` (31 MB) không để trong repo; muốn dựng lại thì tải `B0367.zip` và chép 5 file tên như trong `scripts/bake-motion.mjs`.
 
 ## Mixamo
 
 Nguồn https://www.mixamo.com (Adobe), tải bằng tài khoản của chủ repo. Trong game dùng xương của `character.fbx`,
-4 clip `knocked_down`, `getting_up`, `victory`, `defeated`, và 3 clip `fighting_idle`, `body_hit`, `head_hit` đã rút vào `motion.json`.
+4 clip `knocked_down`, `getting_up`, `victory`, `defeated`, và 4 clip `fighting_idle`, `body_hit`, `head_hit`, `spinning_back_kick` đã rút vào `motion.json`.
 Theo điều khoản Mixamo như bản ASSETS.md trước đã ghi: miễn phí cho cá nhân và thương mại. Chưa đối chiếu lại việc để file FBX gốc trong repo công khai.
 
 `raw/mixamo/` và `raw/character/` không có trong repo công khai (Mixamo không cho phát tán file gốc). Muốn dựng lại nhân vật thì tự tải clip từ mixamo.com vào đó; chạy và build game không cần.

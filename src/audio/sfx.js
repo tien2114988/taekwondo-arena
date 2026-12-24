@@ -241,6 +241,16 @@ export class Sfx {
     this._noiseHit({ t: t + 0.12, dur: 0.6, type: 'highpass', freq: 5200, gain: 0.05 * k });
   }
 
+  /** Nút sâm panh bật, rồi bọt xì ra. */
+  pop() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this._thump({ t, f0: 620, f1: 140, dur: 0.09, gain: 0.8 });
+    this._noiseHit({ t, dur: 0.05, freq: 1800, gain: 0.5 });
+    for (let i = 0; i < 3; i++) this._noiseHit({ t: t + 0.04 + i * 0.75, dur: 1.1, type: 'highpass', freq: 3200, gain: 0.16 - i * 0.04 });
+  }
+
   /** Trống dồn, to dần trong `secs` giây. */
   roll(secs) {
     const ctx = this.ensure();

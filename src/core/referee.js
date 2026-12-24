@@ -5,12 +5,21 @@ import { dress, dressSkin, keepOnly } from '../fighters/surface.js';
 import { stand, lerpPose } from '../fighters/poses.js';
 
 const L = [0.27, -0.37, 0.08], R = [-0.27, -0.37, 0.08];
+/** Nhấc gối phải lên cao h mét. */
+const knee = (p, h) => { p.splice(18, 9, -0.13, 0.09 + h, 0.18, -0.1, -0.5, 1, -0.2, 0.3, 1); return p; };
 const POSE = {
   idle: stand(L, R, 0, 0.03, 0.17),
   open: stand([0.62, 0.2, 0.18], [-0.62, 0.2, 0.18]),              // "Shijak": dang hai tay…
   close: stand([0.12, 0.12, 0.46], [-0.12, 0.12, 0.46]),           // …rồi khép lại
   break: stand([0.3, -0.2, 0.18], [-0.02, 0.1, 0.62], 0.1, 0.16),  // "Kal-yeo": tay chém xuống giữa
-  left: stand([0.68, 0.24, 0.12], R, 0.15), right: stand(L, [-0.68, 0.24, 0.12], -0.15), // chỉ người bị phạt
+  left: stand([0.5, 0.3, 0.4], R, 0.35), right: stand(L, [-0.5, 0.3, 0.4], -0.35), // chỉ vào trán người bị phạt
+  raise: stand(L, [-0.17, 0.92, 0.04]),                              // giơ thẳng tay phải: "Gam-jeom!"
+  // diễn lại lỗi, mỗi lỗi hai dáng nối nhau
+  line1: stand([0.2, -0.28, 0.42], R, 0.2, 0.14), line2: stand([0.62, -0.22, 0.22], R, 0.35, 0.14),     // vạt tay theo vạch dưới sàn
+  push1: stand([0.16, 0.1, 0.2], [-0.16, 0.1, 0.2]), push2: stand([0.17, 0.12, 0.54], [-0.17, 0.12, 0.54], 0, 0.08), // hai lòng bàn tay đẩy tới
+  avoid1: stand([0.18, 0.02, 0.5], [-0.18, 0.02, 0.5], 0, 0.05), avoid2: stand([0.24, 0.06, 0.18], [-0.24, 0.06, 0.18], 0, -0.06), // hai tay kéo ngược về mình: lùi né
+  fall1: stand([0.24, 0.0, 0.36], [-0.24, 0.0, 0.36]), fall2: stand([0.26, -0.4, 0.34], [-0.26, -0.4, 0.34], 0, 0.22),            // úp hai tay ấn xuống sàn
+  leg1: knee(stand(L, [-0.2, -0.24, 0.3], 0, 0.04), 0.3), leg2: knee(stand(L, [-0.2, -0.14, 0.36], 0, 0.04), 0.55),                // nhấc gối, vỗ vào đùi
   winL: stand([0.42, 0.72, 0.08], R), winR: stand(L, [-0.42, 0.72, 0.08]),               // giơ tay phía người thắng
   cross: stand([-0.1, 0.02, 0.34], [0.1, 0.06, 0.36]),             // bắt chéo tay trước ngực: hết trận
   count: stand(L, [-0.16, 0.24, 0.42], -0.15, 0.2),
@@ -51,6 +60,7 @@ export class Official {
     this.root.rotation.y = at.yaw;
     const q = p.slice(), s = Math.min(1, v), f = 9 + Math.max(0, v - 2.8) * 2, w = Math.sin(this.t * f), sn = Math.sin(at.yaw), cs = Math.cos(at.yaw), side = dx * cs - dz * sn, fwd = dx * sn + dz * cs;
     q[1] += Math.sin(this.t * 2.2) * 0.004;
+    if (this.rig.chest) this.grip?.(q);
     for (const [i, k] of [[9, 1], [18, -1]]) { q[i + 1] += Math.max(0, w * k) * 0.07 * s; const o = Math.cos(this.t * f) * -k * 0.13 * Math.max(s, v / 2); q[i] += o * side; q[i + 2] += o * fwd; }
     this.rig.apply(q, false, 1);
   }
@@ -63,11 +73,12 @@ export class Referee extends Official {
     this.reset();
   }
 
-  /** @param {string} g shijak | kalyeo | gonggyeok | chung | hong | both | winchung | winhong */
-  signal(g) {
+  /** @param {string} g shijak | kalyeo | gonggyeok | chung | hong | both | winchung | winhong  @param {string} foul lỗi gì: line | push | avoid | fall | leg */
+  signal(g, foul = 'avoid') {
+    const act = [[foul + '1', 0.22], [foul + '2', 0.3], [foul + '1', 0.18], [foul + '2', 0.3], ['raise', 0.75]]; // Điều 14: chỉ người → diễn lỗi → giơ tay hô gam-jeom
     this.queue = {
       shijak: [['open', 0.35], ['close', 0.45]], kalyeo: [['break', 0.8]], gonggyeok: [['open', 0.3], ['close', 0.5]], ko: [['open', 0.35], ['cross', 0.35], ['open', 0.35], ['cross', 0.6]],
-      chung: [['right', 1.5]], hong: [['left', 1.5]], both: [['right', 0.8], ['left', 0.8]], winchung: [['winR', 1e9]], winhong: [['winL', 1e9]],
+      chung: [['right', 0.5], ...act], hong: [['left', 0.5], ...act], both: [['right', 0.3], ['left', 0.3], ...act], winchung: [['winR', 1e9]], winhong: [['winL', 1e9]],
     }[g].map((q) => [...q]);
     this.near = /^(kalyeo|chung|hong|both|win)/.test(g); // dừng trận thì bước vào gần
   }

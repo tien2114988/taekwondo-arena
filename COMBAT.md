@@ -131,9 +131,11 @@ Theo thể thức thắng 2 trong 3 hiệp của luật WT 06/2026; thông số 
 | Điểm | Đấm bụng 1, đá bụng 2, đá mặt 3, đòn xoay vào bụng (tuýt, 360) 4, vào mặt (lái, 360) 6. Về 0 khi sang hiệp mới |
 | Chênh 15 điểm | Dừng hiệp, người dẫn thắng hiệp. Từ bán kết trở lên (cả trận tranh huy chương đồng) thì bỏ luật này, đấu hết giờ |
 | Gam-jeom | Đối thủ +1; ra vạch, ngã, né tránh trong 10 giây cuối thì +2. Đủ 5 lần trong hiệp thì thua hiệp |
-| Trình tự phạt | "Kal-yeo" → dừng giờ (`kalyeoTime` 0,7 giây) → trọng tài chỉ người phạm lỗi, bảng điểm mới đổi (`signalTime` 1,6 giây) → về vạch → "Kye-sok" |
+| Trình tự phạt | "Kal-yeo" → dừng giờ (`kalyeoTime` 0,7 giây) → trọng tài chỉ người phạm lỗi, bảng điểm mới đổi (`signalTime` 2,1 giây) → đi bộ về chỗ → "Kye-sok" |
 | Ra vạch | Chân chạm ra ngoài hình bát giác (cạnh cách tâm 4 m), kể cả khi bị đá văng ra |
-| Ngã | Ngã vì bị đạp lúc đang xoay: gam-jeom, trừ khi cú xoay vừa ăn điểm. Ngã vì trúng đòn: đếm, không phạt |
+| Ngã | Ngã vì bị đạp lúc đang xoay: gam-jeom, trừ khi cú xoay vừa ăn điểm. Mệt mà đá xoay hụt thì có thể mất đà tự ngã (tối đa `slip` = 50% lúc cạn sức): gam-jeom. Ngã vì trúng đòn: đếm, không phạt |
+| Trọng tài phạt | Chỉ người phạm lỗi, làm lại động tác lỗi (chỉ vạch, đẩy tay, nhấc gối, chỉ sàn, xua tay), rồi giơ nắm tay (`signalTime`). Lần thứ 4 báo "thêm 1 lỗi là thua hiệp". Luật mới không có hình minh hoạ nên động tác theo thói quen trên sàn |
+| Vào lại sau khi ra vạch | Hai người đi bộ (`markSpeed`) về chỗ cách nhau như cũ, gần nơi vừa dừng, trong vạch khoảng 1 m (`resumeIn`, theo hướng dẫn trọng tài Paris 2024) |
 | Lùi né | Lùi quá `evadeLimit` 1,88 m (nhịp thứ 3) mà không ra đòn. Bước lùi né trúng một cú đá thật thì không tính; đứng lại thì quên dần 0,3 m mỗi giây |
 | Nhấc chân doạ | 4 lần liền (`feintLimit`) không đá thật |
 | Luật 5 giây | Một người 5 giây (`passiveLimit`) không ra đòn: gam-jeom. Cả hai đứng im 3 giây thì "Gong-gyeok", đủ 5 giây thì phạt người lùi hoặc cả hai. Đẩy không tính là ra đòn |

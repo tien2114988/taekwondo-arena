@@ -8,7 +8,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0), SIDE = V(1, 0, 0);
 const HOGU = { a: 0.215, b: 0.178, lo: 1.03, hi: 1.39 }; // khối giáp quanh thân, xem scripts/model.mjs
 const ARM_R = 0.052;
-const _m = new THREE.Matrix4(), _a = V(), _b = V(), _c = V();
+const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _a = V(), _b = V(), _c = V();
 
 /** Quaternion của hệ trục có Y = dir, X ≈ hinge. */
 function basis(dir, hinge) {
@@ -89,6 +89,9 @@ export class Rig {
     return { hinge, q2, c };
   }
 
+  /** Điểm trong hệ võ sĩ → toạ độ bàn tay trong pose (hệ ngực khung vừa rồi). Ghi thẳng vào `v`. */
+  hand(v) { return v.sub(this.p.Spine1).applyQuaternion(_q.copy(this.chest).invert()); }
+
   /** Khoảng cách từ điểm tới mặt giáp (âm = đâm vào giáp). `nor` nhận hướng đẩy ra. */
   hoguDist(pt, nor) {
     const q = V().subVectors(pt, this.hogu.p).applyQuaternion(this.hogu.iq), y = Math.max(HOGU.lo - 1.2 - q.y, q.y - (HOGU.hi - 1.2));
@@ -131,6 +134,7 @@ export class Rig {
     const v = (i) => V(P[i] * s, P[i + 1], P[i + 2]);
     const hipD = facingQ(P[3] * s, P[4], P[5] * s), chD = facingQ(P[6] * s, P[7], P[8] * s);
 
+    this.chest = chD;
     const hips = this.bones.Hips;
     this.p.Hips = v(0);
     { // hông không được cao hơn tầm chân trụ, nếu không chân trụ bị nhấc khỏi sàn
