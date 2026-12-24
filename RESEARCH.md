@@ -35,8 +35,8 @@ Nguồn chính thức: `https://www.worldtaekwondo.org/upload/files/2026/05/9c7b
 - RSC: bị knock-down không đứng dậy được, từ chối thi đấu 3 lần, bác sĩ yêu cầu dừng.
   Trong game: một người ngã phải đếm từ lần thứ 3 trong cùng một hiệp trở đi thì 50% bị knock-out (`koFrom`, `koChance`); lái mặt, 360 mặt trúng có điểm thì 60% ngã (`downChance`), số ngẫu nhiên do máy chủ phát nên hai máy ra cùng kết quả.
 
-**Chạm mà không có điểm** (quy ước của game, làm theo cách giáp điện tử chỉ tính cú đủ lực vào vùng hợp lệ; `Combat.dull`, `RULES.power`, `RULES.tangle`): đá vào lưng, đối thủ đang lùi, chân vướng nhau, vừa bị trúng khi đang đá. Còn lại theo xác suất 20% (đá thường), 25% (phản đòn), 50% (phản đòn sau né hoàn hảo).
-Đo bằng máy đấu máy mức Khó: trước khi đổi trung bình 41 điểm mỗi bên một hiệp, cao nhất 179 điểm cả hai; sau khi đổi khoảng 14 và 47.
+**Chạm mà không có điểm** (quy ước của game, làm theo cách giáp điện tử cần cả bàn chân ép vào vùng hợp lệ; `Combat.off`, `CFG.full`): đá thân mà chỉ sượt mũi chân hoặc đứng gần quá, chân không nằm trọn trên giáp. Không có yếu tố may rủi; đá vào giáp lưng vẫn có điểm; đá mặt chạm là có điểm.
+Đo bằng máy đấu máy, hiệp 90 giây: mức Vừa khoảng 28 điểm mỗi bên, mức Khó khoảng 34 (bản đầu tiên cao nhất 179 điểm cả hai bên).
 
 ### 1.4 Hành vi cấm → gam-jeom (Article 14.4)
 Ra khỏi biên · ngã · **tránh né / trì hoãn trận đấu** · đẩy/úp (grab & push) · nhấc chân chặn · đá vào chân để cản đá đối phương · **đá dưới thắt lưng** · đá lên không trung ≥4 lần · giữ chân nâng trên không >3 giây · **tấn công sau khi trọng tài hô "kal-yeo" (tách)** · **đấm tay vào đầu** · đầu gối/tép · tấn công đối thủ đã ngã · tấn công ở clinch bằng cạnh/dưới bàn chân · không tuân quyết định trọng tài.

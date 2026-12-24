@@ -37,9 +37,11 @@ const createStats = () => ({
   dodges: 0, perfects: 0, counters: 0, combo: 0, maxCombo: 0,
 });
 
-export function createMatch() {
+/** @param {boolean} late bán kết trở lên: không dừng hiệp vì chênh điểm */
+export function createMatch(late = false) {
   return {
     round: 1,
+    late,
     rounds: [],            // các hiệp đã xong
     current: createRound(1),
     phase: 'ready',        // ready | fight | rest | over
@@ -99,13 +101,13 @@ export function resetCombo(match, side) {
 
 const NAME = { chung: 'Chung', hong: 'Hong' };
 
-/** 5 gam-jeom trong hiệp → thua hiệp; chênh 15 điểm → dừng hiệp. */
+/** 5 gam-jeom trong hiệp → thua hiệp; chênh 15 điểm → dừng hiệp, trừ các trận từ bán kết trở lên. */
 export function checkRound(match) {
   const r = match.current;
   if (r.winner) return r.winner;
   for (const s of ['chung', 'hong']) if (r.gamjeom[s] >= RULES.maxGamJeom) return decide(r, opponentOf(s), `${NAME[s]} bị ${RULES.maxGamJeom} gam-jeom`);
   const gap = r.scores.chung - r.scores.hong;
-  if (Math.abs(gap) >= RULES.pointGap) return decide(r, gap > 0 ? 'chung' : 'hong', `Chênh ${RULES.pointGap} điểm`);
+  if (!match.late && Math.abs(gap) >= RULES.pointGap) return decide(r, gap > 0 ? 'chung' : 'hong', `Chênh ${RULES.pointGap} điểm`);
   return null;
 }
 function decide(r, winner, reason) { r.winner = winner; r.reason = reason; return winner; }

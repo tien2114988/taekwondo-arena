@@ -38,6 +38,13 @@ class SkinLight extends PhysicalLightingModel {
     const n = normalViewGeometry.dot(input.lightDirection), w = vec3(0.32, 0.16, 0.1), soft = n.add(w).div(w.add(1)).saturate().sub(normalView.dot(input.lightDirection).saturate()).max(0);
     input.reflectedLight.directDiffuse.addAssign(soft.mul(input.lightColor).mul(diffuseColor.rgb).mul(vec3(1, 0.86, 0.8)).div(Math.PI));
   }
+  /** Bóng trên da ấm lên (máu dưới da) thay vì tím theo sàn, cộng chút sáng từ phía máy quay để hốc mắt, dưới mũi không đen kịt. */
+  indirect(builder) {
+    const { irradiance, reflectedLight } = builder.context, face = normalViewGeometry.z.saturate();
+    irradiance.assign(irradiance.mix(irradiance.dot(vec3(0.3, 0.55, 0.15)).mul(vec3(1.12, 0.98, 0.9)), 0.75));
+    super.indirect(builder);
+    reflectedLight.indirectDiffuse.addAssign(diffuseColor.rgb.mul(vec3(0.3, 0.26, 0.235)).mul(face.mul(0.8).add(0.2)));
+  }
 }
 class Skin extends MeshStandardNodeMaterial {
   static get type() { return 'Skin'; }
@@ -52,6 +59,7 @@ class HairLight extends PhysicalLightingModel {
     reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(lit).div(Math.PI));
     reflectedLight.directSpecular.addAssign(lightColor.mul(lit).mul(lobe(0.12, 90).mul(0.012).add(diffuseColor.rgb.mul(lobe(-0.1, 22)).mul(0.22))));
   }
+  indirect(builder) { super.indirect(builder); builder.context.reflectedLight.indirectDiffuse.addAssign(diffuseColor.rgb.mul(0.3)); }
 }
 class Hair extends MeshStandardNodeMaterial {
   static get type() { return 'Hair'; }
@@ -69,13 +77,16 @@ export function keepOnly(model, names) {
 export function dressSkin(model, store, who) {
   const part = (n) => model.getObjectByName(`${n}_${who}`), skin = part('skin'), eyes = part('eyes'), hair = part('hair');
   skin.material = new Skin({ map: store.tex[who + '_skin'], envMapIntensity: 0.6 });
-  skin.material.normalNode = layered(null, pores, 22, 0.16);
-  skin.material.roughnessNode = texture(pores, uv().mul(22)).w.mul(-0.1).add(0.56).add(diffuseColor.g.smoothstep(0.02, 0.12).oneMinus().mul(0.5)); // chân tóc thì lì, không bóng như da
+  skin.material.normalNode = layered(null, pores, 46, 0.1);
+  skin.material.roughnessNode = texture(pores, uv().mul(46)).w.mul(-0.1).add(0.56).add(diffuseColor.g.smoothstep(0.02, 0.12).oneMinus().mul(0.5)); // chân tóc thì lì, không bóng như da
   // mắt, mày, mi, tóc chung một ảnh; ô chứa nhãn cầu (xem scripts/blender/skin.py) thì ướt bóng
   const fine = (T, opt) => new T({ map: store.tex[who + '_hair'], alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.6, envMapIntensity: 0.5, ...opt });
   eyes.material = fine(MeshStandardNodeMaterial, { transparent: true, alphaTest: 0.03, alphaToCoverage: false }); // mày, mi mềm: vẽ chồng lên da
-  const t = uv();
-  eyes.material.roughnessNode = t.x.greaterThan(0.5).and(t.x.lessThan(0.75)).and(t.y.lessThan(0.5)).select(0.08, 0.6);
+  const t = uv(), ball = t.x.greaterThan(0.5).and(t.x.lessThan(0.75)).and(t.y.lessThan(0.5));
+  // hốc mắt khuất đèn trần: bù sáng cho mắt có hồn, tối dần dưới mi trên, thêm đốm đèn trong tròng
+  const lid = normalViewGeometry.y.smoothstep(0, 0.42).mul(0.75).oneMinus(), glint = normalViewGeometry.dot(vec3(-0.17, 0.2, 0.965)).max(0).pow(900).mul(0.8);
+  eyes.material.emissiveNode = ball.select(texture(store.tex[who + '_hair']).rgb.mul(vec3(0.3, 0.27, 0.23)).mul(lid).add(glint), vec3(0));
+  eyes.material.roughnessNode = ball.select(0.08, 0.6);
   hair.material = fine(Hair, { roughness: 1, envMapIntensity: 0.6, alphaTest: 0.3 });
   hair.castShadow = true;
   for (const m of [skin, eyes, hair]) { m.receiveShadow = true; m.frustumCulled = false; }

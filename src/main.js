@@ -73,7 +73,7 @@ async function boot() {
   function react(e) {
     if (e.type === 'hit') e.points && arena.cheer(e.move.zone === 'head' || e.move.spin ? 1 : 0.45);
     else if (e.type === 'dodge' && e.perfect) arena.cheer(0.5);
-    else if (e.type === 'shijak' || e.type === 'kyesok') { referee.signal('shijak'); if (mode.type === 'ai') bot().reset(); if (mode.type === 'demo') { ai.reset(); demo.reset(); } } // reset đặt lại tốc độ đòn của võ sĩ đó
+    else if (e.type === 'shijak' || e.type === 'kyesok') { referee.signal('shijak'); if (e.type === 'shijak') arena.cheer(0.8); if (mode.type === 'ai') bot().reset(); if (mode.type === 'demo') { ai.reset(); demo.reset(); } } // reset đặt lại tốc độ đòn của võ sĩ đó
     else if (e.type === 'kalyeo') referee.signal('kalyeo');
     else if (e.type === 'gonggyeok') referee.signal('gonggyeok');
     else if (e.type === 'gamjeom') referee.signal(e.side);
@@ -110,7 +110,7 @@ async function boot() {
     hud.lesson(null); hud.show(false);
     touch.show(false);
     chung.ring.visible = hong.ring.visible = false;
-    fx.buzzSides = []; sfx.muted = true;
+    fx.buzzSides = []; sfx.hush();
     combat.reset({ chung, hong }, { training: true });
     chung.auto = hong.auto = false;
     ai.setDifficulty('normal'); demo.setDifficulty('normal');
@@ -120,7 +120,7 @@ async function boot() {
   function award(a) {
     startDemo();
     mode = { type: 'award' };
-    sfx.muted = false;
+    sfx.muted = false; sfx.play();
     referee.root.visible = false;
     const { n, place } = fillAward(menu, a);
     ceremony.start(n, place, a.rows.map((r) => r.flag));
@@ -137,8 +137,7 @@ async function boot() {
     leaveNet();
     medics.stop();
     ceremony.stop(); referee.root.visible = true;
-    sfx.muted = false;
-    sfx.ensure();
+    sfx.muted = false; sfx.play();
     if (isTouchDevice()) enterImmersive();
     mode = m; paused = false; overT = -1; acc = 0;
     hud.clear(); hud.lesson(null); hud.show(true);
@@ -153,7 +152,7 @@ async function boot() {
     rig.play(null);
     kb.drain(); player.reset();
     chung.tempo = hong.tempo = 1;
-    combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train' });
+    combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train', late: !!c?.late });
     chung.auto = side === 'chung'; hong.auto = side === 'hong';
     if (m.type !== 'train') intro.start({ title, chung: c ? c.chung : [settings.name || 'BẠN', 'Giáp xanh · CHUNG'], hong: c ? c.hong : ['MÁY', 'Giáp đỏ · HONG'] });
     if (m.type === 'ai') bot().setDifficulty(c ? presetFor(c.level) : m.difficulty);
@@ -164,7 +163,7 @@ async function boot() {
 
   /** Trận online do máy chủ ghép. `link` = đường nối sang máy kia, null nếu đối thủ là máy. */
   function startOnline(m, link) {
-    sfx.muted = false;
+    sfx.muted = false; sfx.play();
     if (intro.on) intro.stop();
     medics.stop();
     ceremony.stop(); referee.root.visible = true;
@@ -178,7 +177,7 @@ async function boot() {
     let s = m.seed; // số ngẫu nhiên duy nhất trong trận (hoà mọi mặt) phải giống nhau ở hai máy
     combat.rng = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
     chung.tempo = hong.tempo = 1;
-    combat.reset({ chung, hong }, { intro: true });
+    combat.reset({ chung, hong }, { intro: true, late: !!m.late });
     chung.auto = true; hong.auto = !m.bot;
     if (m.bot) ai.setDifficulty(presetFor(m.names.chung.pts));
     chung.ring.visible = false; hong.ring.visible = side === 'hong';
@@ -243,7 +242,14 @@ async function boot() {
     } else if (net.silent > 900) hud.toast('Mạng chậm, đang chờ đối thủ');
   }
 
+  /** Nhạc và khán đài theo cảnh: vào sân thì to, lúc chào thì lặng, đang đấu thì nhỏ và đục, nghỉ giữa hiệp thì to lại. */
+  function soundtrack() {
+    const ph = combat.match.phase;
+    sfx.stadium.update(paused ? 'pause' : ceremony.on ? 'award' : cardT > 0 || (intro.on && intro.t < 8.7) ? 'intro' : intro.on ? 'hush' : ph === 'rest' || ph === 'over' ? 'rest' : 'fight', arena.level, settings.music / 100);
+  }
+
   engine.onUpdate((dt) => {
+    soundtrack();
     fx.update(dt);
     if (ceremony.on) {
       ceremony.update(dt);
@@ -303,7 +309,7 @@ async function boot() {
   if (SERVER) lobby = new Lobby({ menu, onMatch: startOnline, onRated: rated, onCheck: () => { if (net && net.silent < 3000 && combat.match.phase !== 'over') lobby.playing(); }, onKicked: startDemo, onLeave: startDemo, onAward: award, onGesture: () => { if (isTouchDevice()) enterImmersive(); } });
   engine.start();
   loading.classList.add('hidden');
-  if (import.meta.env.DEV) window.__game = { engine, rig, chung, hong, ai, fx, arena, referee, medics, ceremony, award, combat, training, menu, career, startMatch, touch, get lobby() { return lobby; }, get net() { return net; }, get mode() { return mode; } };
+  if (import.meta.env.DEV) window.__game = { sfx, intro, engine, rig, chung, hong, ai, fx, arena, referee, medics, ceremony, award, combat, training, menu, career, startMatch, touch, get lobby() { return lobby; }, get net() { return net; }, get mode() { return mode; } };
 }
 
 boot().catch((e) => {

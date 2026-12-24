@@ -159,7 +159,7 @@ export class Ceremony {
     this.toss();
     for (let i = 0; i < 90; i++) this.spark(this.x[0], STEP[0] + 0.1, Z - 0.5, r(4, -4), r(7, 2), r(1.5, -1.5), r(1.1, 0.5), 0.13, PAPERS[0]);
     if (!this.still) this.rig.shake(0.55);
-    sfx.boom(1); sfx.fanfare(); sfx.roar(5);
+    sfx.boom(1); sfx.fanfare();
     this.arena.cheer(1);
   }
 

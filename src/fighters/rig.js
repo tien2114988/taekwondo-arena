@@ -148,7 +148,7 @@ export class Rig {
     // mắt luôn dõi theo đối thủ, nhưng cổ chỉ xoay được ~70°
     const yaw = Math.atan2(Math.sin(P[6] * s), Math.cos(P[6] * s));
     const headYaw = Math.abs(yaw) > 1.25 ? yaw - Math.sign(yaw) * 1.25 : 0;
-    const headD = facingQ(headYaw, P[7] * 0.35, P[8] * s * 0.4);
+    const headD = facingQ(headYaw, P[7] * 0.35 + Math.max(0, P[7] - 0.6) * 1.2, P[8] * s * 0.4); // gập sâu (cúi chào) thì đầu theo lưng
     this.set('Neck', 'Spine2', chD.clone().slerp(headD, 0.5).multiply(B.Neck.q), k);
     this.set('Head', 'Neck', headD.multiply(B.Head.q), k);
 

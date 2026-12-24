@@ -5,7 +5,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import { START, change, stranger, cleanName, cleanCode, roomCode, verdict } from './rules.js';
-import { MIN, MAX, draw, open, over, sweep, table, walkover, win as advance } from './cup.js';
+import { MIN, MAX, draw, late, open, over, sweep, table, walkover, win as advance } from './cup.js';
 
 const WAIT = () => 4000 + Math.random() * 2000; // chờ người chừng 5 giây, không có thì ghép máy
 const ANSWER = 12_000;       // một bên đã báo kết quả, chờ bên kia
@@ -117,13 +117,13 @@ export class Lobby extends DurableObject {
   unqueue(ws) { this.queue = this.queue.filter((q) => { if (q.ws === ws) clearTimeout(q.timer); return q.ws !== ws; }); }
 
   /** Vào trận. `b` = null: đấu với máy cùng trình, mang tên và điểm như một người chơi. */
-  async begin(a, b, { ranked, secs, room = null, title }) {
+  async begin(a, b, { ranked, secs, room = null, title, late }) {
     const id = crypto.randomUUID(), now = Date.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0], A = this.info(a), B = b && this.info(b), pa = this.player(A.id).pts, bot = b ? null : stranger(A.name, pa), pb = b ? this.player(B.id).pts : bot.pts;
     this.sql.exec('INSERT INTO matches (id, a, b, na, nb, foe, ranked, room, started, due) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, A.id, B?.id ?? null, A.name, B?.name ?? null, pb, ranked ? 1 : 0, room, now, now + LONGEST);
     const names = { chung: { name: A.name, pts: pa }, hong: bot || { name: B.name, pts: pb } };
     this.put(a, { match: id, ready: false });
-    this.tell(a, { t: 'match', id, side: 'chung', bot: !b, secs, seed, ranked, names, title });
-    if (b) { this.put(b, { match: id, ready: false }); this.tell(b, { t: 'match', id, side: 'hong', bot: false, secs, seed, ranked, names, title }); }
+    this.tell(a, { t: 'match', id, side: 'chung', bot: !b, secs, seed, ranked, names, title, late });
+    if (b) { this.put(b, { match: id, ready: false }); this.tell(b, { t: 'match', id, side: 'hong', bot: false, secs, seed, ranked, names, title, late }); }
     if (!room) for (const w of [A.room, B?.room]) await this.roomChanged(w);
     await this.wake();
     return id;
@@ -191,7 +191,7 @@ export class Lobby extends DurableObject {
       m.due ??= now + CALL;
       const [a, b] = [at(m.a), at(m.b)];
       if (!m.ra || !m.rb || !a?.ws || !b?.ws || a.match || b.match) continue;
-      m.on = await this.begin(a.ws, b.ws, { ranked: false, secs: all[0].secs, room: code, title: c.name });
+      m.on = await this.begin(a.ws, b.ws, { ranked: false, secs: all[0].secs, room: code, title: c.name, late: late(c, m) });
     }
     const [due = null] = c.ms.filter((m) => m.due && !m.on && m.w === null).map((m) => m.due).sort((x, y) => x - y);
     this.sql.exec('INSERT OR REPLACE INTO cups (code, data, due) VALUES (?, ?, ?)', code, JSON.stringify(c), due);

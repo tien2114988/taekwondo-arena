@@ -1,5 +1,5 @@
 import { describe as group, it, expect } from 'vitest';
-import { NATIONS, UNITS, CALENDAR, award, newCareer, migrate, table, who, entrants, enter, played, bout, finish, need, eventNow, draw, places, rankOf, points, strength, ranking, season, lands } from '../src/career/career.js';
+import { NATIONS, UNITS, CALENDAR, award, newCareer, migrate, table, who, entrants, enter, played, bout, finish, need, eventNow, draw, places, rankOf, points, strength, levelOf, LATE, ranking, season, lands } from '../src/career/career.js';
 
 const seeded = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 /** Đánh `n` giải; `win(foe)` quyết định thắng thua. */
@@ -107,5 +107,13 @@ group('Giải đấu', () => {
     expect(migrate({ ...C, v: 1, unit: undefined }).unit).toBe('');
     play(C, seeded(2), 30, () => true);
     expect(C.year).toBeGreaterThan(3);
+  });
+
+  it('đối thủ mạnh dần theo giải và theo vòng; chung kết giải nhỏ căng hơn vòng ngoài giải lớn', () => {
+    const C = newCareer('VN', '', seeded(4)), at = (id, k) => { C.cup = { id }; return levelOf(C, k, 'TH'); };
+    for (const id of CALENDAR) { const l = ['r16', 'qf', 'sf', 'f'].map((k) => at(id, k)); expect([...l].sort((a, b) => a - b)).toEqual(l); }
+    expect(at('nat', 'r16')).toBeLessThan(at('region', 'r16')); expect(at('region', 'r16')).toBeLessThan(at('games', 'r16')); expect(at('games', 'r16')).toBeLessThan(at('oly', 'r16'));
+    expect(at('nat', 'f')).toBeGreaterThan(at('games', 'r16')); expect(at('region', 'f')).toBeGreaterThan(at('gp1', 'r16'));
+    expect(LATE).toEqual(['sf', 'br', 'f']);
   });
 });

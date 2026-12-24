@@ -7,11 +7,11 @@ import { G } from './poses.js';
 
 const ease = (t) => t * t * (3 - 2 * t);
 const FREE = 0.075;   // cổ chân cao hơn mức này so với sàn = chân đang đá, không ghim
-const SLACK = 0.1;    // lệch bao nhiêu mét thì phải bước
+export const SLACK = 0.1;    // lệch bao nhiêu mét thì phải bước
 const HOP = 2.6;      // nhanh hơn mức này (m/s) thì hai chân được rời sàn cùng lúc
 
 export class Feet {
-  constructor() { this.f = [{}, {}]; this.reset(); }
+  constructor() { this.f = [{}, {}]; this.slack = SLACK; this.reset(); }
   reset() { for (const f of this.f) f.mode = 'free'; this.x = null; this.vx = this.vz = 0; this.lift = 0; }
 
   /**
@@ -38,7 +38,7 @@ export class Feet {
     for (const l of legs) {
       const { f } = l, other = legs.find((o) => o !== l).f;
       const clear = other.mode === 'plant' || (other.mode === 'swing' && other.t > 0.6) || v > HOP || l.err > 0.38;
-      if (f.mode === 'plant' && l.err > SLACK && clear) { f.mode = 'swing'; f.t = 0; f.x0 = f.x; f.z0 = f.z; f.dur = Math.max(0.12, 0.21 - v * 0.02); f.h = 0.035 + Math.min(0.05, l.err * 0.1); }
+      if (f.mode === 'plant' && l.err > this.slack && clear) { f.mode = 'swing'; f.t = 0; f.x0 = f.x; f.z0 = f.z; f.dur = Math.max(0.12, 0.21 - v * 0.02); f.h = 0.035 + Math.min(0.05, l.err * 0.1); }
     }
     let lift = 0;
     for (const { i, f, wx, wz, y } of legs) {

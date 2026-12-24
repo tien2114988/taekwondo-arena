@@ -20,7 +20,7 @@ Thời gian tính bằng giây, khoảng cách bằng mét. Mô phỏng chạy b
 
 Tự động cho người chơi (`assist()` trong `fighterCore.js`, máy không dùng):
 
-- Buông cần: tự đỡ cú đang tới. Đỡ xong một cú thì 1 giây sau mới đỡ được tiếp (`guardGap`, áp dụng cho cả máy).
+- Buông cần: tự đỡ cú đang tới. Đỡ xong một cú thì 0,8 giây sau mới đỡ được tiếp (`guardGap`, áp dụng cho cả máy).
 - Giữ cần tới khi gần hơn 1,35 m (`autoClose`): tự lao vào sát. Đã sát mà giữ thêm 0,35 giây (`autoPush`): tự đẩy, chỉ khi đối thủ không ra đòn, không sát vạch, và cú đẩy trước đã qua 2 giây.
 
 Bàn phím có thêm phím tắt: 5 đấm, 6 áp sát/đẩy, 7 xoay 360, 8 giữ để đỡ (bấm ngay sau khi nhấc chân = giả đòn).
@@ -29,24 +29,29 @@ Cự ly đổi chân nằm ở `PICK`, luật chọn đòn ở `moveFor()`.
 
 ## Bảng đòn
 
-| Đòn | Tên Hàn | Điểm | Khởi động | Va chạm | Hồi đòn | Hồi khi hụt | Hồi khi bị né hoàn hảo | Tầm trúng | Tầm kể cả lướt |
+| Đòn | Tên Hàn | Điểm | Khởi động | Va chạm | Hồi đòn | Hồi khi hụt | Hồi khi bị né hoàn hảo | Tầm chạm (kể cả lướt) | Cự ly có điểm |
 |---|---|---|---|---|---|---|---|---|---|
-| Đấm bụng | Momtong jireugi | 1 | 0,16 | 0,06 | 0,20 | 0,38 | 0,53 | 1,04 | 1,49 |
-| Đẩy | Milgi | – | 0,13 | 0,07 | 0,22 | 0,40 | 0,55 | 0,94 | 1,09 |
-| Vòng cầu chân trước | Ap-bal dollyo chagi | 2 | 0,21 | 0,07 | 0,24 | 0,42 | 0,57 | 1,36 | 2,16 |
-| Vòng cầu mặt chân trước | Ap-bal eolgul dollyo chagi | 3 | 0,25 | 0,07 | 0,28 | 0,46 | 0,61 | 1,19 | 2,09 |
-| Vòng cầu chân sau | Dollyo chagi | 2 | 0,27 | 0,08 | 0,30 | 0,48 | 0,63 | 1,42 | 2,37 |
-| Vòng cầu mặt chân sau | Eolgul dollyo chagi | 3 | 0,31 | 0,08 | 0,35 | 0,53 | 0,68 | 1,21 | 2,21 |
-| Tạt bụng khi áp sát | Geunjeop dollyo chagi | 2 | 0,21 | 0,07 | 0,26 | 0,44 | 0,59 | 1,08 | 1,28 |
-| Tạt mặt khi áp sát | Geunjeop eolgul chagi | 3 | 0,27 | 0,08 | 0,30 | 0,48 | 0,63 | 0,91 | 1,11 |
-| Chẻ chân trước | Ap-bal naeryo chagi | 3 | 0,30 | 0,09 | 0,32 | 0,50 | 0,65 | 1,09 | 1,89 |
-| Chẻ chân sau | Naeryo chagi | 3 | 0,34 | 0,09 | 0,36 | 0,54 | 0,69 | 1,11 | 2,11 |
-| Đạp bụng chân trước | Ap-bal mireo chagi | 2 | 0,22 | 0,08 | 0,27 | 0,45 | 0,60 | 1,44 | 2,14 |
-| Đạp bụng chân sau | Mireo chagi | 2 | 0,28 | 0,08 | 0,32 | 0,50 | 0,65 | 1,44 | 2,39 |
-| Tuýt (xoay vào bụng) | Dwi chagi | 4 | 0,35 | 0,08 | 0,36 | 0,54 | 0,69 | 1,42 | 2,27 |
-| Lái (xoay vào mặt) | Dwi huryeo chagi | 6 | 0,40 | 0,08 | 0,40 | 0,58 | 0,73 | 1,23 | 2,18 |
-| Xoay 360 bụng | Dolgae chagi | 4 | 0,46 | 0,08 | 0,40 | 0,58 | 0,73 | 1,38 | 2,58 |
-| Xoay 360 mặt | Eolgul dolgae chagi | 6 | 0,51 | 0,08 | 0,44 | 0,62 | 0,77 | 1,21 | 2,41 |
+| Đấm bụng | Momtong jireugi | 1 | 0,16 | 0,06 | 0,20 | 0,38 | 0,53 | 1,49 | 0,74–1,43 |
+| Đẩy | Milgi | – | 0,13 | 0,07 | 0,22 | 0,40 | 0,55 | 1,09 | – |
+| Vòng cầu chân trước | Ap-bal dollyo chagi | 2 | 0,21 | 0,07 | 0,24 | 0,42 | 0,57 | 1,81 | 1,06–1,75 |
+| Vòng cầu mặt chân trước | Ap-bal eolgul dollyo chagi | 3 | 0,25 | 0,07 | 0,28 | 0,46 | 0,61 | 1,76 | chạm là có |
+| Vòng cầu chân sau | Dollyo chagi | 2 | 0,27 | 0,08 | 0,30 | 0,48 | 0,63 | 2,02 | 1,12–1,96 |
+| Vòng cầu mặt chân sau | Eolgul dollyo chagi | 3 | 0,31 | 0,08 | 0,35 | 0,53 | 0,68 | 1,88 | chạm là có |
+| Tạt bụng khi áp sát | Geunjeop dollyo chagi | 2 | 0,21 | 0,07 | 0,26 | 0,44 | 0,59 | 1,18 | 0,78–1,12 |
+| Tạt mặt khi áp sát | Geunjeop eolgul chagi | 3 | 0,27 | 0,08 | 0,30 | 0,48 | 0,63 | 0,98 | chạm là có |
+| Chẻ chân trước | Ap-bal naeryo chagi | 3 | 0,30 | 0,09 | 0,32 | 0,50 | 0,65 | 1,61 | chạm là có |
+| Chẻ chân sau | Naeryo chagi | 3 | 0,34 | 0,09 | 0,36 | 0,54 | 0,69 | 1,78 | chạm là có |
+| Đạp bụng chân trước | Ap-bal mireo chagi | 2 | 0,22 | 0,08 | 0,27 | 0,45 | 0,60 | 1,84 | 1,14–1,78 |
+| Đạp bụng chân sau | Mireo chagi | 2 | 0,28 | 0,08 | 0,32 | 0,50 | 0,65 | 1,94 | 1,14–1,88 |
+| Tuýt (xoay vào bụng) | Dwi chagi | 4 | 0,35 | 0,08 | 0,36 | 0,54 | 0,69 | 2,07 | 1,12–2,01 |
+| Lái (xoay vào mặt) | Dwi huryeo chagi | 6 | 0,40 | 0,08 | 0,40 | 0,58 | 0,73 | 1,90 | chạm là có |
+| Xoay 360 bụng | Dolgae chagi | 4 | 0,46 | 0,08 | 0,40 | 0,58 | 0,73 | 2,23 | 1,08–2,17 |
+| Xoay 360 mặt | Eolgul dolgae chagi | 6 | 0,51 | 0,08 | 0,44 | 0,62 | 0,77 | 2,08 | chạm là có |
+
+**Khi nào có điểm** (`off()` trong `combat.js`, thông số `CFG.full`): không có may rủi.
+
+- Mặt: chạm bất kỳ chỗ nào của bàn chân vào đầu là có điểm.
+- Thân: cả bàn chân phải nằm trên giáp, tức tâm bàn chân cách trục người 0,21–0,30 m và lệch ngang không quá 0,12 m. Xa quá thì "SƯỢT", gần quá thì "GẦN QUÁ": vẫn đẩy lùi nhẹ nhưng 0 điểm. Lưng là giáp nên tính như trước ngực.
 
 "Hồi khi hụt" chính là cửa sổ phản đòn: đòn trả phải **chạm** trong lúc đó mới tính là PHẢN ĐÒN.
 Ví dụ đối thủ đá vòng cầu chân sau hụt (0,48), bạn đá chân trước lại mất 0,21 → còn 0,27 giây để bấm; né hoàn hảo thì còn 0,42.
@@ -56,14 +61,14 @@ Không có chiếu chậm hay đứng hình khi trúng đòn: trận đấu luô
 
 | Tên trong `CFG` | Giá trị | Ý nghĩa |
 |---|---|---|
-| `backStep` | 1,0 m / 0,22 giây | "Lùi 1 nhịp", luôn cố định để đoán được |
+| `backStep` | 0,75 m / 0,18 giây | "Lùi 1 nhịp", luôn cố định để đoán được |
 | `stepCancel` | 0,55 | Sau 55% bước lùi thì ra đòn được |
 | `perfectWindow` | 0,16 | Bắt đầu lùi trong khoảng này trước khi đòn chạm = NÉ HOÀN HẢO |
 | `whiffExtra` | 0,18 | Đá hụt thì hồi đòn lâu thêm |
 | `perfectExtra` | 0,15 | Né hoàn hảo thì cửa sổ dài thêm nữa |
-| `commit` | 0,55 | Sau 55% khởi động, đòn hết đuổi theo mục tiêu → lùi sớm quá sẽ bị đuổi kịp |
+| `commit` | 0,5 | Sau 50% khởi động, đòn hết đuổi theo mục tiêu → lùi sớm quá sẽ bị đuổi kịp |
 | `overshoot` | 0,1 m | Đòn đi sâu quá mục tiêu; nhiều quá thì hai người dính nhau, chân đá bị co |
-| `hopBack` | 0,3 m | Đứng sát quá thì vừa đá vừa nhảy lùi để có chỗ duỗi chân |
+| `hopBack` | 0,15 m | Đứng sát quá thì vừa đá vừa nhảy lùi để có chỗ duỗi chân |
 | `carry` | 0,3 m | Đá hụt thì mất đà lao thêm tới trước, đối thủ mới trả đòn được |
 | `buffer` | 0,2 | Nhớ nút bấm sớm |
 | `comboMax` | 3 | Số cú đá liên hoàn tối đa |
@@ -82,13 +87,16 @@ Trong bài tập, đối thủ ra đòn chậm hơn (×1,6) và hồi đòn lâu
 
 Máy chỉ thấy đòn của bạn sau một khoảng trễ (`react`), không đọc nút bấm. Đòn nào khởi động nhanh hơn khoảng đó thì máy không kịp né. Thông số ở `AI_PRESETS` trong `src/ai/aiController.js`.
 
-| | Dễ | Trung bình | Khó |
-|---|---|---|---|
-| Trễ phản xạ (giây) | 0,28 | 0,19 | 0,13 |
-| Khởi động đòn | ×1,35 | ×1,1 | ×1 |
-| Né / đỡ khi thấy đòn | 30% / 50% | 50% / 42% | 62% / 35% |
-| Trả đòn khi bạn đá hụt | 30% | 60% | 85% |
-| Nghỉ giữa hai lần ra đòn (giây) | 1,8–3,2 | 1,1–2,2 | 0,6–1,4 |
+| | Dễ | Vừa | Khó | Đỉnh cao |
+|---|---|---|---|---|
+| Trễ phản xạ (giây) | 0,28 | 0,2 | 0,16 | 0,12 |
+| Khởi động đòn | ×1,35 | ×1,1 | ×1 | ×1 |
+| Né / đỡ khi thấy đòn | 30% / 50% | 45% / 42% | 52% / 38% | 66% / 32% |
+| Trả đòn khi bạn đá hụt | 30% | 60% | 70% | 95% |
+| Chờ bạn đứng yên mới đá (`aim`) | 0% | 30% | 50% | 95% |
+| Nghỉ giữa hai lần ra đòn (giây) | 1,8–3,2 | 1,1–2,2 | 0,8–1,8 | 0,6–1,3 |
+
+Trong Giải đấu, mức máy = 65% theo giải và vòng + 35% theo sức của đối thủ (`levelOf` trong `src/career/career.js`), nên bán kết, chung kết của giải nhỏ có thể khó hơn vòng ngoài của giải lớn.
 
 ## Di chuyển
 
@@ -102,12 +110,12 @@ Theo thể thức thắng 2 trong 3 hiệp của luật WT 06/2026; thông số 
 | Tình huống | Xử lý |
 |---|---|
 | Điểm | Đấm bụng 1, đá bụng 2, đá mặt 3, đòn xoay vào bụng (tuýt, 360) 4, vào mặt (lái, 360) 6. Về 0 khi sang hiệp mới |
-| Chênh 15 điểm | Dừng hiệp, người dẫn thắng hiệp |
+| Chênh 15 điểm | Dừng hiệp, người dẫn thắng hiệp. Từ bán kết trở lên (cả trận tranh huy chương đồng) thì bỏ luật này, đấu hết giờ |
 | Gam-jeom | Đối thủ +1; ra vạch, ngã, né tránh trong 10 giây cuối thì +2. Đủ 5 lần trong hiệp thì thua hiệp |
 | Trình tự phạt | "Kal-yeo" → dừng giờ (`kalyeoTime` 0,7 giây) → trọng tài chỉ người phạm lỗi, bảng điểm mới đổi (`signalTime` 1,6 giây) → về vạch → "Kye-sok" |
 | Ra vạch | Chân chạm ra ngoài hình bát giác (cạnh cách tâm 4 m), kể cả khi bị đá văng ra |
 | Ngã | Ngã vì bị đạp lúc đang xoay: gam-jeom, trừ khi cú xoay vừa ăn điểm. Ngã vì trúng đòn vào đầu: đếm, không phạt |
-| Lùi né | Lùi quá `evadeLimit` 2,7 m (nhịp thứ 3) mà không ra đòn. Bước lùi né trúng một cú đá thật thì không tính; đứng lại thì quên dần 0,3 m mỗi giây |
+| Lùi né | Lùi quá `evadeLimit` 2,02 m (nhịp thứ 3) mà không ra đòn. Bước lùi né trúng một cú đá thật thì không tính; đứng lại thì quên dần 0,3 m mỗi giây |
 | Nhấc chân doạ | 4 lần liền (`feintLimit`) không đá thật |
 | Luật 5 giây | Một người 5 giây (`passiveLimit`) không ra đòn: gam-jeom. Cả hai đứng im 3 giây thì "Gong-gyeok", đủ 5 giây thì phạt người lùi hoặc cả hai. Đẩy không tính là ra đòn |
 | Đẩy | Gam-jeom nếu đẩy đối thủ ra vạch, đẩy lúc đối thủ đang đá, hoặc đẩy tiếp trong 2 giây |

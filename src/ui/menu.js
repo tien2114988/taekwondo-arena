@@ -41,8 +41,8 @@ export class Menu {
         <h3>Di chuyển</h3><table>${row('Gạt nhanh cần ra sau', 'Lùi 1 nhịp') + row('Gạt nhanh cần tới trước', 'Nhảy bước tới') + row('Giữ cần lên / xuống', 'Đi vòng quanh đối thủ') + row('Toàn màn hình trên iPhone', 'Safari: Chia sẻ → Thêm vào MH chính')}</table>
         <h3>Bàn phím</h3><table>${[['Di chuyển (chạm lùi = lùi 1 nhịp)', 'A D ← →'], ['Đi vòng, nhắm mặt', 'W S ↑ ↓'], ['Ra đòn', '1 2 3 4'], ['Ra đòn, cách khác', 'J K L U'], ['Phím tắt: đấm, áp sát / đẩy, 360', '5 6 7'], ['Đỡ; bấm ngay sau khi ra đòn = giả đòn', '8 Space']].map(([a, b]) => row(a, kbd(b))).join('')}</table><p>Tạm dừng: ${kbd('Esc')}. Tay cầm cũng dùng được.</p>
         <h3>Điểm</h3><table>${row('Đấm bụng', '1') + row('Vòng cầu, đạp, tạt vào bụng', '2') + row('Vòng cầu, chẻ, tạt vào mặt', '3') + row('Tuýt, xoay 360 vào bụng', '4') + row('Lái, xoay 360 vào mặt', '6')}</table>
-        <h3>Luật</h3><p>Thắng ${RULES.roundsToWin} hiệp trước là thắng trận. Điểm tính riêng từng hiệp. Chênh ${RULES.pointGap} điểm thì dừng hiệp ngay.</p>
-        <p><b>Chạm chưa chắc có điểm.</b> Đá vào lưng, đá lúc đối thủ đang lùi, hai chân vướng nhau, hoặc mình vừa bị trúng thì không tính. Còn lại tuỳ lực: phản đòn dễ có điểm hơn đá dồn, phản đòn sau khi né hoàn hảo là dễ nhất.</p>
+        <h3>Luật</h3><p>Thắng ${RULES.roundsToWin} hiệp trước là thắng trận. Điểm tính riêng từng hiệp. Chênh ${RULES.pointGap} điểm thì dừng hiệp ngay, riêng từ bán kết trở lên thì đấu hết giờ.</p>
+        <p><b>Đúng cự ly mới có điểm.</b> Đá thân thì cả bàn chân phải nằm trên giáp, trước ngực hay sau lưng đều tính; xa quá là "Sượt", sát quá là "Gần quá", không có điểm. Đá mặt chỉ cần chạm là có điểm.</p>
         <p>Chỉ cú đạp mới chặn được cú đá của đối thủ; đang xoay mà bị đạp trúng thì ngã. Cú đẩy không có điểm.</p>
         <p><b>Luật ${RULES.passiveLimit} giây:</b> ai ${RULES.passiveLimit} giây không ra đòn thì bị phạt 1 gam-jeom, màn hình đếm ngược trước 3 giây. Cả hai đứng im ${RULES.stillWarn} giây thì trọng tài hô "Gong-gyeok" (tấn công), thêm ${RULES.stillLimit} giây nữa thì phạt người lùi, hoặc cả hai. Đẩy không tính là ra đòn.</p>
         <p>Các lỗi khác bị dừng trận và phạt gam-jeom: chân ra ngoài vạch; ngã (trừ khi vừa ăn điểm đòn xoay); lùi né 3 nhịp liền không ra đòn (lùi để né một cú đá thật thì không tính); nhấc chân doạ ${RULES.feintLimit} lần; đẩy đối thủ ra vạch; đẩy lúc đối thủ đang đá; đẩy liên tục không tách ra. Áp sát ${RULES.clinchTime} giây mà không ai đánh thì trọng tài tách hai người, không phạt.</p>
@@ -54,6 +54,7 @@ export class Menu {
         <h3>Tên đòn</h3><table>${Object.values(MOVES).map((m) => row(m.label, m.ko)).join('')}</table></div>`, 'page'),
       screen('settings', `${head('Cài đặt')}<div class="panel" data-allow-scroll><div class="opts">
         <span>Âm lượng</span><div>${range('vol', 0, 100, '%')}</div>
+        <span>Nhạc nền</span><div>${range('music', 0, 100, '%')}</div>
         <span>Mỗi hiệp</span>${seg('roundSeconds', [[60, '60 giây'], [90, '90 giây'], [120, '2 phút']])}
         <span>Đồ hoạ</span>${seg('quality', [['auto', 'Tự động'], ['low', 'Thấp'], ['medium', 'Vừa'], ['high', 'Cao']])}
         <span>Điều khiển cảm ứng</span>${seg('touchMode', [['buttons', 'Nút'], ['swipe', 'Vuốt']])}
@@ -103,7 +104,7 @@ export class Menu {
   }
 
   bindSettings() {
-    for (const id of ['vol', 'btnSize', 'btnOpacity']) {
+    for (const id of ['vol', 'music', 'btnSize', 'btnOpacity']) {
       this.root.querySelector('#' + id).addEventListener('input', (e) => {
         if (id === 'vol') sfx.setVolume(e.target.value / 100); else setSetting(id, +e.target.value);
         this.syncSettings();
@@ -112,7 +113,7 @@ export class Menu {
     this.syncSettings();
   }
   syncSettings() {
-    const vals = { vol: Math.round(sfx.volume * 100), btnSize: settings.btnSize, btnOpacity: settings.btnOpacity };
+    const vals = { vol: Math.round(sfx.volume * 100), music: settings.music, btnSize: settings.btnSize, btnOpacity: settings.btnOpacity };
     for (const id in vals) { this.root.querySelector('#' + id).value = vals[id]; const o = this.root.querySelector(`[data-out="${id}"]`); o.textContent = vals[id] + o.dataset.unit; }
     this.root.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(settings[b.parentElement.dataset.set]) === b.dataset.v));
   }

@@ -21,10 +21,10 @@ export class Intro {
     // toàn cảnh từ trên cao hạ xuống
     rig.play((t) => { const k = ease(t / 2.8); return { pos: [mix(-6.5, -2, k), mix(6.4, 2.6, k), mix(9.5, 8.2, k)], look: [0, mix(1.6, 1, k), -1], fov: 46 }; });
     this.todo = [
-      [2.6, () => { chung.perform('walk'); this.follow(chung); hud.athlete(names, 'chung'); arena.cheer(1); }],
-      [5.3, () => { hong.perform('walk'); this.follow(hong); hud.athlete(names, 'hong'); arena.cheer(1); }],
+      [2.67, () => { chung.perform('walk'); this.follow(chung); hud.athlete(names, 'chung'); arena.cheer(1); }],
+      [5.33, () => { hong.perform('walk'); this.follow(hong); hud.athlete(names, 'hong'); arena.cheer(1); }],
       [8, () => { hud.athlete(null); rig.play((t) => ({ pos: [mix(0.9, 0.3, ease(t / 5)), 1.25, 5.4], look: [0, 1.05, 0], fov: 40 })); }],
-      [9, () => { this.both('attention'); hud.announce('CHA-RYEOT', 'Nghiêm', 800); }],
+      [8.9, () => { this.both('attention'); hud.announce('CHA-RYEOT', 'Nghiêm', 800); }],
       [9.9, () => { this.both('bow'); hud.announce('KYEONG-RYE', 'Chào', 1000); }],
       [11.1, () => this.both('attention')],
       [11.6, () => this.both('helmet')],

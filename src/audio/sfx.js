@@ -8,6 +8,8 @@
  * (chính sách autoplay của trình duyệt).
  */
 
+import { Stadium } from './stadium.js';
+
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 export class Sfx {
@@ -16,7 +18,12 @@ export class Sfx {
     this.master = null;
     this.volume = 0.8;
     this._noise = null;
+    this.stadium = new Stadium();
   }
+
+  /** Bật khán đài và nhạc nền từ đầu bài. */
+  play() { const ctx = this.ensure(); if (ctx) this.stadium.start(ctx, this.master); }
+  hush() { this.muted = true; this.stadium.stop(); }
 
   /** Tạo bộ âm thanh lúc đang tải trang: việc này chiếm vài trăm mili giây, để tới lúc bấm vào trận thì khựng. */
   prepare() {
@@ -26,6 +33,8 @@ export class Sfx {
     this.master = this.ctx.createGain();
     this.master.gain.value = this.volume;
     this.master.connect(this.ctx.destination);
+    this.stadium.prepare(this.ctx);
+    document.addEventListener('visibilitychange', () => (document.hidden ? this.ctx.suspend() : this.ctx.resume()).catch(() => {})); // rời tab thì nhạc phải tắt
   }
 
   /** Mở tiếng (trình duyệt chỉ cho mở khi người dùng vừa bấm). @returns {AudioContext|null} null = đang tắt tiếng */
@@ -237,21 +246,6 @@ export class Sfx {
     const ctx = this.ensure();
     if (!ctx) return;
     for (let i = 0, n = secs / 0.055; i < n; i++) this._thump({ t: ctx.currentTime + i * 0.055, f0: 190, f1: 130, dur: 0.05, gain: 0.05 + 0.3 * (i / n) ** 2, type: 'triangle' });
-  }
-
-  /** Khán đài reo hò. */
-  roar(secs) {
-    const ctx = this.ensure();
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    for (const [f, q, gain] of [[620, 0.8, 0.3], [1500, 1.2, 0.16]]) {
-      const src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
-      src.buffer = this._noiseBuffer(ctx); src.loop = true;
-      flt.type = 'bandpass'; flt.Q.value = q; flt.frequency.setValueAtTime(f * 0.7, t); flt.frequency.linearRampToValueAtTime(f * 1.15, t + 0.8); flt.frequency.linearRampToValueAtTime(f * 0.8, t + secs);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.4); g.gain.setValueAtTime(gain, t + secs * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + secs);
-      src.connect(flt).connect(g).connect(this.master);
-      src.start(t); src.stop(t + secs);
-    }
   }
 
   /** Kèn chiến thắng: ba nốt ngắn rồi một hợp âm dài. */

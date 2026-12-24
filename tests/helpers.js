@@ -9,7 +9,7 @@ export const DT = 1 / 120;
 export function bout(gap = 1.6, center = 0) {
   const chung = new FighterCore('chung'), hong = new FighterCore('hong'), events = [];
   const combat = new Combat({ fx: noop, hud: noop, onEvent: (e) => events.push(e) });
-  combat.rng = () => 0; // cú gọn nào cũng đủ lực, lái mặt trúng là ngã; test cần khác thì tự đổi
+  combat.rng = () => 0; // lái mặt trúng là ngã; test cần khác thì tự đổi
   combat.reset({ chung, hong });
   combat.match.phase = 'fight';
   chung.x = center - gap / 2;

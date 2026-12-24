@@ -4,7 +4,7 @@ import { FighterCore } from './fighterCore.js';
 import { Rig } from './rig.js';
 import { CFG, MOVES } from '../combat/config.js';
 import { STANCE, LIMP, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex } from './poses.js';
-import { Feet } from './feet.js';
+import { Feet, SLACK } from './feet.js';
 import { dress, dressSkin, keepOnly } from './surface.js';
 
 const _v = new THREE.Vector3();
@@ -233,6 +233,7 @@ export class Fighter extends FighterCore {
     if (this.clipK > 0) this.mixer.update(dt);
     this.rig.afterMixer();
     const shown = this.pose.slice();
+    this.feet.slack = this.state === 'act' ? 0.015 : SLACK; // đứng nghiêm thì chân phải khép đúng chỗ
     if (this.clipK > 0 || this.out || (this.state === 'act' && this.act === 'walk')) this.feet.reset(); else this.feet.update(shown, { x: this.vx, z: this.vz, yaw: this.yaw }, this.mir, dt);
     this.rig.apply(shown, this.mir, 1 - this.clipK);
     if (!this.helmetOn) this.carryHelmet();

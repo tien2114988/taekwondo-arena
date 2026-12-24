@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MAX, draw, open, over, sweep, table, walkover, win } from '../server/cup.js';
+import { late, MAX, draw, open, over, sweep, table, walkover, win } from '../server/cup.js';
 
 const seeded = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 const cup = (n, fmt, seed = 1) => ({ fmt, p: Array.from({ length: n }, () => ({})), ms: draw(n, fmt, seeded(seed)) });
@@ -55,5 +55,9 @@ describe('giải của nhóm bạn', () => {
     walkover(c, 0, false, true); expect([c.ms[0].w, c.ms[0].s]).toEqual([c.ms[0].b, [0, 2]]);
     walkover(c, 1, false, false); expect(c.ms[1].w).toBe(-1); expect(table(c).reduce((s, r) => s + r.pts, 0)).toBe(3);
     walkover(k, 0, false, false); expect(k.ms[2].a).toBe(k.ms[0].a);
+  });
+  it('bán kết, chung kết không có luật chênh điểm; vòng tròn thì vẫn có', () => {
+    const n = (k, fmt) => { const c = cup(k, fmt); return c.ms.filter((m) => late(c, m)).length; };
+    expect([n(16, 'ko'), n(8, 'ko'), n(4, 'ko'), n(5, 'league')]).toEqual([3, 3, 3, 0]);
   });
 });

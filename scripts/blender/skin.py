@@ -38,9 +38,9 @@ def bake(kind, samples, cs):
     bpy.ops.object.bake(type=kind, margin=8, use_clear=True); a = np.empty(SIZE * SIZE * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(SIZE, SIZE, 4)[::-1, :, :3]
 # chân tóc: nhuộm da đầu theo màu tóc, mép loang bằng nhiễu cho khỏi thành đường kẻ
 EYE = B['eyes'][:, 1].mean(); at = me.attributes.new('scalp', 'FLOAT', 'POINT'); g = hair.line(P[used], EYE); g[(np.abs(P[used][:, 0]) > 0.099) | (P[used][:, 1] < EYE - 0.1)] = -1; at.data.foreach_set('value', g)
-sc_, no, co, ad, mr, mx = (n.new('ShaderNode' + t) for t in ('Attribute', 'TexNoise', 'NewGeometry', 'Math', 'MapRange', 'Mix')); sc_.attribute_name = 'scalp'; mx.data_type = 'RGBA'; no.inputs['Scale'].default_value = 420; no.inputs['Detail'].default_value = 4
-ad.operation = 'MULTIPLY_ADD'; ad.inputs[1].default_value = 0.03; l.new(co.outputs['Position'], no.inputs['Vector']); l.new(no.outputs[0], ad.inputs[0]); l.new(sc_.outputs['Fac'], ad.inputs[2]); l.new(ad.outputs[0], mr.inputs[0]); mr.inputs[1].default_value, mr.inputs[2].default_value, mr.inputs[4].default_value = 0.01, 0.042, 0.97
-l.new(mr.outputs[0], mx.inputs[0]); l.new(tex.outputs[0], mx.inputs[6]); mx.inputs[7].default_value = (*[v ** 2.2 * 1.3 for v in hair.STYLE[WHO]['col']], 1); l.new(mx.outputs[2], em.inputs[0])
+sc_, no, co, ad, mr, mx = (n.new('ShaderNode' + t) for t in ('Attribute', 'TexNoise', 'NewGeometry', 'Math', 'MapRange', 'Mix')); sc_.attribute_name = 'scalp'; mx.data_type = 'RGBA'; no.inputs['Scale'].default_value = 800; no.inputs['Detail'].default_value = 4
+ad.operation = 'MULTIPLY_ADD'; ad.inputs[1].default_value = 0.03; l.new(co.outputs['Position'], no.inputs['Vector']); l.new(no.outputs[0], ad.inputs[0]); l.new(sc_.outputs['Fac'], ad.inputs[2]); l.new(ad.outputs[0], mr.inputs[0]); mr.inputs[1].default_value, mr.inputs[2].default_value, mr.inputs[4].default_value = 0.008, 0.034, 0.97
+l.new(mr.outputs[0], mx.inputs[0]); l.new(tex.outputs[0], mx.inputs[6]); mx.inputs[7].default_value = (*[v ** 2.2 * 0.85 for v in hair.STYLE[WHO]['col']], 1); l.new(mx.outputs[2], em.inputs[0])
 col = bake('EMIT', 1, 'sRGB')
 A = np.load(os.path.join(c.OUT, 'jacket.npz')); new_mesh('cloth', A['v'], A['f'])
 for part in ('eyes',): new_mesh(part, B[part], faces_of(B[part + '_f']))
@@ -60,10 +60,13 @@ for part, (x, y, s) in TILE.items():
     if part != 'eyes':
         w = a[..., 3:] > 0.5; mean = (a[..., :3] * w).sum((0, 1)) / max(1, w.sum()); a[..., :3] = np.where(a[..., 3:] > 0.08, a[..., :3], mean)
         lum = a[..., :3].mean(-1, keepdims=True); dark = {'brows': 0.75, 'lashes': 0.3}[part]; a[..., :3] = (a[..., :3] * 0.35 + lum * 0.65) * dark / max(0.12, float(mean.mean())) * 0.33
-    if part == 'lashes': a[..., 3] *= 0.6
+    if part == 'lashes': a[..., 3] *= 0.75
+    if part == 'eyes':  # ảnh gốc nâu ngả đỏ: đưa về nâu hạt dẻ, tròng sáng hơn chút cho có hồn, lòng trắng ngả ấm
+        rgb = a[..., :3]; lum = rgb.mean(-1, keepdims=True); iris = np.clip((rgb.max(-1, keepdims=True) - rgb.min(-1, keepdims=True)) * 4, 0, 1) * (lum < 0.5)
+        a[..., :3] = rgb * (1 - iris) + (lum * [1.25, 0.82, 0.52] * 0.8 + rgb * 0.2) * 2.0 * iris; a[..., :3] = np.where(lum > 0.5, a[..., :3] * [1.0, 0.95, 0.88], a[..., :3])
     atlas[y:y + s, x:x + s] = a
     f, u = faces_of(B[part + '_f']), B[part + '_uv']; t = np.concatenate([q[:len(p)] for p, q in zip(f, u)]); print(part, 'uv', t.min(0).round(2), t.max(0).round(2), 'alpha', a[..., 3].mean().round(3))
-    parts[part] = (B[part] - [0, 0, 0.0009 * (part == 'eyes')], f, np.stack([(x + np.clip(t[:, 0], 0, 1) * s) / 2048, (y + (1 - np.clip(t[:, 1], 0, 1)) * s) / 1024], 1))
+    parts[part] = (B[part] - [0, 0, 0.0014 * (part == 'eyes')], f, np.stack([(x + np.clip(t[:, 0], 0, 1) * s) / 2048, (y + (1 - np.clip(t[:, 1], 0, 1)) * s) / 1024], 1))
 save(WHO + '_hair', atlas)
 
 

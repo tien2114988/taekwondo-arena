@@ -260,6 +260,12 @@ export function finish(C, rng = Math.random) {
 
 /** Sức của một võ sĩ. Đối thủ trong nước mạnh dần theo từng mùa. */
 export const strength = (C, c) => (c[0] !== '#' ? C.str[c] : (UNITS[c.slice(1)]?.str ?? 700 + 50 * c[1]) + 40 * Math.min(6, C.year - 1));
+/** Từ bán kết trở lên không có luật chênh 15 điểm. */
+export const LATE = ['sf', 'br', 'f'];
+const BASE = { nat: 820, open1: 900, region: 950, open2: 1050, cont: 1130, games: 1200, gp1: 1300, gp2: 1330, gp3: 1360, final: 1480, chal: 1250, slam: 1500, qual: 1380, oly: 1500 };
+const ROUND = { pre: 0, r32: 0, r16: 80, qf: 220, rep: 260, sf: 360, br: 360, f: 480 };
+/** Mức máy của đối thủ: theo tầm giải, càng vào sâu càng căng (chung kết giải nhỏ khó hơn vòng ngoài giải lớn), cộng sức riêng của người đó. */
+export const levelOf = (C, k, foe) => Math.round(0.65 * (BASE[C.cup.id] + ROUND[k]) + 0.35 * strength(C, foe));
 /** Tên võ sĩ, tên gọi ngắn, đoàn, cờ (tỉnh thành thì là mã). Của mình thì tên do người chơi đặt. */
 export function who(C, c, id) {
   const home = id === 'nat' && c === C.me && UNITS[C.unit], u = home || (c[0] === '#' && UNITS[c.slice(1)]), n = NATIONS[c[0] === '#' ? C.me : c];

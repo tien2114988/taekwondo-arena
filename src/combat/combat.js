@@ -25,10 +25,10 @@ export class Combat {
     this.rng = Math.random; // đấu online thay bằng số do máy chủ phát, hai máy như nhau
   }
 
-  /** Trận mới. `intro`: chờ màn vào sân xong mới gọi enterReady(). */
-  reset(fighters, { training = false, intro = false } = {}) {
+  /** Trận mới. `late`: bán kết trở lên, không có luật chênh điểm. `intro`: chờ màn vào sân xong mới gọi enterReady(). */
+  reset(fighters, { training = false, intro = false, late = false } = {}) {
     this.training = training;
-    this.match = createMatch();
+    this.match = createMatch(late);
     this.f = fighters;
     this.halted = null;
     this.clinchT = 0;
@@ -105,7 +105,6 @@ export class Combat {
     // lấy cả hai va chạm trước rồi mới xử lý, để hai đòn trúng cùng lúc đều tính
     const h1 = this.hitTest(chung, hong), h2 = this.hitTest(hong, chung);
     for (const f of [chung, hong]) if (f.attackNo !== f.countedNo) { f.countedNo = f.attackNo; if (f.state === 'attack') m.current.tech[f.side].attacks++; }
-    for (const [h, a, d] of [[h1, chung, hong], [h2, hong, chung]]) if (h && h.move.kind !== 'push' && !this.training) h.dull = this.dull(a, d, h);
     if (h1) this.land(chung, hong, h1);
     if (h2 && !m.ko) this.land(hong, chung, h2);
     if (m.ko) return;
@@ -212,27 +211,25 @@ export class Combat {
     if (!hb || !def.canBeHit) return null;
     const z = CFG.hurt[att.move.zone];
     const target = { x: def.x, y: z.y, z: def.z, r: z.r };
-    return spheresOverlap(hb, target) ? { move: att.move, x: def.x - att.fx * z.r, z: def.z - att.fz * z.r, y: hb.y, counter: def.exposed } : null;
+    return spheresOverlap(hb, target) ? { move: att.move, x: def.x - att.fx * z.r, z: def.z - att.fz * z.r, y: hb.y, counter: def.exposed, off: this.off(att, def, hb) } : null;
   }
 
   /**
-   * Giáp điện tử: chạm chưa chắc có điểm. Không tính: đá vào lưng; đối thủ đang lùi (sượt); mình vừa bị trúng trong lúc đá;
-   * hai chân vướng nhau; đối thủ vừa đá trúng xong, tay chân còn che. Còn lại thì tuỳ lực cú đá.
-   * @returns {null|'back'|'light'} null = có điểm
+   * Bàn chân lệch chỗ nào khỏi giáp. Đá mặt thì chạm là có điểm; vào thân (cả sau lưng) thì cả bàn chân phải nằm trên giáp.
+   * @returns {null|'near'|'graze'} null = có điểm; near = sát quá, chân chưa duỗi hết; graze = với không tới hoặc lệch sang bên
    */
-  dull(att, def, { move, counter }) {
-    if (move.zone === 'body' && def.backTurned) return 'back';
-    const tangled = def.state === 'attack' && (def.phase === 'recovery' ? def.struck : def.t > def.startup * RULES.tangle);
-    if (att.shaken || tangled || (def.state === 'step' && def.stepBack)) return 'light';
-    const p = RULES.power, need = !counter ? p.plain : def.extraRec > CFG.whiffExtra ? p.perfect : p.counter;
-    return this.rng() < need ? null : 'light';
+  off(att, def, foot) {
+    if (att.move.zone === 'head') return null;
+    const dx = def.x - foot.x, dz = def.z - foot.z, deep = dx * att.fx + dz * att.fz, f = CFG.full;
+    if (deep < f.near) return 'near';
+    return deep > f.far || Math.abs(dx * att.fz - dz * att.fx) > f.side ? 'graze' : null;
   }
 
   land(att, def, hit) {
-    const m = this.match, move = hit.move, fx = this.fx;
+    const m = this.match, move = hit.move, fx = this.fx, graze = !!hit.off;
     att.struck = true;
     const attacking = def.phase === 'active' || (def.phase === 'startup' && def.t > def.startup * 0.35 && def.move.kind === 'kick');
-    const st = m.stats[att.side], out = def.receiveHit(move, att, !hit.dull && this.rng() < RULES.downChance);
+    const st = m.stats[att.side], out = def.receiveHit(move, att, this.rng() < RULES.downChance);
     if (out === 'shoved') return this.shove(att, def, hit, attacking);
 
     if (out === 'blocked') {
@@ -245,8 +242,8 @@ export class Combat {
       this.onEvent({ type: 'block', side: def.side, move });
       return;
     }
-    const pts = this.training ? scoreFor(move) : hit.dull ? 0 : awardHit(m, att.side, move);
-    if (hit.dull) def.push *= CFG.push.dull;
+    const pts = graze ? 0 : this.training ? scoreFor(move) : awardHit(m, att.side, move);
+    if (graze) def.push *= CFG.push.graze;
     if (pts) {
       st[move.zone]++;
       if (move.kind === 'punch') st.punches++;
@@ -255,13 +252,13 @@ export class Combat {
     }
 
     const head = move.zone === 'head';
-    if (hit.dull) sfx.block(); else if (head) sfx.headHit(); else if (move.kind === 'kick') sfx.kick(); else sfx.punch();
+    if (graze) sfx.block(); else if (head) sfx.headHit(); else if (move.kind === 'kick') sfx.kick(); else sfx.punch();
     if (pts && (hit.counter || move.spin || head)) sfx.kiap();
     const down = out === 'down' || out === 'fall';
-    const power = down ? 3 : hit.dull ? 0.5 : hit.counter ? 2 : head ? 1.5 : 1;
+    const power = down ? 3 : graze ? 0.5 : hit.counter ? 2 : head ? 1.5 : 1;
     fx.shake(0.15 + power * 0.18);
     fx.sparks(hit.x, hit.y, hit.z, head && pts ? 0xffd166 : 0xffffff, Math.round(8 * power));
-    if (pts || hit.dull === 'back') fx.floatScore(hit.x, hit.y + 0.3, hit.z, pts ? '+' + pts : 'LƯNG', !pts ? '#9aa6bd' : head ? '#ffd166' : '#eaf2ff');
+    if (pts || graze) fx.floatScore(hit.x, hit.y + 0.3, hit.z, pts ? '+' + pts : hit.off === 'near' ? 'GẦN QUÁ' : 'SƯỢT', !pts ? '#9aa6bd' : head ? '#ffd166' : '#eaf2ff');
     if (pts) this.hud.tag(att.side, move.spin ? (head ? 'XOAY MẶT' : 'XOAY GIÁP') : head ? 'MẶT' : move.kind === 'punch' ? 'ĐẤM' : 'GIÁP', pts);
     const both = this.lastHit.side === def.side && this.clock - this.lastHit.at < 0.45;
     this.lastHit = { side: att.side, at: this.clock };

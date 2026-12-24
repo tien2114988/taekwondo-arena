@@ -5,13 +5,13 @@
  * không đọc nút bấm, và đòn khởi động nhanh hơn phản xạ thì nó không kịp né.
  */
 import { CFG, RULES, MOVES, PICK, rangeOf } from '../combat/config.js';
-import { outBy } from '../combat/geometry.js';
+import { len, outBy } from '../combat/geometry.js';
 
 export const AI_PRESETS = {
-  easy:   { label: 'Dễ', tempo: 1.35, react: 0.28, dodge: 0.3, block: 0.5, counter: 0.3, attack: 0.5, combo: [0.2, 2], head: 0.15, spin: 0.08, feint: 0, think: [1.8, 3.2], sloppy: 0.16 },
-  normal: { label: 'Vừa', tempo: 1.1, react: 0.19, dodge: 0.5, block: 0.42, counter: 0.6, attack: 0.65, combo: [0.45, 3], head: 0.3, spin: 0.18, feint: 0.08, think: [1.1, 2.2], sloppy: 0.08 },
-  hard:   { label: 'Khó', tempo: 1, react: 0.13, dodge: 0.62, block: 0.35, counter: 0.85, attack: 0.8, combo: [0.6, 3], head: 0.4, spin: 0.26, feint: 0.18, think: [0.6, 1.4], sloppy: 0.03 },
-  elite:  { label: 'Đỉnh cao', tempo: 1, react: 0.1, dodge: 0.7, block: 0.29, counter: 0.95, attack: 0.9, combo: [0.7, 3], head: 0.45, spin: 0.3, feint: 0.22, think: [0.4, 1.05], sloppy: 0.015 },
+  easy:   { label: 'Dễ', tempo: 1.35, react: 0.28, dodge: 0.3, block: 0.5, counter: 0.3, attack: 0.5, combo: [0.2, 2], head: 0.15, spin: 0.08, feint: 0, think: [1.8, 3.2], sloppy: 0.16, aim: 0 },
+  normal: { label: 'Vừa', tempo: 1.1, react: 0.2, dodge: 0.45, block: 0.42, counter: 0.6, attack: 0.65, combo: [0.45, 3], head: 0.3, spin: 0.18, feint: 0.08, think: [1.1, 2.2], sloppy: 0.08, aim: 0.3 },
+  hard:   { label: 'Khó', tempo: 1, react: 0.16, dodge: 0.52, block: 0.38, counter: 0.7, attack: 0.72, combo: [0.6, 3], head: 0.4, spin: 0.26, feint: 0.18, think: [0.8, 1.8], sloppy: 0.03, aim: 0.5 },
+  elite:  { label: 'Đỉnh cao', tempo: 1, react: 0.12, dodge: 0.66, block: 0.32, counter: 0.95, attack: 0.9, combo: [0.7, 3], head: 0.45, spin: 0.3, feint: 0.22, think: [0.6, 1.3], sloppy: 0.015, aim: 0.95 },
 };
 
 const RUNGS = [[800, 'easy'], [1150, 'normal'], [1600, 'hard'], [2000, 'elite']]; // điểm xếp hạng ứng với từng mức
@@ -73,7 +73,7 @@ export class AIController {
     const gap = me.gapTo(opp), tired = me.evade > 1; // lùi hai nhịp rồi thì không lùi nữa kẻo bị phạt
 
     // --- mắt nhìn: trễ `react` giây ---
-    this.seen.push({ at: now, no: opp.attackNo, move: opp.move, phase: opp.phase, exposed: opp.exposed, t: opp.t, startup: opp.startup });
+    this.seen.push({ at: now, x: opp.x, z: opp.z, no: opp.attackNo, move: opp.move, phase: opp.phase, exposed: opp.exposed, t: opp.t, startup: opp.startup });
     while (this.seen.length > 1 && this.seen[1].at <= now - c.react) this.seen.shift();
     const s = this.seen[0].at <= now - c.react ? this.seen[0] : null;
 
@@ -116,6 +116,8 @@ export class AIController {
       const must = now - this.lastAttack >= this.limit; // không để bị phạt thụ động
       this.nextThink = now + (must ? this.rand(0.1, 0.35) : Math.min(this.rand(...c.think), Math.max(0.3, this.lastAttack + this.limit - now)));
       const cornered = me.roomBehind < 1.1, pressing = opp.roomBehind < 1.4;
+      const [p, q] = this.seen, drift = q ? len(q.x - p.x, q.z - p.z) / (q.at - p.at) : 0;
+      if (drift > 0.5 && !must && this.chance(c.aim)) { this.nextThink = now + 0.08; return it; } // đối thủ đang di chuyển thì đá dễ sượt: chờ họ đứng lại
       const id = gap < CFG.clinch ? this.chooseClose(opp) : this.chooseAttack(gap);
       if (id && this.chance(must ? 0.9 : gap < CFG.clinch ? 0.7 : c.attack + (cornered || pressing ? 0.15 : 0))) return this.attack(it, id, now);
       if (gap > 2.3 || must) { // áp sát

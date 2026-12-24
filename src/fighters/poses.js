@@ -291,30 +291,41 @@ export const LIMP = (() => {
   p.splice(18, 6, -0.21, G, -0.02, -0.7, -0.35, 0.7);
   return p;
 })();
-const HOLD = [0.36, -0.22, 0.2], SIDE = [-0.31, -0.4, 0.03]; // tay trái ôm mũ, tay phải buông
-const STRIDE = 1.36;
+const HOLD = [0.36, -0.22, 0.2], SIDE = [-0.29, -0.44, 0.03]; // tay trái ôm mũ, tay phải buông
+const upright = (left, w = 0.045) => { const p = stand(left, SIDE.slice(), 0, 0, w); p[11] = p[20] = 0; p[12] = 0.16; p[21] = -0.16; return p; }; // hai chân ngang nhau, gót sát
+/* Bước đi theo số đo dáng đi người thật: chân chạm sàn 60% chu kỳ, chạm bằng gót, rời sàn bằng mũi chân. */
+const STRIDE = 1.3, DOWN = 0.6, REACH = 0.3, BALL = 0.13, RISE = G - 0.027; // BALL, RISE: ụ ngón chân nằm trước và dưới cổ chân
+/** Bàn chân tại pha u (0 = gót chạm sàn): [z cổ chân, y cổ chân, z mũi chân, y mũi chân]. */
+export function footfall(u) {
+  const heel = 0.95, roll = (a) => [-BALL * Math.cos(a) + RISE * Math.sin(a), BALL * Math.sin(a) + RISE * Math.cos(a)]; // cổ chân so với ụ ngón khi gót nhấc góc a
+  if (u < DOWN) {
+    const ball = REACH + BALL - STRIDE * u, a = heel * clamp((u - 0.36) / (DOWN - 0.36)) ** 1.6, up = 0.33 * (1 - ease(u / 0.1)), [z, y] = roll(a - up);
+    return up ? [REACH - STRIDE * u, G + 0.012 * up, BALL * Math.cos(up) + RISE * Math.sin(up), BALL * Math.sin(up) - RISE * Math.cos(up)] : [ball + z, 0.027 + y, -z, -y];
+  }
+  const w = (u - DOWN) / (1 - DOWN), [z0, y0] = roll(heel), from = REACH + BALL - STRIDE * DOWN + z0, v = -STRIDE * (1 - DOWN), w2 = w * w, w3 = w2 * w;
+  const a = mix(heel, -0.33, ease(w * 1.25)), [z, y] = roll(a);
+  return [from * (2 * w3 - 3 * w2 + 1) + v * 0.4 * (w3 - 2 * w2 + w) + REACH * (3 * w2 - 2 * w3) + v * (w3 - w2), mix(0.027 + y0, G, ease(w)) + 0.035 * Math.sin(Math.PI * w), -z, -y];
+}
 /** Dáng nghi thức. Đi bộ: chu kỳ tính theo quãng đường nên bàn chân không trượt. */
 export function actPose(name, f) {
-  const t = Math.min(1, f.t / 0.5), helmetOn = f.helmetOn, left = helmetOn ? [0.31, -0.4, 0.03] : HOLD;
+  const helmetOn = f.helmetOn, left = helmetOn ? [0.29, -0.44, 0.03] : HOLD;
   if (name === 'walk') {
-    const ph = ((f.walked / STRIDE) % 1 + 1) % 1, moving = Math.min(1, Math.hypot(f.ux, f.uz) / 0.8), p = stand(left, SIDE.slice(), 0, 0, 0.075);
-    for (const [i, o] of [[9, 0], [18, 0.5]]) {
-      const u = (ph + o) % 1, h = STRIDE / 4, k = u < 0.5 ? 1 - u * 4 : -1 + 2 * ease((u - 0.5) * 2), up = u < 0.5 ? 0 : Math.sin((u - 0.5) * TURN);
-      p[i + 2] = k * h * moving; p[i + 1] = G + (0.09 * up + (u > 0.38 && u < 0.5 ? (u - 0.38) * 0.4 : 0)) * moving;
-      p[i + 4] = mix(-0.5, up > 0 ? mix(-1.3, 0.15, (u - 0.5) * 2) : -0.5 - Math.max(0, u - 0.36) * 4, moving);
-    }
-    const c = Math.cos(ph * TURN) * moving;
-    p[1] = 0.985 - (0.008 + 0.02 * Math.cos(ph * TURN * 2)) * moving; // thấp nhất lúc hai chân chạm sàn, cao nhất khi chân trụ thẳng
-    p[3] = -0.1 * c; p[6] = 0.12 * c;
-    p[32] += 0.24 * c; p[31] += 0.05 * Math.abs(c); if (helmetOn) p[29] -= 0.24 * c;
-    return p;
+    const ph = ((f.walked / STRIDE) % 1 + 1) % 1, moving = Math.min(1, Math.hypot(f.ux, f.uz) / 0.8), p = upright(left, 0.05), still = p.slice();
+    for (const [i, o] of [[9, 0], [18, 0.5]]) { const [z, y, tz, ty] = footfall((ph + o) % 1); p[i + 1] = y; p[i + 2] = z; p[i + 3] *= BALL; p[i + 4] = ty; p[i + 5] = tz; }
+    const c = Math.cos(ph * TURN), s = Math.sin(ph * TURN); // c = 1: chân trái đưa trước; s = 1: đứng trụ chân trái
+    p[0] = 0.022 * s; p[1] = 0.955 - 0.02 * Math.cos((ph - 0.05) * TURN * 2); // thấp nhất khi hai chân cùng chạm sàn, cao nhất khi chân trụ thẳng; người dồn sang chân trụ
+    p[3] = -0.13 * c; p[4] = 0.03; p[5] = 0.035 * s; p[6] = 0.1 * c; p[7] = 0.045; p[8] = -0.02 * s;
+    const swing = (k, d) => { p[k + 2] += 0.03 + 0.2 * d; p[k + 1] += 0.03 + 0.05 * Math.max(0, d); }; // tay vung ngược chân, ra trước thì gập khuỷu
+    swing(30, c); if (helmetOn) swing(27, -c); else p[28] += 0.008 * Math.cos((ph - 0.05) * TURN * 2);
+    return lerpPose(still, p, moving);
   }
-  if (name === 'bow') { // cúi hơn 30 độ, đầu cúi theo (Điều 10, 4.2)
-    const p = stand(left, SIDE, 0, 0.02, 0.07), k = ease(t);
-    p[2] -= 0.13 * k; p[1] -= 0.012 * k; p[4] = 0.5 * k; p[7] = 0.85 * k;
+  if (name === 'bow') { // gập từ hông chừng 45 độ, lưng thẳng, gối thẳng, tay buông dọc đùi; xuống nhanh, dừng một nhịp rồi mới lên
+    const p = upright(left), k = ease(f.t / 0.55);
+    p[1] -= 0.015 * k; p[2] -= 0.17 * k; p[4] = 0.75 * k; p[7] = 0.98 * k;
+    p[32] += 0.2 * k; if (helmetOn) p[29] += 0.2 * k;
     return p;
   }
   if (name === 'wave') return stand(left, [-0.3, 0.62 + 0.03 * Math.sin(f.t * 9), 0.1 + 0.06 * Math.sin(f.t * 9)], 0, -0.02, 0.12);
   if (name === 'helmet') return stand([0.13, 0.5, 0.16], [-0.13, 0.5, 0.16], 0, 0.1, 0.13);
-  return stand(left, SIDE, 0, 0, 0.07); // nghiêm
+  return upright(left); // nghiêm
 }

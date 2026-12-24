@@ -1,6 +1,6 @@
 /** Các màn của chế độ Giải đấu: chọn nước và tỉnh thành, mùa giải, nhánh đấu, bục nhận giải, xếp hạng. Luật nằm ở career/career.js. */
 import { settings } from '../core/settings.js';
-import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, strength, places, award, entrants, lands } from '../career/career.js';
+import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, levelOf, LATE, places, award, entrants, lands } from '../career/career.js';
 import { btn, head, el } from './parts.js';
 import { icon } from './icons.js';
 import { emblem, tint } from './emblems.js';
@@ -71,7 +71,7 @@ export class CareerScreens {
   fight() {
     const { C } = this, { k, foe, side } = bout(C), stage = STAGE[k], [chung, hong] = (side === 'chung' ? [C.me, foe] : [foe, C.me]).map((c) => this.card(c));
     this.live = true;
-    this.menu.start({ type: 'ai', career: { title: `${eventNow(C).name} · ${stage}`, stage: stage.toUpperCase(), side, chung, hong, level: strength(C, foe) } });
+    this.menu.start({ type: 'ai', career: { title: `${eventNow(C).name} · ${stage}`, stage: stage.toUpperCase(), side, chung, hong, level: levelOf(C, k, foe), late: LATE.includes(k) } });
     this.side = side;
   }
   /** Trận vừa ngã ngũ: ghi ngay, để tải lại trang không đánh lại được trận đã thua. */

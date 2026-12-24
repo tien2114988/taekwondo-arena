@@ -125,6 +125,13 @@ describe('thắng 2/3 hiệp', () => {
     expect(endRound(m)).toBe('over');
     expect(m).toMatchObject({ winner: 'chung', phase: 'over', winReason: 'Thắng 2–1 hiệp' });
   });
+  it('bán kết trở lên: chênh bao nhiêu cũng đánh hết giờ', () => {
+    const m = createMatch(true);
+    hits(m, 'hong', ...Array(6).fill('head'));
+    expect([m.current.scores.hong, m.current.winner]).toEqual([18, null]);
+    expect(endRound(m)).toBe('continue');
+    expect(m.rounds[0].winner).toBe('hong');
+  });
   it('thắng 2–0 thì không đấu hiệp 3', () => {
     const m = createMatch();
     hits(m, 'hong', 'body'); endRound(m);

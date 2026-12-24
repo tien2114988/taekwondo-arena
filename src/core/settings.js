@@ -2,7 +2,7 @@
 import { RULES } from '../combat/config.js';
 
 const KEY = 'tkd-settings';
-const DEFAULTS = { touchMode: 'buttons', btnSize: 72, btnOpacity: 55, vibrate: true, quality: 'auto', roundSeconds: 90, lessons: [], name: '', token: '' };
+const DEFAULTS = { touchMode: 'buttons', btnSize: 72, btnOpacity: 55, music: 70, vibrate: true, quality: 'auto', roundSeconds: 90, lessons: [], name: '', token: '' };
 
 function load() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }

@@ -14,10 +14,10 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
 - Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ, tự áp sát, tự đẩy theo cần gạt.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
-- Chỉ cú đạp chặn được cú đá của đối thủ; hai chân vướng nhau thì không ai có điểm.
-- Màn vào sân (vẫy tay, đi vào, chào, đội mũ), bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
+- Chỉ cú đạp chặn được cú đá của đối thủ. Ghi điểm thuần kỹ năng: đá thân phải đúng cự ly để cả bàn chân nằm trên giáp (kể cả giáp lưng), đá mặt chạm là có điểm.
+- Màn vào sân (vẫy tay, đi vào, chào, đội mũ) có khán giả hò hét và nhạc nền, bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
 - Né bằng khoảng cách thật, né hoàn hảo, đá liên hoàn 3 cú, giả đòn, đỡ.
-- Luật WT 06/2026: thắng 2 trong 3 hiệp, điểm tính riêng từng hiệp, chỉ cú đá sạch mới có điểm (đá lưng, đá sượt, vướng chân thì không), chênh 15 điểm dừng hiệp, 5 gam-jeom thua hiệp, 5 giây không ra đòn là bị phạt, lái/360 trúng mặt có thể làm đối thủ ngã và bị đếm, từ lần bị đếm thứ 3 trong một hiệp có thể bị knock-out (thua luôn, y tế khiêng cáng ra). Phạm lỗi thì trọng tài hô "Kal-yeo", dừng giờ, ra hiệu phạt rồi mới đấu tiếp.
+- Luật WT 06/2026: thắng 2 trong 3 hiệp, điểm tính riêng từng hiệp, chênh 15 điểm dừng hiệp (từ bán kết trở lên thì đấu hết giờ), 5 gam-jeom thua hiệp, 5 giây không ra đòn là bị phạt, lái/360 trúng mặt có thể làm đối thủ ngã và bị đếm, từ lần bị đếm thứ 3 trong một hiệp có thể bị knock-out (thua luôn, y tế khiêng cáng ra). Phạm lỗi thì trọng tài hô "Kal-yeo", dừng giờ, ra hiệu phạt rồi mới đấu tiếp.
 - Cảm ứng (nút hoặc vuốt), bàn phím, tay cầm. Chất lượng đồ hoạ tự hạ khi máy yếu.
 
 ## Điều khiển

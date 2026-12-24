@@ -9,22 +9,26 @@ TARGETS = os.path.join(LocationService.get_mpfb_data('targets'))
 # face: tên dáng MPFB → mức. 'x|' = áp cho cả hai bên trái phải
 PEOPLE = {
     'chung': dict(
-        macro=dict(gender=1.0, age=0.53, muscle=0.8, weight=0.36, proportions=0.9, height=0.62, race=dict(asian=0.9, caucasian=0.1, african=0.0)),
-        face={'head/head-oval': 0.45, 'head/head-fat-decr': 0.6, 'head/head-scale-horiz-decr': 0.2, 'chin/chin-bones-incr': 0.4, 'chin/chin-jaw-drop-decr': 0.25, 'chin/chin-width-decr': 0.45, 'chin/chin-prominent-incr': 0.2,
-              'cheek/x|cheek-volume-decr': 0.4, 'cheek/x|cheek-bones-incr': 0.3, 'nose/nose-scale-horiz-decr': 0.45, 'nose/nose-greek-incr': 0.3, 'nose/nose-point-width-decr': 0.35, 'nose/nose-flaring-decr': 0.3,
-              'eyes/x|eye-scale-incr': 0.1, 'eyes/x|eye-bag-decr': 0.5, 'eyes/x|eye-corner2-up': 0.2, 'eyebrows/eyebrows-trans-down': 0.25, 'mouth/mouth-angles-up': 0.3, 'mouth/mouth-scale-vert-decr': 0.15, 'mouth/mouth-scale-horiz-incr': 0.15,
-              'neck/neck-double-decr': 0.8, 'neck/neck-scale-depth-decr': 0.35, 'neck/measure-neck-circ-decr': 0.3, 'ears/x|ear-wing-decr': 0.5, 'ears/x|ear-scale-decr': 0.2},
-        skin='young_asian_male', brows='eyebrow004', lashes='eyelashes01'),
+        macro=dict(gender=1.0, age=0.55, muscle=0.8, weight=0.36, proportions=0.9, height=0.62, race=dict(asian=0.72, caucasian=0.28, african=0.0)),
+        face={'head/head-oval': 0.25, 'head/head-rectangular': 0.25, 'head/head-fat-decr': 0.35, 'head/head-scale-horiz-decr': 0.35, 'chin/chin-bones-incr': 0.55, 'chin/chin-width-decr': 0.15, 'chin/chin-triangle': 0.2, 'chin/chin-prominent-incr': 0.35,
+              'cheek/x|cheek-bones-incr': 0.45, 'cheek/x|cheek-volume-decr': 0.35, 'nose/nose-scale-horiz-decr': 0.5, 'nose/nose-greek-incr': 0.35, 'nose/nose-point-width-decr': 0.3, 'nose/nose-flaring-decr': 0.35, 'nose/nose-scale-depth-incr': 0.1, 'nose/nose-volume-decr': 0.25,
+              'eyes/x|eye-scale-incr': 0.15, 'eyes/x|eye-height2-incr': 0.2, 'eyes/x|eye-bag-decr': 0.6, 'eyes/x|eye-corner2-up': 0.25, 'eyebrows/eyebrows-angle-up': 0.55, 'eyebrows/eyebrows-trans-down': 0.25,
+              'mouth/mouth-angles-up': 0.25, 'mouth/mouth-scale-vert-decr': 0.2, 'mouth/mouth-scale-horiz-decr': 0.12, 'mouth/mouth-lowerlip-volume-decr': 0.25, 'mouth/mouth-upperlip-volume-decr': 0.2,
+              'neck/neck-double-decr': 0.8, 'neck/neck-scale-depth-decr': 0.35, 'neck/measure-neck-circ-decr': 0.1, 'ears/x|ear-wing-decr': 0.6, 'ears/x|ear-scale-decr': 0.25},
+        skin='young_asian_male', brows='eyebrow009', lashes='eyelashes01'),
     'hong': dict(
         macro=dict(gender=1.0, age=0.55, muscle=0.82, weight=0.36, proportions=0.9, height=0.6, race=dict(asian=0.12, caucasian=0.75, african=0.13)),
-        face={'head/head-rectangular': 0.35, 'head/head-fat-decr': 0.6, 'chin/chin-prominent-incr': 0.3, 'chin/chin-bones-incr': 0.5, 'chin/chin-jaw-drop-decr': 0.2, 'chin/chin-cleft-incr': 0.2, 'nose/nose-hump-incr': 0.2, 'nose/nose-point-width-decr': 0.2, 'nose/nose-scale-depth-decr': 0.15,
-              'cheek/x|cheek-bones-incr': 0.25, 'cheek/x|cheek-volume-decr': 0.2, 'eyebrows/eyebrows-trans-down': 0.35, 'eyes/x|eye-bag-decr': 0.4, 'mouth/mouth-angles-up': 0.35,
-              'neck/neck-double-decr': 0.8, 'neck/neck-scale-depth-decr': 0.3, 'neck/measure-neck-circ-decr': 0.25, 'ears/x|ear-wing-decr': 0.5},
-        skin='young_caucasian_male2', brows='eyebrow008', lashes='eyelashes01'),
+        face={'head/head-oval': 0.15, 'head/head-fat-decr': 0.35, 'head/head-scale-vert-decr': 0.15, 'head/head-scale-horiz-decr': 0.15, 'chin/chin-prominent-incr': 0.2, 'chin/chin-bones-incr': 0.75, 'chin/chin-jaw-drop-decr': 0.3, 'chin/chin-width-decr': 0.15, 'chin/chin-cleft-incr': 0.2,
+              'nose/nose-point-width-decr': 0.3, 'nose/nose-scale-horiz-decr': 0.25, 'nose/nose-scale-depth-decr': 0.15, 'nose/nose-volume-decr': 0.35, 'nose/nose-hump-decr': 0.2, 'nose/nose-point-up': 0.15,
+              'cheek/x|cheek-bones-incr': 0.5, 'cheek/x|cheek-volume-decr': 0.35, 'eyes/x|eye-scale-incr': 0.2, 'eyes/x|eye-height2-incr': 0.15, 'eyes/x|eye-bag-decr': 0.6, 'eyes/x|eye-push1-out': 0.25,
+              'eyebrows/eyebrows-trans-backward': 0.35, 'eyebrows/eyebrows-angle-up': 0.35, 'eyebrows/eyebrows-trans-down': 0.3, 'mouth/mouth-angles-up': 0.3, 'mouth/mouth-scale-vert-decr': 0.1,
+              'neck/neck-double-decr': 0.8, 'neck/neck-scale-depth-decr': 0.3, 'neck/measure-neck-circ-decr': 0.1, 'ears/x|ear-wing-decr': 0.6},
+        skin='young_caucasian_male2', brows='eyebrow009', lashes='eyelashes01'),
     'referee': dict(
-        macro=dict(gender=1.0, age=0.68, muscle=0.6, weight=0.48, proportions=0.75, height=0.58, race=dict(asian=0.8, caucasian=0.2, african=0.0)),
-        face={'head/head-square': 0.3, 'head/head-fat-decr': 0.45, 'nose/nose-scale-horiz-decr': 0.35, 'nose/nose-flaring-decr': 0.3, 'cheek/x|cheek-volume-decr': 0.25, 'chin/chin-bones-incr': 0.3, 'mouth/mouth-angles-up': 0.3, 'neck/neck-double-decr': 0.7, 'neck/measure-neck-circ-decr': 0.2, 'ears/x|ear-wing-decr': 0.5},
-        skin='middleage_asian_male', brows='eyebrow012', lashes='eyelashes01'),
+        macro=dict(gender=1.0, age=0.64, muscle=0.6, weight=0.48, proportions=0.75, height=0.58, race=dict(asian=0.8, caucasian=0.2, african=0.0)),
+        face={'head/head-square': 0.2, 'head/head-oval': 0.2, 'head/head-fat-decr': 0.35, 'nose/nose-scale-horiz-decr': 0.4, 'nose/nose-flaring-decr': 0.3, 'nose/nose-volume-decr': 0.2, 'cheek/x|cheek-volume-decr': 0.2, 'cheek/x|cheek-bones-incr': 0.3, 'chin/chin-bones-incr': 0.35, 'chin/chin-prominent-incr': 0.2,
+              'mouth/mouth-angles-up': 0.3, 'eyes/x|eye-scale-incr': 0.2, 'eyes/x|eye-height2-incr': 0.2, 'eyes/x|eye-bag-decr': 0.4, 'eyebrows/eyebrows-angle-up': 0.3, 'neck/neck-double-decr': 0.7, 'neck/measure-neck-circ-decr': 0.1, 'ears/x|ear-wing-decr': 0.6},
+        skin='middleage_asian_male', brows='eyebrow009', lashes='eyelashes01'),
 }
 
 

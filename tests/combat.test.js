@@ -77,9 +77,9 @@ describe('lùi nhịp', () => {
     const b = bout(1.3).run(0.02).run(0.27, BACK).run(0.7, {}, { attack: 'tat' });
     expect(b.count('hit', 'hong')).toBe(1);
   });
-  it('đi bộ lùi không né được', () => {
+  it('đi bộ lùi kịp thì cú đá cùng lắm chỉ sượt, không có điểm', () => {
     const b = bout(1.6).run(0.7, { axis: -1 }, { attack: 'tat' });
-    expect(b.count('hit', 'hong')).toBe(1);
+    expect(b.m.current.scores.hong).toBe(0);
   });
   it('né hoàn hảo khi lùi sát lúc chạm, và kéo dài thời gian hồi của đối thủ', () => {
     const late = bout(1.6).run(atContact('tat', 0.1), {}, { attack: 'tat' }).run(0.25, BACK);
