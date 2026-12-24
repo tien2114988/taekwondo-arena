@@ -75,8 +75,14 @@ group('Giải đấu', () => {
     expect([lands(C, 'games'), lands(C, 'oly'), lands(C, 'open1')]).toEqual([35, 60, 0]);
   });
 
+  it('sức mạnh các đoàn xếp đúng thứ tự bảng huy chương, 7 đoàn không dự là yếu nhất', () => {
+    const str = Object.values(UNITS).map((u) => u.str), out = Object.values(UNITS).filter((u) => u.str === Math.min(...str)).map((u) => u.code);
+    expect(str).toEqual([...str].sort((a, b) => b - a));
+    expect(out).toEqual(['BN', 'CB', 'ĐB', 'HT', 'NB', 'QT', 'TQ']);
+  });
+
   it('Đại hội toàn quốc: đủ 34 tỉnh thành và 2 ngành, 8 đoàn cuối đấu vòng loại lấy 4 chỗ', () => {
-    for (const unit of ['HCM', 'LCH']) {
+    for (const unit of ['HCM', 'TQ']) {
       const C = newCareer('VN', unit, seeded(3)); enter(C, seeded(4));
       const cup = C.cup, all = [...cup.stages[0].ms, ...cup.main].flatMap((m) => [m.a, m.b]).filter((c) => c[0] !== '?');
       expect(entrants(C, 'nat')).toHaveLength(36);

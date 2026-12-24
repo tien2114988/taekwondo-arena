@@ -114,9 +114,8 @@ export function exitImmersive() {
 export function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   if (!import.meta.env.PROD) return;
-  const base = import.meta.env.BASE_URL || '/';
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch(() => {});
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
 

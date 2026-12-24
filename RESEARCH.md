@@ -235,13 +235,13 @@ Là quy ước của game, không phải luật: ngưỡng điểm hoặc hạng
 
 | Giải | Thật | Trong game |
 |---|---|---|
-| [Đại hội toàn quốc 2026](https://voh.com.vn/the-thao/taekwondo-tp-ho-chi-minh-lap-hat-trick-nhat-toan-doan-tai-dai-hoi-the-thao-toan-quoc-2026-683183.html) | Taekwondo: TP.HCM 7 vàng, Đà Nẵng 4, Hà Nội và Vĩnh Long 3; 29 đoàn dự | 36 đoàn: [34 tỉnh thành](https://baolamdong.vn/danh-sach-34-tinh-thanh-cua-viet-nam-theo-vung-mien-394955.html), Công an, Quân đội; 8 đoàn yếu nhất đấu vòng loại |
+| [Đại hội toàn quốc 2026](https://voh.com.vn/the-thao/taekwondo-tp-ho-chi-minh-lap-hat-trick-nhat-toan-doan-tai-dai-hoi-the-thao-toan-quoc-2026-683183.html) | Taekwondo, theo [cổng thông tin đại hội](https://congthongtindaihoi.indivisys.vn/vi/bang-xep-hang) (Theo môn đấu → Taekwondo), vàng-bạc-đồng: TP.HCM 7-3-3, Đà Nẵng 4-3-3, Hà Nội 3-3-2, Vĩnh Long 3-0-3, Gia Lai 2-2-3, Lâm Đồng 2-1-2, Đồng Tháp 1-1-4, An Giang 1-1-1, Sơn La 1-0-2, Quân đội 0-2-2, Công an 0-2-0, Quảng Ninh 0-1-4, Hưng Yên và Thanh Hóa 0-1-2, Huế, Lai Châu và Lào Cai 0-1-0, Cần Thơ và Khánh Hòa 0-0-3, Cà Mau, Đồng Nai, Hải Phòng và Nghệ An 0-0-2, Thái Nguyên 0-0-1; dự mà không có huy chương: Đắk Lắk, Lạng Sơn, Phú Thọ, Quảng Ngãi, Tây Ninh; không dự: Bắc Ninh, Cao Bằng, Điện Biên, Hà Tĩnh, Ninh Bình, Quảng Trị, Tuyên Quang | 36 đoàn: [34 tỉnh thành](https://baolamdong.vn/danh-sach-34-tinh-thanh-cua-viet-nam-theo-vung-mien-394955.html), Công an, Quân đội; 8 đoàn yếu nhất đấu vòng loại |
 | [SEA Games 33](https://en.wikipedia.org/wiki/Taekwondo_at_the_2025_SEA_Games) | Vàng: Thái Lan 10, Việt Nam 4, Philippines 2, Indonesia 2, Malaysia 1, Singapore 1 | Đủ 11 nước, sức mạnh theo thứ tự này |
 | [ASIAD 2026](https://en.wikipedia.org/wiki/Taekwondo_at_the_2026_Asian_Games) | 35 nước, tối đa 16 người mỗi hạng cân (80 kg: 16 nước, 68 kg: 15 nước). Suất: top 7 giải châu Á cùng năm, chủ nhà, 1 đặc cách | 16 nước; vào tứ kết giải châu Á, hoặc top 32 thế giới |
 | [Grand Prix 2026](https://www.taekwondo-oezer.de/wp-content/uploads/Turniere/20261128-29-WT-World-Grand-Prix-Finale-2026-Ausschreibung.pdf) | Ba chặng Rome, Muju, Paris; chung kết lấy nhất và nhì mỗi chặng, còn lại theo xếp hạng | Giống |
 | [Grand Slam](https://baike.baidu.com/en/item/World%20Taekwondo%20Grand%20Slam%20Champions%20Series%20Challenge%20Tournament/6670903) | Challenge lấy 2 người mỗi hạng cân vào Final; cộng điểm hai năm, nhất bảng có vé Olympic | Cộng trong một mùa; điểm từng hạng không thấy công bố nên tự đặt (nhất 100) |
 
-Quy ước của game: Gia Lai xếp nhóm mạnh theo yêu cầu, chưa tìm thấy kết quả taekwondo 2026 của tỉnh này. Tên võ sĩ ghép ngẫu nhiên từ họ và tên phổ biến mỗi nước, đã đối chiếu không trùng 261 vận động viên dự các giải lấy làm nguồn.
+Quy ước của game: sức mạnh 36 đoàn xếp theo đúng bảng trên, đoàn không dự là yếu nhất. Tên võ sĩ ghép ngẫu nhiên từ họ và tên phổ biến mỗi nước, đã đối chiếu không trùng 261 vận động viên dự các giải lấy làm nguồn.
 
 **Bổ sung: tên giải, số nước, đồ mặc trên bục**
 

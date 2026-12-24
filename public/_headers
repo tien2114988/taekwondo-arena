@@ -1,0 +1,6 @@
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Cloudflare không nén kiểu model/gltf-binary (7,2 MB); mượn kiểu wasm để được nén còn khoảng 4 MB
+/assets/fighter-*
+  Content-Type: application/wasm

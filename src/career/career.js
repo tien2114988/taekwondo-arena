@@ -20,9 +20,13 @@ export const NATIONS = Object.fromEntries(REGIONS.flatMap((r) => LANDS[r].split(
   const [, code, name, str] = s.match(/^(\S+) (.+) (\d+)$/);
   return [code, { code, name, region: r, cont: CONT[r], str: +str, flag: code === 'TW' ? '🏳️' : String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) }];
 })));
-/** 34 tỉnh thành (từ 01/07/2025) và hai ngành, đúng 36 đoàn của Đại hội Thể thao toàn quốc 2026. Mạnh yếu theo kết quả taekwondo ở đại hội đó. */
-export const UNITS = Object.fromEntries(('HCM TP.HCM 1080|HN Hà Nội 1060|DNG Đà Nẵng 1050|GL Gia Lai 1040|VL Vĩnh Long 1020|CA Công an 1020|QĐ Quân đội 1010|AG An Giang 980|LĐ Lâm Đồng 970|CT Cần Thơ 950|TH Thanh Hóa 940|ĐN Đồng Nai 930|KH Khánh Hòa 910|HUE Huế 900|ĐL Đắk Lắk 890|QNG Quảng Ngãi 880'
-  + '|ĐT Đồng Tháp 870|TN Tây Ninh 860|HP Hải Phòng 860|BN Bắc Ninh 850|TNG Thái Nguyên 850|NA Nghệ An 840|QN Quảng Ninh 830|PT Phú Thọ 820|NB Ninh Bình 810|HY Hưng Yên 800|CM Cà Mau 790|HT Hà Tĩnh 780|QT Quảng Trị 780|SL Sơn La 760|LC Lào Cai 760|TQ Tuyên Quang 750|LS Lạng Sơn 740|ĐB Điện Biên 730|CB Cao Bằng 720|LCH Lai Châu 710')
+/**
+ * 34 tỉnh thành (từ 01/07/2025) và hai ngành, đúng 36 đoàn của Đại hội Thể thao toàn quốc 2026. Thứ tự là hạng môn taekwondo
+ * ở đại hội đó (vàng, bạc, đồng), bằng huy chương thì bằng điểm; dự mà trắng tay 770; bảy đoàn không dự 710, yếu nhất.
+ */
+export const UNITS = Object.fromEntries(('HCM TP.HCM 1080|DNG Đà Nẵng 1050|HN Hà Nội 1030|VL Vĩnh Long 1010|GL Gia Lai 1000|LĐ Lâm Đồng 980|ĐT Đồng Tháp 960|AG An Giang 950|SL Sơn La 940|QĐ Quân đội 930|CA Công an 910|QN Quảng Ninh 890|HY Hưng Yên 880|TH Thanh Hóa 880'
+  + '|HUE Huế 860|LCH Lai Châu 860|LC Lào Cai 860|CT Cần Thơ 840|KH Khánh Hòa 840|CM Cà Mau 820|ĐN Đồng Nai 820|HP Hải Phòng 820|NA Nghệ An 820|TNG Thái Nguyên 800|ĐL Đắk Lắk 770|LS Lạng Sơn 770|PT Phú Thọ 770|QNG Quảng Ngãi 770|TN Tây Ninh 770'
+  + '|BN Bắc Ninh 710|CB Cao Bằng 710|ĐB Điện Biên 710|HT Hà Tĩnh 710|NB Ninh Bình 710|QT Quảng Trị 710|TQ Tuyên Quang 710')
   .split('|').map((s, i) => { const [, code, name, str] = s.match(/^(\S+) (.+) (\d+)$/); return [code, { code, name, str: +str, i }]; }));
 const TEAMS = ['Miền Tây', 'Miền Đông', 'Miền Nam', 'Miền Bắc', 'Sinh viên', 'Quân đội', 'Thủ đô'];
 

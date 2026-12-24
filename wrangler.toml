@@ -1,0 +1,6 @@
+# Trang game (thư mục dist). Máy chủ đấu online để riêng ở server/ để cập nhật trang không ngắt trận đang đấu.
+name = "taekwondo-tournament"
+compatibility_date = "2026-05-01"
+
+[assets]
+directory = "./dist"
