@@ -206,7 +206,7 @@ function buildKeyed(m) {
  * bật lên, rồi chính chân trước ban đầu đá vòng cầu trên không. Phần đá lấy từ mocap vòng cầu.
  */
 function buildDolgae(m) {
-  const base = buildKeys({ ...m, id: m.zone === 'head' ? 'nhanh_mat' : 'nhanh', startup: 0.3 }), S0 = m.startup, S1 = S0 + m.active, T = S1 + m.recovery, b0 = base.S0;
+  const base = buildKeys({ ...m, id: m.zone === 'head' ? 'nhanh_mat' : 'nhanh', startup: 0.3, spin: false }), S0 = m.startup, S1 = S0 + m.active, T = S1 + m.recovery, b0 = base.S0;
   const arms = { hF: [0.3, 0.12, 0.16], hB: [-0.3, 0.12, 0.16], eF: [0.7, -0.6, -0.3], eB: [-0.7, -0.6, -0.3] };
   const wind = [
     [0, {}],

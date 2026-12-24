@@ -73,6 +73,12 @@ describe('tư thế nhân vật', () => {
     }
     expect(bad).toEqual([]);
   });
+  it('đá chạm rồi thì chỉ thu về, không quay thêm vòng nào', () => {
+    for (const m of Object.values(MOVES)) {
+      const k = P.buildKeys(m), from = P.sampleMove(k, k.S1);
+      for (const i of [3, 6]) for (const p of k.list.slice(Math.ceil(k.S1 * 120))) expect(Math.abs(p[i] - from[i]), m.id).toBeLessThan(Math.PI);
+    }
+  });
 });
 
 describe('bàn chân bám sàn', () => {
