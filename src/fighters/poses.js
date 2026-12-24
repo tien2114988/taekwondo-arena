@@ -127,6 +127,7 @@ export function hitPose(zone, u) {
  * flip: lật gương để đá chân trước. land: đá chân sau xong đặt chân xuống phía trước (đổi thế).
  * lean/toe: chỉnh lúc chạm. arms: tay lúc chạm, [dáng, độ mạnh, vào tay sớm từ lúc nhấc gối].
  * reach: hông cách cổ chân đá bao xa lúc chạm (m). yaw: người xoay thêm lúc chạm. path: đường đi riêng của chân đá thay cho mocap.
+ * trunk: hông và ngực xoay, chúi theo mốc riêng thay cho mocap.
  * pivot: chân trụ xoay thêm (rad) để gót quay về đối thủ, hông mở theo. side: cổ chân đá lệch ngang (m) cho mu bàn chân ôm vào giáp.
  */
 const ARMS = { // [tay trước, tay sau, khuỷu…] theo video: tay cùng bên chân đá vung ra sau giữ thăng bằng
@@ -141,6 +142,10 @@ const CHOP = (y, z) => [
 const THRUST = (y, z) => [
   [0.35, 0.1, 0.3, -0.2, -0.2, -0.9, -0.3, 0.2, 0, -1], [0.68, 0.12, 0.8, 0.12, 0.3, -0.9, 0.1, 0.4, -0.2, -0.9],
   [1, 0, y, z, 0.35, -0.9, 0.2, 0.5, -0.6, -0.6], [2, 0, y, z + 0.03, 0.35, -0.9, 0.2, 0.5, -0.6, -0.6], [2.3, 0.02, 0.8, 0.4, 0.5, -0.8, 0.2, 0.9, -0.1, -0.2], [3, 0, 0.12, 0.3, 0.6, -0.7, 0.5, 0.9, 0.1, 0.5]];
+// Thân tự viết cho đòn tuýt (mocap gập ngang người): [mốc, xoay / chúi / nghiêng của hông, của ngực]; ngực xoay trước hông, lúc tống gót chỉ chúi chừng 30 độ
+const SPIN_UP = [
+  [0, -0.95, 0.03, 0, -0.85, 0.07, 0], [0.35, -2, 0.08, 0, -2.4, 0.1, 0], [0.68, -3.25, 0.26, 0, -3.6, 0.2, 0],
+  [1, -3.7, 0.42, 0, -3.9, 0.45, 0], [2, -3.8, 0.42, 0, -4, 0.45, 0], [2.4, -4.5, 0.2, 0, -4.8, 0.2, 0], [3, -5.4, 0.04, 0, -5.45, 0.08, 0]];
 export const SRC = {
   dam: { clip: 'k_dam', t: [0.96, 1.29, 1.7], punch: 1 },
   // mocap là karate (trụ xoay ít, chạm bằng ức bàn chân), chỉnh lại theo dollyo: chạm bằng mu, gót trụ quay về đối thủ
@@ -157,7 +162,7 @@ export const SRC = {
   che_sau: { clip: 'k_thang', t: [0.32, 0.65, 1.15], land: 1, arms: ['rear', 0.8, 1], reach: 0.84, lean: -0.1, path: CHOP },
   che_truoc: { clip: 'k_thang', flip: 1, t: [0.38, 0.65, 1.1], arms: ['front', 0.8, 1], reach: 0.83, lean: -0.12, path: CHOP },
   // tuýt: quay lưng, co gối sát người rồi tống gót theo đường thẳng; lái: gót quét vòng (ushiro mawashi geri)
-  tuyt: { clip: 'spinning_back_kick', t: [0.5, 0.98, 1.45], land: 1, reach: 0.95, arms: ['tuck', 0.8, 1], lean: 0.16, yaw: 0.55, path: THRUST },
+  tuyt: { clip: 'spinning_back_kick', t: [0.5, 0.98, 1.45], land: 1, reach: 0.95, arms: ['tuck', 0.8, 1], path: THRUST, trunk: SPIN_UP },
   lai: { clip: 'k_xoay', t: [0.5, 0.92, 1.3], land: 1, reach: 0.9 },
 };
 const RATE = 120, LEG = 0.862; // LEG: chân duỗi gần thẳng
@@ -244,11 +249,14 @@ export function buildKeys(m) {
   // hông đứng ở chỗ chân đá duỗi tự nhiên vừa tới điểm chạm
   const reach = hand ? 0 : c.reach || Math.min(Math.sqrt(LEG ** 2 - Math.min(0.6, (m.y - b[1]) ** 2)), Math.max(0.74, b[leg + 2] - b[2]) + 0.06);
   const off = (p, to) => [to[0] - p[0], to[2] - p[2]], oa = off(a, STANCE), ob = off(b, hand ? [0, 0, 0.1] : [0, 0, goal[2] - reach]), oz = off(z, end);
-  const path = c.path && c.path(m.y, m.ext - 0.03).map(([u, ...k]) => { if (c.flip) for (const i of [0, 3, 6]) k[i] *= -1; return [u <= 1 ? u * S0 : u <= 2 ? S0 + (u - 1) * m.active : S1 + (u - 2) * m.recovery, ...k]; });
+  const time = (u) => (u <= 1 ? u * S0 : u <= 2 ? S0 + (u - 1) * m.active : S1 + (u - 2) * m.recovery);
+  const path = c.path && c.path(m.y, m.ext - 0.03).map(([u, ...k]) => { if (c.flip) for (const i of [0, 3, 6]) k[i] *= -1; return [time(u), ...k]; });
+  const trunk = c.trunk?.map(([u, ...k]) => [time(u), ...k]);
   const at = (t) => {
     const up = ease(t / S0), dn = ease((t - S1) / (T - S1)), w = ease((t - S0 * 0.4) / (S0 * 0.6)) * (1 - ease((t - S1) / ((T - S1) * 0.45)));
     let q = raw(clock(t));
     q = shift(q, mix(mix(oa[0], ob[0], up), oz[0], dn), 0, mix(mix(oa[1], ob[1], up), oz[1], dn));
+    if (trunk) for (let d = 0; d < 6; d++) q[3 + d] = warpFree(trunk, d + 1, t);
     if (c.lean) { q[4] += c.lean * w; q[7] += c.lean * 1.4 * w; }
     if (c.arms) q = setHands(q, ARMS[c.arms[0]], c.arms[1] * (c.arms[2] ? ease(t / (S0 * 0.45)) * (1 - dn) : w));
     if (c.pivot) {
@@ -321,12 +329,12 @@ export function footfall(u) {
   const a = mix(heel, -0.33, ease(w * 1.25)), [z, y] = roll(a);
   return [from * (2 * w3 - 3 * w2 + 1) + v * 0.4 * (w3 - 2 * w2 + w) + REACH * (3 * w2 - 2 * w3) + v * (w3 - w2), mix(0.027 + y0, G, ease(w)) + 0.035 * Math.sin(Math.PI * w), -z, -y];
 }
-/** Hạng ba khui sâm panh, `t` giây: thò tay ra sau lấy chai, lắc, bật nút (POP) xịt tứ tung, tu một hơi (DRINK), rồi giơ chai nhảy nhót (UP). */
+/** Anh áo xanh dưới bục khui sâm panh, `t` giây: thò tay ra sau lấy chai, lắc, bật nút (POP) xịt tứ tung, tu một hơi (DRINK), rồi giơ chai nhảy nhót (UP). */
 export const POP = 1.5, DRINK = 4.4, UP = 6.4;
 export function champagne(t) {
   const o = Math.sin(t * 24) * 0.07, b = Math.sin(t * 9), at = (a, d = 0.25) => ease((t - a) / d);
-  let p = lerpPose(upright(HOLD), stand([0.3, -0.25, 0.12], [-0.2, -0.35, -0.16], -0.3), at(0, 0.3));
-  p = lerpPose(p, stand([0.07, -0.12 + o, 0.36], [-0.05, 0.05 + o, 0.36], 0, 0.1), at(0.4));
+  let p = lerpPose(upright([0.29, -0.44, 0.03]), stand([0.3, -0.25, 0.12], [-0.2, -0.35, -0.16], -0.3), at(0, 0.3));
+  p = lerpPose(p, stand([0.07, -0.34 + o, 0.36], [-0.05, -0.16 + o, 0.38], 0, 0.1), at(0.4));
   p = lerpPose(p, stand([0.1, 0, 0.36], [-0.05, 0.16, 0.42], -0.35, -0.12), at(POP, 0.12));
   p = lerpPose(p, stand([0.42, 0.62, 0.08], [-0.17, 0.4, 0.34], 0, -0.2), at(DRINK, 0.4));
   p = lerpPose(p, stand([0.38, 0.5 + 0.1 * b, 0.1], [-0.26, 0.66 + 0.06 * b, 0.12], 0.15 * Math.sin(t * 4.5), -0.04), at(UP, 0.35));
@@ -356,7 +364,6 @@ export function actPose(name, f) {
     p[32] += 0.2 * k; if (helmetOn) p[29] += 0.2 * k;
     return p;
   }
-  if (name === 'champagne') return champagne(f.t);
   if (name === 'wave') return stand(left, [-0.3, 0.62 + 0.03 * Math.sin(f.t * 9), 0.1 + 0.06 * Math.sin(f.t * 9)], 0, -0.02, 0.12);
   if (name === 'helmet') return stand([0.13, 0.5, 0.16], [-0.13, 0.5, 0.16], 0, 0.1, 0.13);
   return upright(left); // nghiêm

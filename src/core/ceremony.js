@@ -7,14 +7,16 @@ import { PointsNodeMaterial } from 'three/webgpu';
 import { instancedBufferAttribute, uv } from 'three/tsl';
 import { Flag, flagImage } from './flag.js';
 import { Fighter } from '../fighters/fighter.js';
-import { bottleDir, POP } from '../fighters/poses.js';
+import { bottleDir, champagne, POP } from '../fighters/poses.js';
+import { trackSuit } from '../fighters/surface.js';
+import { Official } from './referee.js';
 import { sfx } from '../audio/sfx.js';
 
 const Z = -0.6, W = 1.14, DEEP = 1.05;              // bục: chỗ đặt, bề ngang mỗi bậc, bề sâu
 const STEP = [0.72, 0.48, 0.3, 0.3];                // cao từng hạng
 const METAL = [0xffc22e, 0xd5dde8, 0xc87a3c], GLOW = [0xffcf4a, 0xb9cbe6, 0xe0975c];
 export const CALL = { third: 0.5, second: 1.4, first: 2.6, wide: 4.6 }; // mốc giờ gọi tên
-const GAG = 5, STARE = [7, 10.6]; // hạng ba lấy sâm panh ra khui; hạng nhất, hạng nhì đứng nhìn
+const GAG = 5, STARE = [7, 10.6]; // anh áo xanh đứng dưới sàn, cạnh bục, lấy sâm panh ra khui như trong meme; mấy người trên bục đứng nhìn
 const JETS = [-4.2, -3, 3, 4.2].map((x) => [x, -1.8]).concat([[-4.6, 0.4], [4.6, 0.4]]);
 const SPARKS = 1700, PAPER = 260, r = (a, b = 0) => b + Math.random() * (a - b), ease = (t, a, b) => THREE.MathUtils.smoothstep(t, a, b);
 const PAPERS = [0xffcf4a, 0x2f7bff, 0xe8334a, 0xffffff, 0x35d07f].map((c) => new THREE.Color(c));
@@ -39,6 +41,10 @@ export class Ceremony {
     this.paper.frustumCulled = false;
     this.bits = Array.from({ length: PAPER }, (_, i) => { this.paper.setColorAt(i, PAPERS[i % PAPERS.length]); return { p: new THREE.Vector3(0, -99, 0), v: new THREE.Vector3(), a: r(6), s: r(9, 3) }; });
     this.bottle = bottle();
+    const fan = this.fan = new Official(this.scene, this.store, ['suit'], 'hong', { roughness: 0.86, wrinkle: 0.06 });
+    trackSuit(fan.model.getObjectByName('suit'), this.store);
+    fan.model.getObjectByName('hair_hong').visible = false; // đầu đinh
+    this.hang(fan, 0xa8551e).visible = true;
     this.scene.add(this.sparks, this.paper, ...this.steps, this.bottle);
     this.show(false);
   }
@@ -57,8 +63,8 @@ export class Ceremony {
   }
 
   /** Đeo huy chương: gắn vào xương ngực lúc nhân vật còn ở dáng gốc. */
-  hang({ model, rig }) {
-    const g = new THREE.Group(), tape = new THREE.MeshStandardMaterial({ color: 0x1c46c8, roughness: 0.7, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ color: METAL[0], roughness: 0.22, metalness: 0.9, emissive: METAL[0], emissiveIntensity: 0.25 });
+  hang({ model, rig }, ribbon = 0x1c46c8) {
+    const g = new THREE.Group(), tape = new THREE.MeshStandardMaterial({ color: ribbon, roughness: 0.7, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ color: METAL[0], roughness: 0.22, metalness: 0.9, emissive: METAL[0], emissiveIntensity: 0.25 });
     for (const s of [-1, 1]) { // dây từ huy chương lên ngực, vòng ra sau gáy
       const line = [[0.004, 0.05, 0.002], [0.034, 0.13, 0.002], [0.062, 0.2, -0.014], [0.078, 0.26, -0.045], [0.084, 0.31, -0.09], [0.07, 0.345, -0.16]], at = [], ix = [];
       line.forEach(([x, y, z], i) => { at.push(s * (x - 0.012), y + 0.004, z, s * (x + 0.012), y - 0.004, z - 0.002); if (i) { const k = i * 2; ix.push(k - 2, k - 1, k, k, k - 1, k + 1); } });
@@ -93,14 +99,14 @@ export class Ceremony {
     this.team.forEach((f, i) => { const img = i < n && flags[i] && flagImage(flags[i]); if (img) (this.flags[i] ??= new Flag(this.scene)).wear(f, this.medals[i].bind, img); });
     this.steps.forEach((s, i) => s.position.set(this.x[i] ?? 0, 0, Z));
     this.show(true);
-    this.bottle.visible = false;
     for (const b of this.bits) b.p.y = -99;
     this.life.fill(0); this.pos.fill(-99);
     const hero = this.x[0];
+    this.fan.at = { x: Math.max(...this.x) + 1.1, z: Z + 0.45, yaw: 0 };
     this.rig.play((t) => {
       if (t < CALL.first) return { pos: [1.7 - t * 0.35, 1.35, 5.4 - t * 0.25], look: [0, 1.25, Z], fov: 42 };
       const k = ease(t, CALL.first + 1, CALL.wide), a = Math.sin((t - CALL.first) * 0.16) * 0.9 * k;
-      const g = n > 2 ? ease(t, GAG, GAG + 0.9) * (1 - ease(t, STARE[1], STARE[1] + 1)) : 0, bx = (this.x[2] + hero) / 2; // ghé lại xem anh hạng ba
+      const g = ease(t, GAG, GAG + 0.9) * (1 - ease(t, STARE[1], STARE[1] + 1)), bx = this.fan.at.x - 0.8; // ghé lại xem anh áo xanh
       return { pos: [(hero * (1 - k) + a) * (1 - g) + bx * g, 1.15 + 0.55 * k - 0.2 * g, 3 + 3 * k - 1.6 * g], look: [hero * (1 - k) * (1 - g) + bx * g, 1.75 - 0.5 * k + 0.12 * g, Z], fov: 42 };
     });
     sfx.roll(CALL.first);
@@ -113,7 +119,7 @@ export class Ceremony {
     for (const f of this.flags) f?.off();
   }
   show(b) {
-    this.sparks.visible = this.paper.visible = this.bottle.visible = b;
+    this.sparks.visible = this.paper.visible = this.bottle.visible = this.fan.root.visible = b;
     this.steps.forEach((s, i) => { s.visible = b && i < this.n; });
     this.team.forEach((f, i) => { if (i > 1) f.root.visible = b && i < this.n; if (!b) this.medals[i].visible = false; });
   }
@@ -146,37 +152,38 @@ export class Ceremony {
       this.wave = wave;
       if (t > this.next) { this.next = t + r(1.1, 0.45) * (u > 10 ? 2.5 : 1); this.burst((Math.random() < 0.5 ? 1 : -1) * r(5.6, 2.2), r(4.8, 3.2), r(-3.5, -5.5), PAPERS[Math.floor(r(PAPERS.length))]); if (u < 9) this.arena.cheer(1); }
     }
-    if (this.n > 2) {
-      if (past(GAG)) this.team[2].perform('champagne');
-      if (past(STARE[0])) this.team[0].perform('attention');
-      if (past(STARE[1])) this.team[0].celebrate(true);
-    }
+    if (past(STARE[0])) this.team[0].perform('attention');
+    if (past(STARE[1])) this.team[0].celebrate(true);
+    this.gag(dt);
     // võ sĩ
     this.team.forEach((f, i) => {
       if (i >= this.n) return;
-      if (this.n > 2 && i !== 2) { const a = 0.95 * Math.sign(this.x[2] - this.x[i]) * ease(t, STARE[0], STARE[0] + 0.5) * (1 - ease(t, STARE[1], STARE[1] + 0.5)); f.fx = Math.sin(a); f.fz = Math.cos(a); }
+      const a = 0.95 * ease(t, STARE[0], STARE[0] + 0.5) * (1 - ease(t, STARE[1], STARE[1] + 0.5));
+      f.fx = Math.sin(a); f.fz = Math.cos(a);
       f.t += dt; f.clock += dt;
       if (i && f.act === 'bow' && f.t > 1.3) f.perform('attention');
       f.render(dt, FAR);
       f.root.position.y = STEP[i];
       this.flags[i]?.update(dt);
-      if (f.act === 'champagne') this.spray(f, dt);
     });
     this.fly(dt);
     this.onPlace?.(this.x.map((x, i) => { V.set(x, 0, Z + DEEP / 2).project(this.camera); const at = (V.x + 1) / 2; const low = (1 - V.y) / 2; V.set(x + W, 0, Z + DEEP / 2).project(this.camera); return { x: at, low, wide: (V.x + 1) / 2 - at }; }));
   }
 
-  /** Chai trong tay người hạng ba; nút bật thì bọt phun theo cổ chai. */
-  spray(f, dt) {
-    const b = this.bottle, h = f.rig.p.RightHand, d = V.fromArray(bottleDir(f.t)).normalize();
-    b.visible = f.t > 0.35;
-    b.quaternion.slerp(Q.setFromUnitVectors(UP, d), f.t < 0.4 ? 1 : 1 - Math.exp(-14 * dt));
-    b.position.set(f.root.position.x + h.x + 0.02, f.root.position.y + h.y + 0.02, f.root.position.z + h.z + 0.06);
-    b.cork.visible = f.t < POP;
-    if (f.t >= POP && f.t - dt < POP) { sfx.pop(); this.arena.cheer(0.8); if (!this.still) this.rig.shake(0.25); }
-    const u = (f.t - POP) / 2.8;
+  /** Chai trong tay anh áo xanh; nút bật thì bọt phun theo cổ chai. */
+  gag(dt) {
+    const f = this.fan, t = this.t - GAG, b = this.bottle, d = V.fromArray(bottleDir(t)).normalize();
+    f.t += dt;
+    f.show(champagne(t), 0, 0, 0);
+    const h = f.rig.p.RightHand;
+    b.visible = t > 0.35;
+    b.quaternion.slerp(Q.setFromUnitVectors(UP, d), t < 0.4 ? 1 : 1 - Math.exp(-14 * dt));
+    b.position.set(f.at.x + h.x + 0.02, h.y + 0.02, f.at.z + h.z + 0.08);
+    b.cork.visible = t < POP;
+    if (t >= POP && t - dt < POP) { sfx.pop(); this.arena.cheer(0.8); if (!this.still) this.rig.shake(0.25); }
+    const u = (t - POP) / 2.8;
     if (u < 0 || u > 1) return;
-    const tip = V.set(0, 0.36, 0).applyQuaternion(b.quaternion).add(b.position), v = W3.set(0, 1, 0).applyQuaternion(b.quaternion).multiplyScalar(7.5 * (1 - 0.55 * u));
+    const tip = V.set(0, 0.36, 0).multiply(b.scale).applyQuaternion(b.quaternion).add(b.position), v = W3.set(0, 1, 0).applyQuaternion(b.quaternion).multiplyScalar(7.5 * (1 - 0.55 * u));
     for (let n = dt * 420 * (1 - 0.6 * u); n > 0; n--) if (Math.random() < n) this.spark(tip.x, tip.y, tip.z, v.x + r(0.8, -0.8), v.y + r(0.8, -0.8), v.z + r(0.8, -0.8), r(1.2, 0.6), r(0.13, 0.05), FOAM);
   }
 
@@ -219,7 +226,7 @@ function bottle() {
   const g = new THREE.Group(), add = (r1, r2, h, y, color, o = {}) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 18), new THREE.MeshStandardMaterial({ color, roughness: 0.25, ...o })); m.position.y = y; m.castShadow = true; g.add(m); return m; };
   add(0.056, 0.056, 0.24, 0, 0x0f3d22); add(0.02, 0.056, 0.09, 0.165, 0x0f3d22); add(0.018, 0.021, 0.12, 0.27, 0xe0b040, { metalness: 0.7 }); add(0.0575, 0.0575, 0.1, -0.01, 0xf4ead0, { roughness: 0.8 });
   g.cork = add(0.02, 0.016, 0.05, 0.35, 0xc89a62, { roughness: 0.9 });
-  g.visible = false;
+  g.scale.setScalar(1.4);
   return g;
 }
 const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), W3 = new THREE.Vector3(), FOAM = new THREE.Color(0.75, 0.72, 0.6);

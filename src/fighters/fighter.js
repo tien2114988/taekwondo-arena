@@ -5,7 +5,7 @@ import { Rig } from './rig.js';
 import { CFG, MOVES, reachOf } from '../combat/config.js';
 import { STANCE, LIMP, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex, live } from './poses.js';
 import { Feet, SLACK } from './feet.js';
-import { dress, dressSkin, keepOnly, swapHead } from './surface.js';
+import { backPrint, dress, dressSkin, keepOnly, swapHead } from './surface.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 const KEYS = Object.fromEntries(Object.values(MOVES).map((m) => [m.id, buildKeys(m)]));
@@ -29,6 +29,7 @@ export class Fighter extends FighterCore {
     for (const n of ['body', 'gear', 'coat']) dress(part(n), store, { roughness: 0.86, wrinkle: 0.3, skin: n === 'coat' ? 'coat' : 'cloth' });
     this.sway = part('body').material.sway.value;
     for (const n of ['gear', 'coat']) part(n).material.sway.value = this.sway; // vạt áo và đuôi đai đung đưa cùng nhau
+    this.print = backPrint(part('gear'), part('coat'));
     this.armed(true);
     dress(part('armor'), store, { roughness: 0.42, color: COLOR[side] });
     dress(part('helmet'), store, { roughness: 0.34, color: COLOR[side] });
@@ -94,8 +95,9 @@ export class Fighter extends FighterCore {
     this.hair.visible = !this.helmetOn;
   }
 
-  /** Mang gương mặt khác (looks.js). Chưa có sẵn thì giữ mặt cũ tới khi tải xong; không tải được thì thôi. */
-  async look({ who, tone, style }) {
+  /** Mang gương mặt khác (looks.js) và chữ sau áo. Chưa có sẵn thì giữ mặt cũ tới khi tải xong; không tải được thì thôi. */
+  async look({ who, tone, style, unit = '' }) {
+    this.print(unit);
     this.style = style; this.want = who;
     if (who !== this.who) {
       const from = await this.store.head(who).catch(() => null);

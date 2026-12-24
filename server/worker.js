@@ -4,7 +4,7 @@
  * Trận đấu chạy trên máy người chơi; máy chủ chỉ tin kết quả khi hai bên báo giống nhau hoặc một bên bỏ đi.
  */
 import { DurableObject } from 'cloudflare:workers';
-import { START, change, stranger, cleanName, cleanLook, cleanCode, roomCode, verdict } from './rules.js';
+import { START, change, stranger, cleanName, cleanLook, cleanUnit, cleanCode, roomCode, verdict } from './rules.js';
 import { MIN, MAX, draw, late, open, over, sweep, table, walkover, win as advance } from './cup.js';
 
 const WAIT = () => 4000 + Math.random() * 2000; // chờ người chừng 5 giây, không có thì ghép máy
@@ -89,7 +89,7 @@ export class Lobby extends DurableObject {
     const live = this.one('SELECT id FROM matches WHERE (a = ? OR b = ?) AND b IS NOT NULL', id, id), name = cleanName(m.name), p = this.player(id);
     if (name && p.name && name !== p.name) this.sql.exec('UPDATE players SET name = ? WHERE id = ?', name, id);
     const seat = this.one('DELETE FROM away WHERE id = ? RETURNING room, host, wins, secs', id); // còn chỗ trong phòng thì ngồi lại
-    this.put(ws, { id, name, v: String(m.v).slice(0, 40), look: cleanLook(m.look), match: live?.id, ...(seat && { ...seat, host: !!seat.host, ready: false }) });
+    this.put(ws, { id, name, v: String(m.v).slice(0, 40), look: cleanLook(m.look), unit: cleanUnit(m.unit) || undefined, match: live?.id, ...(seat && { ...seat, host: !!seat.host, ready: false }) });
     this.tell(ws, { t: 'me', room: this.info(ws).room ?? null, name, pts: p.pts, win: p.win, loss: p.loss, rank: p.win + p.loss ? this.rank(p.pts) : null });
     if (seat) await this.roomChanged(seat.room);
   }
@@ -120,7 +120,7 @@ export class Lobby extends DurableObject {
   async begin(a, b, { ranked, secs, room = null, title, late }) {
     const id = crypto.randomUUID(), now = Date.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0], A = this.info(a), B = b && this.info(b), pa = this.player(A.id).pts, bot = b ? null : stranger(A.name, pa), pb = b ? this.player(B.id).pts : bot.pts;
     this.sql.exec('INSERT INTO matches (id, a, b, na, nb, foe, ranked, room, started, due) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, A.id, B?.id ?? null, A.name, B?.name ?? null, pb, ranked ? 1 : 0, room, now, now + LONGEST);
-    const names = { chung: { name: A.name, pts: pa, look: A.look }, hong: bot || { name: B.name, pts: pb, look: B.look } };
+    const names = { chung: { name: A.name, pts: pa, look: A.look, unit: A.unit }, hong: bot || { name: B.name, pts: pb, look: B.look, unit: B.unit } };
     this.put(a, { match: id, ready: false });
     this.tell(a, { t: 'match', id, side: 'chung', bot: !b, secs, seed, ranked, names, title, late });
     if (b) { this.put(b, { match: id, ready: false }); this.tell(b, { t: 'match', id, side: 'hong', bot: false, secs, seed, ranked, names, title, late }); }

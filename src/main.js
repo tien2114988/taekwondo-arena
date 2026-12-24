@@ -14,6 +14,7 @@ import { Training } from './ai/training.js';
 import { AssetStore } from './fighters/assetStore.js';
 import { Fighter, THUD } from './fighters/fighter.js';
 import { FACES, isWoman, look, mine } from './fighters/looks.js';
+import { IOC, myUnit, shortName, unitOf } from './fighters/unit.js';
 import { NO_INTENT, STEP } from './fighters/fighterCore.js';
 import { CFG, RULES } from './combat/config.js';
 import { Combat } from './combat/combat.js';
@@ -69,10 +70,10 @@ async function boot() {
   let booted = false, net = null, side = 'chung', cardT = 0; // đường nối trận online, mình là bên nào (CHUNG luôn đứng bên trái), giờ hiện bảng tên
   const toward = () => (side === 'hong' ? -1 : 1), bot = () => (side === 'hong' ? demo : ai); // phía đối thủ trên màn hình, máy đấu với mình
 
-  /** Gương mặt của hai bên: mình mang mặt đã chọn, đối thủ theo tên và quốc gia, cùng giới. `foe`: [tên, mã nước, mặt họ tự chọn]. */
-  function faces(foe) {
+  /** Gương mặt của hai bên: mình mang mặt đã chọn, đối thủ theo tên và quốc gia, cùng giới. `foe`: [tên, mã nước, mặt họ tự chọn]. `units`: chữ sau áo [CHUNG, HONG]. */
+  function faces(foe, units = [myUnit(), 'KOR']) {
     const me = mine(settings.look), him = foe[2] in FACES ? mine(foe[2]) : look(foe[0], foe[1], isWoman(me.who), me.who), l = side === 'chung' ? [me, him] : [him, me];
-    chung.look(l[0]); hong.look(l[1]);
+    chung.look({ ...l[0], unit: units[0] }); hong.look({ ...l[1], unit: units[1] });
   }
 
   /** Trọng tài ra hiệu, khán giả phản ứng theo diễn biến. */
@@ -130,7 +131,7 @@ async function boot() {
     sfx.muted = false; sfx.play();
     referee.root.visible = false;
     const { n, place } = fillAward(menu, a);
-    ceremony.start(n, place, a.rows.map((r) => r.flag), a.rows.map((r) => (r.me ? mine(settings.look) : look(r.name, r.code, isWoman(settings.look), settings.look))));
+    ceremony.start(n, place, a.rows.map((r) => r.flag), a.rows.map((r) => ({ ...(r.me ? mine(settings.look) : look(r.name, r.code, isWoman(settings.look), settings.look)), unit: r.unit ?? (r.me ? myUnit() : shortName(r.name)) })));
   }
 
   /** Mình là bên nào. Giáp đỏ đứng bên phải nên có vòng dưới chân cho khỏi nhầm. */
@@ -152,8 +153,9 @@ async function boot() {
     if (c) setSide(c.side);
     const title = c ? c.title : m.type === 'ai' ? `Đấu với máy · ${AI_PRESETS[m.difficulty].label}` : '';
     menu.screens.pause.querySelector('[data-act="restart"]').hidden = !!c;
-    if (c) hud.names(...[c.chung, c.hong].map((n) => `${n[3]} ${n[0]}`.trim()), side); else hud.names(settings.name || 'BẠN', m.type === 'ai' ? 'MÁY' : 'HONG', side);
-    faces(c ? c.foe : [String(Math.random()), '']);
+    const from = Object.keys(IOC)[Math.floor(Math.random() * Object.keys(IOC).length)], units = c ? [c.chung[4], c.hong[4]] : [myUnit(), IOC[from]]; // máy ngoài giải: một nước bất kỳ
+    if (c) hud.names(...[c.chung, c.hong].map((n) => `${n[3]} ${n[0]}`.trim()), side, units); else hud.names(settings.name || 'BẠN', m.type === 'ai' ? 'MÁY' : 'HONG', side, units);
+    faces(c ? c.foe : [String(Math.random()), from], units);
     touch.show(false);
     if (m.type === 'train') showPads();
     if (intro.on) intro.stop();
@@ -162,7 +164,7 @@ async function boot() {
     chung.tempo = hong.tempo = 1;
     combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train', late: !!c?.late });
     chung.auto = side === 'chung'; hong.auto = side === 'hong';
-    if (m.type !== 'train') intro.start({ title, chung: c ? c.chung : [settings.name || 'BẠN', 'Giáp xanh · CHUNG'], hong: c ? c.hong : ['MÁY', 'Giáp đỏ · HONG'] });
+    if (m.type !== 'train') intro.start({ title, chung: c ? c.chung : [settings.name || 'BẠN', `${units[0]} · Giáp xanh (Chung)`], hong: c ? c.hong : ['MÁY', `${units[1]} · Giáp đỏ (Hong)`] });
     if (m.type === 'ai') bot().setDifficulty(c ? presetFor(c.level) : m.difficulty);
     if (m.type === 'train') training.start(m.lesson, hong);
     chung.ring.visible = m.type === 'train' || m.difficulty === 'easy';
@@ -189,9 +191,9 @@ async function boot() {
     chung.auto = true; hong.auto = !m.bot;
     if (m.bot) ai.setDifficulty(presetFor(m.names.chung.pts));
     chung.ring.visible = false; hong.ring.visible = side === 'hong';
-    const { chung: a, hong: b } = m.names, title = m.title ? esc(m.title) : m.ranked ? 'Đấu xếp hạng' : 'Đấu giao hữu', card = (n) => [n.name, `${icon('trophy')}${n.pts}`];
-    hud.names(a.name, b.name, side);
-    const foe = side === 'chung' ? b : a; faces([foe.name, '', foe.look]);
+    const { chung: a, hong: b } = m.names, title = m.title ? esc(m.title) : m.ranked ? 'Đấu xếp hạng' : 'Đấu giao hữu', units = [a, b].map(unitOf), card = (n) => [n.name, `${unitOf(n)} · ${icon('trophy')}${n.pts}`];
+    hud.names(a.name, b.name, side, units);
+    const foe = side === 'chung' ? b : a; faces([foe.name, '', foe.look], units);
     hud.versus({ title, chung: card(a), hong: card(b) });
     rig.play((t) => ({ pos: [-1.6 + t * 0.35, 1.9, 6.6 - t * 0.35], look: [0, 1.05, 0], fov: 40 }));
     arena.cheer(1);

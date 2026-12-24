@@ -5,6 +5,7 @@ import { btn, head, el } from './parts.js';
 import { icon } from './icons.js';
 import { emblem, tint } from './emblems.js';
 import { esc } from './hud.js';
+import { IOC, myUnit } from '../fighters/unit.js';
 import { sides } from './bracket.js';
 import { PRIZE as MEDAL } from './award.js';
 
@@ -65,8 +66,10 @@ export class CareerScreens {
 
   /** Võ sĩ `c` ở giải đang đánh; mình thì hiện tên người chơi. */
   who(c, id = eventNow(this.C).id) { const w = who(this.C, c, id); return c === this.C.me ? { ...w, name: esc(settings.name || 'Bạn'), short: esc(settings.name || 'Bạn') } : w; }
-  /** Tên, đoàn kèm hạng, cờ, cờ dạng chữ cho bảng điểm. */
-  card(c) { const w = this.who(c); return [c === this.C.me ? settings.name || 'Bạn' : w.name, c[0] === '#' || w.crest ? w.team : `${w.team} · Hạng ${rankOf(this.C, c)}`, mark(w), w.crest ? '' : w.flag]; }
+  /** Tên, đoàn kèm hạng, cờ, cờ dạng chữ cho bảng điểm, chữ trên áo. */
+  card(c) { const w = this.who(c); return [c === this.C.me ? settings.name || 'Bạn' : w.name, c[0] === '#' || w.crest ? w.team : `${w.team} · Hạng ${rankOf(this.C, c)}`, mark(w), w.crest ? '' : w.flag, this.unit(c, w)]; }
+  /** Chữ trên áo: giải trong nước là tên đoàn, giải quốc tế là mã nước. */
+  unit(c, w) { const u = w.crest || c[0] === '#' ? w.team.toUpperCase() : IOC[c]; return c === this.C.me ? myUnit(u) : u; }
 
   fight() {
     const { C } = this, { k, foe, side } = bout(C), stage = STAGE[k], [chung, hong] = (side === 'chung' ? [C.me, foe] : [foe, C.me]).map((c) => this.card(c));
@@ -129,7 +132,7 @@ export class CareerScreens {
   showPrize(r, ev) {
     const { C } = this, medal = r.place <= 3, qual = r.id === 'qual';
     const pts = r.slam ? `<b>+${r.slam}</b> điểm Grand Slam` : r.g ? `<b>+${num(r.pts)}</b> điểm` : '', gain = [pts, r.rank === r.before || r.id === 'nat' ? '' : `Hạng ${r.before} → <b>${r.rank}</b>`].filter(Boolean).join(' · ');
-    if (medal && !qual) return this.onAward({ ev, sub: ev.name, place: r.place, gain, act: 'career', label: 'Tiếp tục', rows: r.podium.slice(0, 4).map((c, i) => { const w = this.who(c, r.id); return { place: Math.min(3, i + 1), name: w.name, mark: mark(w), flag: ev.id === 'nat' || w.crest ? '' : w.flag, note: w.team, me: c === C.me, code: c[0] === '#' ? C.me : c }; }) });
+    if (medal && !qual) return this.onAward({ ev, sub: ev.name, place: r.place, gain, act: 'career', label: 'Tiếp tục', rows: r.podium.slice(0, 4).map((c, i) => { const w = this.who(c, r.id); return { place: Math.min(3, i + 1), name: w.name, mark: mark(w), flag: ev.id === 'nat' || w.crest ? '' : w.flag, note: w.team, me: c === C.me, code: c[0] === '#' ? C.me : c, unit: this.unit(c, w) }; }) });
     this.theme('prize', ev);
     this.menu.screens.prize.classList.toggle('win', !!r.quota);
     this.$('prize').innerHTML = `${emblem(ev)}<div><small>${ev.name}</small><h2>${qual ? (r.quota ? 'Có vé Olympic' : 'Lỡ vé Olympic') : PRIZE[r.place]}</h2></div>`;

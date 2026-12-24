@@ -1,7 +1,7 @@
 /** Vật liệu của người: vải và da, viết bằng TSL nên chạy được cả trên WebGPU lẫn WebGL 2. */
 import * as THREE from 'three';
 import { MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu';
-import { attribute, bitangentViewFrame, diffuseColor, normalMap, normalView, normalViewGeometry, positionLocal, positionGeometry, positionViewDirection, texture, uniform, uv, vec3 } from 'three/tsl';
+import { attribute, bitangentViewFrame, diffuseColor, materialColor, mix, normalMap, normalView, normalViewGeometry, positionLocal, positionGeometry, positionViewDirection, texture, uniform, uv, vec3 } from 'three/tsl';
 import { weave, pores } from '../core/detail.js';
 
 /** Hướng bề mặt nướng từ Blender cộng thêm chi tiết lặp. */
@@ -29,6 +29,35 @@ export function dress(mesh, store, { wrinkle = 0, skin = 'cloth', ...opt }) {
   if (wrinkle) m.normalNode = layered(store.tex[skin + '_n'], weave, 44, wrinkle); else m.normalMap = store.tex[skin + '_n'];
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
+}
+
+/**
+ * Tên đơn vị in đen sau tà áo, dưới mép giáp (WT: chữ Verdana đậm, vùng 30 x 12 cm). Tên dài thì ép hẹp lại cho vừa.
+ * @returns {(text:string)=>void} đổi chữ
+ */
+export function backPrint(...meshes) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), t = new THREE.CanvasTexture(c), p = positionGeometry;
+  c.width = 512; c.height = 205;
+  t.anisotropy = 8;
+  const at = p.xy.sub(vec3(0.15, 0.8, 0).xy).div(vec3(-0.3, 0.12, 1).xy), ink = p.z.lessThan(0).select(texture(t, at).a, 0);
+  for (const m of meshes) m.material.colorNode = materialColor.mul(ink.mul(0.94).oneMinus());
+  return (text) => {
+    g.clearRect(0, 0, 512, 205);
+    g.font = '900 150px Verdana, "DejaVu Sans", sans-serif'; g.textAlign = 'center';
+    g.fillText(text, 256, 167, 490); // chừa chỗ cho dấu trên dưới
+    t.needsUpdate = true;
+  };
+}
+
+/** Bộ đồ thể thao xanh ngực trắng của người khui sâm panh, tô theo chỗ trên người ở dáng gốc. Cùng số đo với track_color trong shaders/cloth.gdshader của mobile. */
+export function trackSuit(mesh, store) {
+  const blue = vec3(0.06, 0.36, 0.72), white = vec3(0.8, 0.81, 0.8), p = positionGeometry, x = p.x.abs(), y = p.y;
+  const outLeg = x.sub(mix(0.185, 0.09, y.div(0.9))), outArm = x.sub(0.2).mul(0.8).add(y.sub(1.43).mul(0.6)), stripe = p.z.add(0.012).abs().sub(0.017).abs().lessThan(0.009);
+  const pants = stripe.and(outLeg.greaterThan(0)).select(white, blue), sleeve = stripe.and(outArm.greaterThan(0)).and(x.greaterThan(0.1)).select(white, blue);
+  const chest = y.greaterThan(1.03).and(y.lessThan(x.div(0.12).add(0.5).fract().sub(0.5).abs().mul(0.12).add(1.27))).select(white, blue); // mép răng cưa ngang ngực
+  const top = attribute('color', 'vec4').rgb; // ảnh có sẵn cà vạt và giày, màu đỉnh có sẵn quần của trọng tài: mỗi chỗ lấy cái còn lại làm nếp
+  mesh.material.vertexColors = false;
+  mesh.material.colorNode = y.lessThan(0.075).select(white.mul(top), y.lessThan(0.985).select(pants.mul(texture(store.tex.cloth).rgb), x.greaterThan(0.185).or(y.greaterThan(1.42)).select(sleeve, chest).mul(top)));
 }
 
 /** Ánh sáng thấm qua da: chỗ chuyển từ sáng sang tối mềm và ngả đỏ, kênh đỏ thấm xa nhất. */
