@@ -242,30 +242,29 @@ export class Arena {
       for (let x = -8; x <= 8; x += 1) put(new THREE.BoxGeometry(0.05, 0.62, 0.05), steel, x, 8.45, -7.6).rotation.z = x % 2 ? 0.7 : -0.7;
       for (const x of [-6, -3.6, -1.2, 1.2, 3.6, 6]) put(new THREE.CylinderGeometry(0.2, 0.26, 0.3, 12).rotateX(0.5), lamp, x, 8, -7.6);
       for (const x of [-4.8, 4.8]) { const b = put(cone, beam, x, 8, -7.6); b.rotation.set(-0.42, 0, x * 0.03); }
-      // hai màn hình lớn mỗi phía, hiện tỉ số thật
+      // hai màn hình lớn mỗi phía
       if (k % 2 === 0) for (const s of [-1, 1]) {
         const f = put(new THREE.BoxGeometry(4.3, 2.5, 0.15), steel, s * 7.4, 6.4, -11.4); f.rotation.y = -s * 0.35;
-        const p = put(new THREE.PlaneGeometry(4.1, 2.3), (this.screenMat ??= new THREE.MeshBasicMaterial({ color: 0xc8c8d4 })), s * 7.37, 6.4, -11.31); p.rotation.y = -s * 0.35;
+        const p = put(new THREE.PlaneGeometry(4.1, 2.3), (this.screenMat ??= new THREE.MeshBasicMaterial({ color: 0x8a8a96 })), s * 7.37, 6.4, -11.31); p.rotation.y = -s * 0.35;
       }
     }
     this.board = document.createElement('canvas');
     this.board.width = 512; this.board.height = 288;
     this.screenMat.map = new THREE.CanvasTexture(this.board);
     this.screenMat.map.colorSpace = THREE.SRGBColorSpace;
-    this.score(['TAEKWONDO', '', '']);
+    this.score(['TAEKWONDO', '']);
   }
 
-  /** Màn hình treo: [dòng trên, điểm CHUNG, điểm HONG]. Chỉ vẽ lại khi nội dung đổi. */
+  /** Màn hình treo: [tên giải, hiệp], không lặp lại điểm của bảng điểm chính. Chỉ vẽ lại khi nội dung đổi. */
   score(v) {
     if (this.shown === String(v)) return;
     this.shown = String(v);
     const g = this.board.getContext('2d'), { width: w, height: h } = this.board, font = (n) => `800 ${n}px "Avenir Next Condensed","Arial Narrow",sans-serif`;
-    g.fillStyle = '#120d3a'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#1f5fe0'; g.fillRect(0, h * 0.34, w / 2, h); g.fillStyle = '#d8203a'; g.fillRect(w / 2, h * 0.34, w / 2, h);
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = font(66); g.fillText(v[0], w / 2, h * 0.18);
-    g.font = font(34); g.fillText('CHUNG', w / 4, h * 0.45); g.fillText('HONG', w * 0.75, h * 0.45);
-    g.font = font(130); g.fillText(v[1], w / 4, h * 0.76); g.fillText(v[2], w * 0.75, h * 0.76);
+    g.fillStyle = '#0b1026'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1f5fe0'; g.fillRect(0, h - 26, w / 2, 26); g.fillStyle = '#d8203a'; g.fillRect(w / 2, h - 26, w / 2, 26);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#e8edf8'; g.font = font(74); g.fillText(v[0], w / 2, h * 0.36, w - 30);
+    g.fillStyle = '#9fb0d6'; g.font = font(46); g.fillText(v[1], w / 2, h * 0.68, w - 30);
     this.screenMat.map.needsUpdate = true;
   }
 

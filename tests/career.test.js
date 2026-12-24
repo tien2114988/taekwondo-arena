@@ -1,4 +1,5 @@
 import { describe as group, it, expect } from 'vitest';
+import { nameOf } from '../src/career/names.js';
 import { NATIONS, UNITS, CALENDAR, award, advance, newCareer, migrate, table, who, entrants, enter, played, bout, finish, need, eventNow, draw, places, rankOf, points, strength, LATE, ranking, season, lands } from '../src/career/career.js';
 
 const seeded = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
@@ -73,6 +74,10 @@ group('Giải đấu', () => {
     expect(i('SEA Games')).toBeGreaterThan(0); expect(i('ASIAD')).toBeGreaterThan(i('SEA Games'));
     expect(['open1', 'region', 'open2', 'cont', 'games', 'gp1', 'oly'].map((id) => new Set(entrants(C, id)).size)).toEqual([32, 11, 32, 32, 16, 32, 16]);
     expect([lands(C, 'games'), lands(C, 'oly'), lands(C, 'open1')]).toEqual([35, 60, 0]);
+  });
+
+  it('giải trong nước của nước nào cũng không có hai người trùng tên', () => {
+    for (const c of Object.keys(NATIONS)) for (let s = 0; s < 500; s++) expect(new Set(Array.from({ length: 8 }, (_, k) => nameOf(s, c, k).name)).size, c).toBe(c === 'VN' ? 1 : 8);
   });
 
   it('sức mạnh các đoàn xếp đúng thứ tự bảng huy chương, 7 đoàn không dự là yếu nhất', () => {

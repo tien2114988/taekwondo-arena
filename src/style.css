@@ -195,33 +195,32 @@ button.card { cursor: pointer; } .card.empty { background: rgba(255, 255, 255, 0
 
 /* ---------- HUD ---------- */
 #hud { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
-/* bảng điểm kiểu đồ hoạ truyền hình: dải màu, tên, điểm các hiệp trước, điểm hiệp này, thẻ đòn vừa ghi điểm */
-.scoreboard { --h: clamp(24px, 6.4dvh, 34px); position: absolute; top: calc(10px + var(--sat)); left: calc(12px + var(--sal)); font: 700 calc(var(--h) * 0.56)/var(--h) var(--cond); filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.45)); transition: opacity 0.3s; }
+/* bảng điểm: mọi ô rộng cố định nên tên ngắn hay dài cũng không xô lệch; nền tối, màu chỉ dành cho điểm */
+.scoreboard { --h: clamp(44px, 12.4dvh, 64px); --pts: calc(var(--h) * 1.12); --mid: calc(var(--h) * 1.8); position: absolute; top: calc(8px + var(--sat)); left: 50%; display: flex; height: var(--h); transform: translateX(-50%); font: 700 calc(var(--h) * 0.36)/1 var(--cond); color: #fff; filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.35)); transition: opacity 0.3s; }
 .scoreboard.off { opacity: 0; }
-.sb-title { width: max-content; min-width: 100%; padding: 0 10px; background: linear-gradient(90deg, #0b5964, #0e7482); color: #e9fbfd; font-size: calc(var(--h) * 0.46); line-height: calc(var(--h) * 0.72); letter-spacing: 0.04em; text-transform: uppercase; }
-.sb-row { position: relative; display: flex; width: max-content; margin-top: 2px; color: #0c1c26; }
-.sb-name { min-width: clamp(74px, 11vw, 112px); max-width: 24vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 12px 0 10px; background: #e3f1f2; border-left: 7px solid var(--chung); } .sb-row.hong .sb-name { border-color: var(--hong); }
-.sb-rounds { display: flex; } .sb-rounds i { min-width: calc(var(--h) * 0.95); margin-left: 2px; background: #b9d0d3; font-style: normal; text-align: center; } .sb-rounds i.won { background: #0c6b45; color: #fff; }
-.sb-pts { min-width: calc(var(--h) * 1.35); margin-left: 2px; background: #fff; font-size: calc(var(--h) * 0.74); text-align: center; font-variant-numeric: tabular-nums; }
+.sb-side { position: relative; display: grid; grid-template: 58% 42% / clamp(96px, 20vw, 230px) var(--pts); grid-template-areas: 'n p' 's p'; background: rgba(9, 13, 28, 0.86); border-radius: 8px 0 0 8px; } .sb-side.hong { grid-template-columns: var(--pts) clamp(96px, 20vw, 230px); grid-template-areas: 'p n' 'p s'; border-radius: 0 8px 8px 0; }
+.sb-name { grid-area: n; align-self: end; min-width: 0; margin: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; text-align: right; } .hong .sb-name { text-align: left; } .me .sb-name { color: var(--gold); }
+.sb-sub { grid-area: s; display: flex; flex-direction: row-reverse; align-items: center; gap: 5px; padding: 0 12px; } .hong .sb-sub { flex-direction: row; }
+.sb-sub i { width: calc(var(--h) * 0.3); height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); } .sb-sub i.won { background: var(--gold); }
+.sb-sub em { margin: 0 5px; color: #ffb27a; font: 700 calc(var(--h) * 0.25)/1 var(--cond); white-space: nowrap; }
+.sb-pts { grid-area: p; display: grid; place-items: center; background: var(--chung); font-size: calc(var(--h) * 0.74); font-weight: 800; font-variant-numeric: tabular-nums; } .hong .sb-pts { background: var(--hong); }
 .sb-pts.bump { animation: bump 0.7s ease-out; }
-@keyframes bump { 0%, 35% { background: var(--gold); } }
-.sb-gj { padding: 0 7px; margin-left: 2px; background: var(--gold); } .sb-gj:empty { display: none; }
-.sb-tag { position: absolute; left: 100%; white-space: nowrap; padding: 0 10px; margin-left: 2px; background: #0e7482; color: #fff; opacity: 0; transform: translateX(-8px); transition: 0.18s; } .sb-tag.show { opacity: 1; transform: none; }
-.sb-foot { display: flex; width: max-content; margin-top: 2px; }
-.sb-foot b { min-width: clamp(81px, 11vw + 7px, 119px); padding: 0 10px; background: #fff; color: #0c1c26; font-variant-numeric: tabular-nums; } .sb-foot b.last { background: var(--gold); } .sb-foot b.stopped { background: #f2a13a; }
-.sb-foot span { padding: 0 12px; background: #0e7482; color: #fff; }
+@keyframes bump { 0%, 35% { background: #fff; color: #0a0f1c; } }
+.sb-mid { display: grid; align-content: center; justify-items: center; gap: 2px; width: var(--mid); background: #090d1c; } .sb-mid small { color: var(--muted); font: 700 calc(var(--h) * 0.25)/1 var(--cond); }
+.sb-mid b { font-size: calc(var(--h) * 0.56); font-weight: 800; font-variant-numeric: tabular-nums; } .sb-mid b.stopped { color: var(--gold); } .sb-mid b.last { color: #ff6a6a; }
+.sb-tag { position: absolute; top: calc(100% + 5px); right: 0; padding: 4px 10px; border-radius: 6px; background: rgba(9, 13, 28, 0.86); font-size: calc(var(--h) * 0.29); white-space: nowrap; opacity: 0; transform: translateY(-6px); transition: 0.18s; } .hong .sb-tag { right: auto; left: 0; } .sb-tag.show { opacity: 1; transform: none; }
 
 /* bảng tên lúc vào sân */
-.versus, .athlete { position: absolute; left: 50%; bottom: calc(7dvh + var(--sab)); transform: translateX(-50%); font-family: var(--cond); color: #0c1c26; animation: rise 0.45s ease-out; }
+.versus, .athlete { position: absolute; left: 50%; bottom: calc(7dvh + var(--sab)); transform: translateX(-50%); font-family: var(--cond); color: #fff; animation: rise 0.45s ease-out; }
 @keyframes rise { 0% { opacity: 0; transform: translate(-50%, 24px); } }
 .versus { bottom: auto; top: 50%; width: min(780px, 90vw); translate: 0 -50%; color: #fff; text-align: center; } .versus h3 { margin-bottom: 12px; font: italic 800 clamp(16px, 5.4dvh, 28px)/1 var(--cond); text-transform: uppercase; text-shadow: 0 2px 8px #000; } 
-.athlete.hong { border-color: var(--hong); } .athlete span { font-size: 0.66em; font-weight: 600; color: #3d5a63; }
-.athlete { left: calc(24px + var(--sal)); transform: none; display: flex; flex-direction: column; min-width: min(300px, 44vw); padding: 8px 18px 10px; background: #e3f1f2; border-left: 10px solid var(--chung); font-size: clamp(22px, 8dvh, 38px); line-height: 1.1; animation-name: slide; }
+.athlete.hong { border-color: var(--hong); } .athlete span { font-size: 0.66em; font-weight: 600; color: var(--muted); }
+.athlete { left: calc(24px + var(--sal)); transform: none; display: flex; flex-direction: column; min-width: min(300px, 44vw); padding: 8px 18px 10px; border-radius: 0 8px 8px 0; background: rgba(9, 13, 28, 0.88); border-left: 8px solid var(--chung); font-size: clamp(22px, 8dvh, 38px); line-height: 1.1; animation-name: slide; }
 @keyframes slide { 0% { opacity: 0; transform: translateX(-30px); } }
 .skip { position: absolute; right: calc(16px + var(--sar)); bottom: calc(14px + var(--sab)); min-height: 44px; padding: 8px 20px; border: 1px solid var(--line); border-radius: 6px; background: rgba(10, 15, 28, 0.72); font-weight: 700; pointer-events: auto; cursor: pointer; z-index: 17; }
 
 /* thống kê: giữa hiệp và cuối trận */
-.rstats { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(480px, 74vw); padding: 12px 18px; background: var(--panel); border-top: 4px solid #0e7482; z-index: 12; animation: late 1.9s; }
+.rstats { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(480px, 74vw); padding: 12px 18px; border-radius: 12px; background: var(--panel); z-index: 12; animation: late 1.9s; }
 @keyframes late { 0%, 88% { opacity: 0; } }
 .rstats h3 { font: 800 clamp(17px, 5dvh, 24px)/1.15 var(--cond); text-align: center; } .rstats h3 small { display: block; margin-top: 2px; font: 500 13px system-ui; color: var(--muted); }
 .rs-score { display: grid; grid-template-columns: 74px 1fr 74px; align-items: center; margin: 8px 0; text-align: center; } .rs-score b { font: 800 clamp(26px, 9dvh, 44px)/1.15 var(--cond); } .rs-score .chung { background: var(--chung); } .rs-score .hong { background: var(--hong); } .rs-score span { font-weight: 700; } .rs-score em { display: block; font: 500 13px system-ui; color: var(--muted); }

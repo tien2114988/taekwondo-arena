@@ -1,11 +1,11 @@
-/** HUD kiểu đồ hoạ truyền hình: bảng điểm góc trái, bảng tên, thống kê giữa hiệp; thêm thông báo, chữ nổi, khung bài tập. */
+/** HUD kiểu đồ hoạ truyền hình: bảng điểm giữa mép trên, bảng tên, thống kê giữa hiệp; thêm thông báo, chữ nổi, khung bài tập. */
 import { roundsWon } from '../combat/scoring.js';
 import { RULES } from '../combat/config.js';
 import { badge } from './icons.js';
 
 const SIDES = ['chung', 'hong'];
 export const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`); // tên người chơi tự đặt
-const row = (s) => `<div class="sb-row ${s}"><span class="sb-name" data-name="${s}"></span><span class="sb-rounds" data-rounds="${s}"></span><b class="sb-pts" data-pts="${s}">0</b><span class="sb-gj" data-gj="${s}"></span><span class="sb-tag" data-tag="${s}"></span></div>`;
+const row = (s) => `<div class="sb-side ${s}"><b class="sb-name" data-name="${s}"></b><span class="sb-sub"><i></i><i></i><em data-gj="${s}"></em></span><b class="sb-pts" data-pts="${s}">0</b><span class="sb-tag" data-tag="${s}"></span></div>`;
 /** Dòng thống kê hai bên, thanh dài theo tỉ lệ. */
 const bar = (label, a, b, text = (v) => v) => { const t = a + b || 1; return `<div class="st"><b>${text(a)}</b><span>${label}<i><u style="width:${(a / t) * 100}%"></u><u style="width:${(b / t) * 100}%"></u></i></span><b>${text(b)}</b></div>`; };
 /** Thông số một hiệp hoặc cả trận từ `tech` (xem createRound). */
@@ -21,7 +21,7 @@ export class Hud {
     this.root = root;
     root.insertAdjacentHTML('beforeend', `
       <div id="hud" class="hidden">
-        <div class="scoreboard"><div class="sb-title"></div>${row('chung')}${row('hong')}<div class="sb-foot"><b data-time>1:30</b><span data-round>HIỆP 1</span></div></div>
+        <div class="scoreboard">${row('chung')}<div class="sb-mid"><small data-round>HIỆP 1</small><b data-time>1:30</b></div>${row('hong')}</div>
         <div class="versus" hidden></div><div class="athlete" hidden></div><div class="rstats" hidden></div>
         <button class="skip" hidden>Bỏ qua</button>
         <div class="warn chung" data-warn="chung"></div><div class="warn hong" data-warn="hong"></div>
@@ -32,7 +32,7 @@ export class Hud {
         <div id="announce" role="status"></div>
       </div>`);
     const $ = (s) => root.querySelector(s), pair = (a) => Object.fromEntries(SIDES.map((s) => [s, $(`[data-${a}="${s}"]`)]));
-    this.el = { hud: $('#hud'), board: $('.scoreboard'), title: $('.sb-title'), versus: $('.versus'), athlete: $('.athlete'), rstats: $('.rstats'), skip: $('.skip'), announce: $('#announce'), lesson: $('.lesson'), cue: $('.cue'), toast: $('.toast'), time: $('[data-time]'), round: $('[data-round]'), pts: pair('pts'), gj: pair('gj'), rounds: pair('rounds'), tag: pair('tag'), warn: pair('warn'), call: pair('call'), name: pair('name') };
+    this.el = { hud: $('#hud'), board: $('.scoreboard'), versus: $('.versus'), athlete: $('.athlete'), rstats: $('.rstats'), skip: $('.skip'), announce: $('#announce'), lesson: $('.lesson'), cue: $('.cue'), toast: $('.toast'), time: $('[data-time]'), round: $('[data-round]'), pts: pair('pts'), gj: pair('gj'), tag: pair('tag'), warn: pair('warn'), call: pair('call'), name: pair('name') };
     $('.pause').addEventListener('click', () => cb.onPause());
     this.el.skip.addEventListener('click', () => cb.onSkip());
     this.timers = {};
@@ -42,15 +42,14 @@ export class Hud {
 
   sync(match) {
     const over = match.phase === 'over' || match.phase === 'rest', r = over ? match.rounds.at(-1) : match.current, s = r.scores, g = r.gamjeom;
-    const past = match.rounds.filter((x) => x !== r);
+    const won = roundsWon(match);
     for (const k of SIDES) {
       if (this.el.pts[k].textContent !== String(s[k])) {
         this.el.pts[k].textContent = s[k];
         this.replay(this.el.pts[k], 'bump');
       }
-      this.set(this.el.gj[k], g[k] ? `GJ ${g[k]}` : '');
-      const html = past.map((x) => `<i class="${x.winner === k ? 'won' : ''}">${x.scores[k]}</i>`).join('');
-      if (this.el.rounds[k].innerHTML !== html) this.el.rounds[k].innerHTML = html;
+      this.set(this.el.gj[k], g[k] ? `Gam-jeom ${g[k]}` : '');
+      this.el.board.querySelectorAll(`.${k} .sb-sub i`).forEach((e, i) => e.classList.toggle('won', i < won[k]));
     }
     const t = r.time, last = t > 0 && t < 10;
     this.set(this.el.time, last ? (Math.floor(t * 10) / 10).toFixed(1) : `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60).padStart(2, '0')}`);
@@ -136,6 +135,14 @@ export class Hud {
 
   /** Đấu online: `side` là người cầm máy này, luôn hiện bên trái màn hình. */
   online(b) { this.noSkip = b; }
-  names(title, a, b) { this.el.title.textContent = title; this.el.name.chung.textContent = a; this.el.name.hong.textContent = b; }
+  /** Bảng điểm rộng cố định: tên dài thì chữ nhỏ lại, quá dài thì cắt bằng dấu ba chấm. `me` là bên của mình. */
+  names(a, b, me) {
+    for (const [s, n] of [['chung', a], ['hong', b]]) {
+      const e = this.el.name[s];
+      e.textContent = n; e.style.fontSize = '';
+      for (let z = 96; z >= 72 && e.scrollWidth > e.clientWidth; z -= 4) e.style.fontSize = z + '%';
+      e.parentElement.classList.toggle('me', s === me);
+    }
+  }
   show(b) { this.el.hud.classList.toggle('hidden', !b); if (!b) this.clear(); }
 }

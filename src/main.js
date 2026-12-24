@@ -145,7 +145,7 @@ async function boot() {
     if (c) setSide(c.side);
     const title = c ? c.title : m.type === 'ai' ? `Đấu với máy · ${AI_PRESETS[m.difficulty].label}` : '';
     menu.screens.pause.querySelector('[data-act="restart"]').hidden = !!c;
-    if (c) hud.names(title, ...[c.chung, c.hong].map((n) => `${n[3]} ${n[0]}`.trim())); else hud.names(title, settings.name || 'BẠN', m.type === 'ai' ? 'MÁY' : 'HONG');
+    if (c) hud.names(...[c.chung, c.hong].map((n) => `${n[3]} ${n[0]}`.trim()), side); else hud.names(settings.name || 'BẠN', m.type === 'ai' ? 'MÁY' : 'HONG', side);
     touch.show(false);
     if (m.type === 'train') showPads();
     if (intro.on) intro.stop();
@@ -182,7 +182,7 @@ async function boot() {
     if (m.bot) ai.setDifficulty(presetFor(m.names.chung.pts));
     chung.ring.visible = false; hong.ring.visible = side === 'hong';
     const { chung: a, hong: b } = m.names, title = m.title ? esc(m.title) : m.ranked ? 'Đấu xếp hạng' : 'Đấu giao hữu', card = (n) => [n.name, `${icon('trophy')}${n.pts}`];
-    hud.names(title, a.name, b.name);
+    hud.names(a.name, b.name, side);
     hud.versus({ title, chung: card(a), hong: card(b) });
     rig.play((t) => ({ pos: [-1.6 + t * 0.35, 1.9, 6.6 - t * 0.35], look: [0, 1.05, 0], fov: 40 }));
     arena.cheer(1);
@@ -280,7 +280,7 @@ async function boot() {
       hong.render(dt, chung);
       if (medics.on) playMedics(dt);
       referee.update(dt, chung, hong, combat.count);
-      if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; arena.score([combat.match.phase === 'intro' ? (mode.online ? 'ONLINE' : mode.career?.stage || 'CHUNG KẾT') : `HIỆP ${r.index} · ${hud.el.time.textContent}`, r.scores.chung, r.scores.hong]); }
+      if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; const [ev, st] = mode.career?.board ?? ['TAEKWONDO']; arena.score([ev, `${st ? st + ' · ' : ''}HIỆP ${r.index}`]); }
 
       // chờ một giây cho máy kia chạy nốt rồi mới báo, vì báo xong là máy chủ thôi chuyển nút
       if (mode.online && overT >= 0 && overT < overAll - 1) { const w = roundsWon(combat.match); lobby.report(combat.match.winner === mode.online.side, [w.chung, w.hong]); }

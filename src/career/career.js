@@ -28,7 +28,7 @@ export const UNITS = Object.fromEntries(('HCM TP.HCM 1250|DNG Đà Nẵng 1210|H
   + '|HUE Huế 980|LCH Lai Châu 980|LC Lào Cai 980|CT Cần Thơ 960|KH Khánh Hòa 960|CM Cà Mau 930|ĐN Đồng Nai 930|HP Hải Phòng 930|NA Nghệ An 930|TNG Thái Nguyên 910|ĐL Đắk Lắk 870|LS Lạng Sơn 870|PT Phú Thọ 870|QNG Quảng Ngãi 870|TN Tây Ninh 870'
   + '|BN Bắc Ninh 800|CB Cao Bằng 800|ĐB Điện Biên 800|HT Hà Tĩnh 800|NB Ninh Bình 800|QT Quảng Trị 800|TQ Tuyên Quang 800')
   .split('|').map((s, i) => { const [, code, name, str] = s.match(/^(\S+) (.+) (\d+)$/); return [code, { code, name, str: +str, i }]; }));
-const TEAMS = ['Miền Tây', 'Miền Đông', 'Miền Nam', 'Miền Bắc', 'Sinh viên', 'Quân đội', 'Thủ đô'];
+export const TEAMS = ['Miền Tây', 'Miền Đông', 'Miền Nam', 'Miền Bắc', 'Sinh viên', 'Quân đội', 'Thủ đô'];
 
 const CONT_NAME = { as: 'châu Á', eu: 'châu Âu', am: 'châu Mỹ', af: 'châu Phi', oc: 'châu Đại Dương' };
 const GAMES_NAME = { as: 'ASIAD', eu: 'Đại hội châu Âu', am: 'Đại hội châu Mỹ', af: 'Đại hội châu Phi', oc: 'Đại hội Thái Bình Dương' };
@@ -287,6 +287,6 @@ export const LATE = ['sf', 'br', 'f'];
 /** Tên võ sĩ, tên gọi ngắn, đoàn, cờ (tỉnh thành thì là mã). Của mình thì tên do người chơi đặt. */
 export function who(C, c, id) {
   const home = id === 'nat' && c === C.me && UNITS[C.unit], u = home || (c[0] === '#' && UNITS[c.slice(1)]), n = NATIONS[c[0] === '#' ? C.me : c];
-  const p = u ? vnName(C.seed, u.i) : c[0] === '#' ? nameOf(C.seed + 7 * c[1] + 3, C.me) : nameOf(C.seed, c);
+  const p = u ? vnName(C.seed, u.i) : c[0] === '#' ? nameOf(C.seed, C.me, +c[1] + 1) : nameOf(C.seed, c);
   return { ...p, team: u ? u.name : c[0] === '#' ? TEAMS[c[1]] : n.name, flag: n.flag, crest: u ? u.code : '' };
 }
