@@ -222,6 +222,55 @@ export class Sfx {
     blast(now + 0.3, 0.42);
   }
 
+  /** Pháo nổ. @param {number} k độ lớn 0..1 */
+  boom(k = 1) {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this._thump({ t, f0: 95, f1: 28, dur: 0.6, gain: 0.9 * k });
+    this._noiseHit({ t, dur: 0.75, type: 'lowpass', freq: 1500, freqEnd: 120, gain: 0.5 * k });
+    this._noiseHit({ t: t + 0.12, dur: 0.6, type: 'highpass', freq: 5200, gain: 0.05 * k });
+  }
+
+  /** Trống dồn, to dần trong `secs` giây. */
+  roll(secs) {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    for (let i = 0, n = secs / 0.055; i < n; i++) this._thump({ t: ctx.currentTime + i * 0.055, f0: 190, f1: 130, dur: 0.05, gain: 0.05 + 0.3 * (i / n) ** 2, type: 'triangle' });
+  }
+
+  /** Khán đài reo hò. */
+  roar(secs) {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (const [f, q, gain] of [[620, 0.8, 0.3], [1500, 1.2, 0.16]]) {
+      const src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = this._noiseBuffer(ctx); src.loop = true;
+      flt.type = 'bandpass'; flt.Q.value = q; flt.frequency.setValueAtTime(f * 0.7, t); flt.frequency.linearRampToValueAtTime(f * 1.15, t + 0.8); flt.frequency.linearRampToValueAtTime(f * 0.8, t + secs);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.4); g.gain.setValueAtTime(gain, t + secs * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + secs);
+      src.connect(flt).connect(g).connect(this.master);
+      src.start(t); src.stop(t + secs);
+    }
+  }
+
+  /** Kèn chiến thắng: ba nốt ngắn rồi một hợp âm dài. */
+  fanfare() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.12;
+    for (const [at, dur, notes] of [[0, 0.13, [392]], [0.15, 0.13, [392]], [0.3, 0.13, [392]], [0.45, 1.5, [523.25, 659.25, 783.99, 261.63]]]) {
+      for (const f of notes) {
+        const o = ctx.createOscillator(), flt = ctx.createBiquadFilter(), g = ctx.createGain(), a = t + at;
+        o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = f % 9;
+        flt.type = 'lowpass'; flt.frequency.setValueAtTime(700, a); flt.frequency.linearRampToValueAtTime(3200, a + 0.06); flt.frequency.exponentialRampToValueAtTime(900, a + dur);
+        g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(0.13, a + 0.025); g.gain.setValueAtTime(0.13, a + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, a + dur);
+        o.connect(flt).connect(g).connect(this.master);
+        o.start(a); o.stop(a + dur + 0.05);
+      }
+    }
+  }
+
   /** Click nút menu. */
   click() {
     const ctx = this.ensure();

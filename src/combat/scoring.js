@@ -25,6 +25,7 @@ export function createRound(index) {
     finished: false,
     scores: both(() => 0),
     gamjeom: both(() => 0),
+    downs: both(() => 0),  // số lần bị đá ngã phải đếm
     tech: both(() => ({ spin: 0, head: 0, body: 0, punch: 0, hits: 0, attacks: 0, n: { spin: 0, head: 0, body: 0, punch: 0 } })),
     winner: null,
     reason: null,
@@ -47,7 +48,6 @@ export function createMatch() {
     passive: both(() => 0),  // giây chưa ra đòn của từng người
     still: 0,                // giây cả hai cùng không ra đòn
     stats: both(createStats),
-    downs: both(() => 0),    // số lần bị đá ngã phải đếm, cộng cả trận
     ko: null,                // bên bị knock-out
   };
 }

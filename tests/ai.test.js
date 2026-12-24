@@ -11,7 +11,7 @@ const seeded = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 function fight(dA, dB, seconds, seed) {
   const b = bout(2.4), r = seeded(seed);
   const A = new AIController(b.chung, dA, r), B = new AIController(b.hong, dB, r);
-  const total = { chung: 0, hong: 0, st: { chung: {}, hong: {} } };
+  b.combat.rng = r;
   for (let i = 0; i < seconds / DT; i++) {
     b.combat.update(DT, { chung: A.update(DT, b.hong), hong: B.update(DT, b.chung) });
     if (b.m.phase !== 'fight') b.m.phase = 'fight', b.m.current.time = 90;

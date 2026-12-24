@@ -1,5 +1,5 @@
 import { describe as group, it, expect } from 'vitest';
-import { NATIONS, YEARS, award, newCareer, enter, played, bout, finish, need, eventNow, draw, places, rankOf, points, strength, ranking } from '../src/career/career.js';
+import { NATIONS, UNITS, YEARS, award, newCareer, migrate, table, who, entrants, enter, played, bout, finish, need, eventNow, draw, places, rankOf, points, strength, ranking } from '../src/career/career.js';
 
 const seeded = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 /** Đánh `n` giải; `win(foe)` quyết định thắng thua. */
@@ -28,25 +28,27 @@ group('Giải đấu', () => {
   });
 
   it('thắng hết: đi từ giải quốc gia tới huy chương vàng Olympic', () => {
-    const rng = seeded(1), C = newCareer('VN', rng);
-    expect(rankOf(C)).toBeGreaterThan(40);
+    const rng = seeded(1), C = newCareer('VN', 'GL', rng);
+    expect(rankOf(C)).toBeGreaterThan(32);
     const log = play(C, rng, YEARS.flat().length, () => true);
+    expect(log[0]).toMatchObject({ name: 'Đại hội toàn quốc', place: 1 });
+    expect(log.every((l) => l.ok || l.id === 'qual')).toBe(true); // top 5 rồi thì khỏi đánh vòng loại Olympic
     expect(log.find((l) => l.id === 'oly')).toMatchObject({ place: 1, pts: 200 });
     expect(rankOf(C)).toBe(1);
     expect(C.year).toBe(5);
   });
 
   it('thua hết thì không có điểm ở G-1 và không đủ điều kiện dự giải lớn', () => {
-    const rng = seeded(2), C = newCareer('LA', rng), log = play(C, rng, YEARS.flat().length, () => false);
-    expect(log.filter((l) => l.ok).map((l) => l.id)).toEqual(['nat', 'open1', 'nat', 'nat', 'nat']);
+    const rng = seeded(2), C = newCareer('LA', '', rng), log = play(C, rng, YEARS.flat().length, () => false);
+    expect(log.filter((l) => l.ok).map((l) => l.id)).toEqual(['nat', 'open1', 'nat', 'nat', 'open1', 'nat']);
     expect(points(C)).toBe(0);
   });
 
   it('Olympic: 16 người, thua vòng đầu vẫn được đấu vớt và lấy đồng nếu người thắng mình vào chung kết', () => {
     let bronze = 0;
     for (let s = 1; s <= 60 && !bronze; s++) {
-      const rng = seeded(s), C = newCareer('VN', rng);
-      play(C, rng, 18, () => true);
+      const rng = seeded(s), C = newCareer('VN', 'GL', rng);
+      play(C, rng, YEARS.flat().length - 1, () => true);
       expect(eventNow(C).id).toBe('oly');
       const [r] = play(C, rng, 1, (f, id, k) => k !== 'r16');
       expect([3, 11]).toContain(r.place);
@@ -58,10 +60,44 @@ group('Giải đấu', () => {
 
   it('mọi nước đều đánh trọn hai kỳ Olympic được, điểm và hạng luôn hợp lệ', () => {
     for (const [i, c] of Object.keys(NATIONS).entries()) {
-      const rng = seeded(i + 1), C = newCareer(c, rng);
+      const rng = seeded(i + 1), C = newCareer(c, c === 'VN' ? 'LCH' : '', rng);
       play(C, rng, YEARS.flat().length * 2, (f) => rng() < 1 / (1 + 10 ** ((strength(C, f) - 1500) / 400)));
       expect(ranking(C).every((r) => r.pts >= 0 && r.pts < 700)).toBe(true);
       expect(JSON.parse(JSON.stringify(C))).toEqual(C);
     }
+  });
+
+  it('Đại hội toàn quốc: đủ 34 tỉnh thành và 2 ngành, 8 đoàn cuối đấu vòng loại lấy 4 chỗ', () => {
+    for (const unit of ['HCM', 'LCH']) {
+      const C = newCareer('VN', unit, seeded(3)); enter(C, seeded(4));
+      const cup = C.cup, all = [...cup.stages[0].ms, ...cup.main].flatMap((m) => [m.a, m.b]).filter((c) => c[0] !== '?');
+      expect(entrants(C, 'nat')).toHaveLength(36);
+      expect(new Set(all.map((c) => who(C, c, 'nat').team))).toEqual(new Set(Object.values(UNITS).map((u) => u.name)));
+      expect(new Set(all.map((c) => who(C, c, 'nat').name)).size).toBe(36);
+      expect(bout(C).k).toBe(unit === 'HCM' ? 'r32' : 'pre');
+      played(C, false, [0, 2], seeded(5));
+      expect(finish(C, seeded(6)).place).toBe(unit === 'HCM' ? 17 : 33);
+      C.year = 2; expect(entrants(C, 'nat').map((c) => who(C, c, 'nat').crest)).toEqual(expect.arrayContaining(['HCM', 'HN', 'DNG', 'GL']));
+    }
+  });
+
+  it('ASIAD lấy người vào tứ kết châu Á; Chung kết Grand Prix lấy người vào chung kết ba chặng; nhất Grand Slam có vé Olympic', () => {
+    const rng = seeded(9), C = newCareer('TH', '', rng), until = (id) => { while (eventNow(C).id !== id) play(C, rng, 1, () => false); };
+    const inCup = () => new Set(C.cup.stages[0].ms.flatMap((m) => [m.a, m.b]));
+    until('games'); C.qf.push('TH'); const qf = C.qf.filter((c) => NATIONS[c].cont === 'as'); enter(C, rng);
+    for (const c of qf) expect(inCup()).toContain(c);
+    until('final'); C.gpf.push('TH'); enter(C, rng);
+    for (const c of C.gpf) expect(inCup()).toContain(c);
+    until('qual'); const top = table(C, 'slam')[0].c; play(C, rng, 1, () => false);
+    expect(C.quota).toContain(top);
+    expect(new Set(C.quota).size).toBe(15);
+  });
+
+  it('bản lưu cũ vẫn chơi tiếp được, giữ điểm và huy chương', () => {
+    const C = migrate({ v: 1, me: 'VN', year: 2, i: 3, pts: { VN: [12, 30] }, str: { VN: 1250 }, nat: 1, cont: 0, quota: [], cup: { id: 'nat', stages: [] }, last: null, medals: [1, 0, 0] }, seeded(1));
+    C.unit = 'HN';
+    expect([points(C), C.medals[0], eventNow(C).id]).toEqual([27, 1, 'nat']);
+    play(C, seeded(2), 30, () => true);
+    expect(C.year).toBeGreaterThan(3);
   });
 });

@@ -131,7 +131,7 @@ export class AIController {
     }
     if (now < this.axisTo) it.axis = this.axis;
     if (now < this.latTo) it.side = this.lat;
-    if (me.roomBehind < 0.35) { it.side = this.openSide(); if (it.axis === -dir) it.axis = 0; }
+    if (me.roomBehind < 1) { it.side = this.openSide(); if (it.axis === -dir) it.axis = 0; }
     if (it.axis === dir && gap < 1.15) it.axis = 0;
     return it;
   }

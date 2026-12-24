@@ -42,6 +42,7 @@ export class FighterCore {
     this.lean = 0;        // đã giữ cần tới bao lâu khi đang áp sát
     this.move = null;     // đòn đang đánh
     this.struck = false;  // đòn này đã chạm (trúng/bị đỡ)
+    this.shaken = false;  // bị trúng trong lúc đang ra đòn này
     this.checkedDodge = false;
     this.combo = 0;
     this.queued = null;   // cú tiếp theo của liên hoàn
@@ -75,6 +76,8 @@ export class FighterCore {
   get recovery() { return this.move.recovery + this.extraRec; }
   /** Đá hụt và đang hồi: không đỡ được — đây là cửa sổ phản đòn của đối thủ. */
   get exposed() { return this.phase === 'recovery' && !this.struck; }
+  /** Đang xoay, lưng quay về đối thủ (xoay 360 thì nửa sau đã quay mặt lại). */
+  get backTurned() { const u = this.t / this.startup; return this.state === 'attack' && this.move.spin && this.phase !== 'recovery' && u > 0.2 && !(/^xoay/.test(this.move.id) && u > 0.65); }
   get canAct() { return this.state === 'idle' || this.state === 'block'; }
   get canBeHit() { return this.invuln <= 0 && !['down', 'getup', 'win', 'lose'].includes(this.state); }
   /** Lùi thêm được bao xa trước khi gót chân chạm vạch. */
@@ -147,7 +150,7 @@ export class FighterCore {
     this.combo = combo;
     this.leaning = false; // cú đẩy tự động: đối thủ vừa ra đòn thì rút tay về, khỏi bị phạt
     if (this.move.kind !== 'push') this.evade = 0;
-    this.struck = false;
+    this.struck = this.shaken = false;
     this.checkedDodge = false;
     this.extraRec = 0;
     this.moved = 0;
@@ -267,9 +270,10 @@ export class FighterCore {
   /**
    * Đang đá mà bị trúng thì chân vẫn đi tiếp: hai người cùng ghi điểm được, như thi đấu thật.
    * Chỉ cú đạp, cú đẩy và cú làm ngã mới dừng được đòn của đối thủ.
+   * @param {boolean} falls lái mặt, 360 mặt: trúng cú này có ngã không
    * @returns {'blocked'|'hit'|'trade'|'down'|'fall'|'shoved'} fall = đang xoay thì bị đạp ngã
    */
-  receiveHit(move, from) {
+  receiveHit(move, from, falls = true) {
     this.px = from.fx; this.pz = from.fz;
     const kicking = this.state === 'attack' && this.phase !== 'recovery', knock = move.spin && move.zone === 'head', dap = /^dap/.test(move.id);
     if (move.kind === 'push') { // đẩy: tay đang đỡ cũng vẫn bật ra
@@ -293,6 +297,7 @@ export class FighterCore {
     const fall = kicking && this.move.spin && dap;
     this.scoredSpin = fall && this.struck;
     this.hits++;
+    this.shaken = true;
     this.hurtZone = move.zone;
     this.invuln = CFG.invuln;
     if (kicking && !knock && !dap) { this.push = CFG.push.trade; return 'trade'; }
@@ -301,7 +306,7 @@ export class FighterCore {
     this.queued = null;
     this.move = null;
     this.combo = 0;
-    if (knock || fall) { this.to('down'); return knock ? 'down' : 'fall'; }
+    if (fall || (knock && falls)) { this.to('down'); return fall ? 'fall' : 'down'; }
     this.stun = CFG.stun[move.zone];
     this.to('hit');
     return 'hit';

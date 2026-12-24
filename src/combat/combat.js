@@ -105,6 +105,7 @@ export class Combat {
     // lấy cả hai va chạm trước rồi mới xử lý, để hai đòn trúng cùng lúc đều tính
     const h1 = this.hitTest(chung, hong), h2 = this.hitTest(hong, chung);
     for (const f of [chung, hong]) if (f.attackNo !== f.countedNo) { f.countedNo = f.attackNo; if (f.state === 'attack') m.current.tech[f.side].attacks++; }
+    for (const [h, a, d] of [[h1, chung, hong], [h2, hong, chung]]) if (h && h.move.kind !== 'push' && !this.training) h.dull = this.dull(a, d, h);
     if (h1) this.land(chung, hong, h1);
     if (h2 && !m.ko) this.land(hong, chung, h2);
     if (m.ko) return;
@@ -214,11 +215,24 @@ export class Combat {
     return spheresOverlap(hb, target) ? { move: att.move, x: def.x - att.fx * z.r, z: def.z - att.fz * z.r, y: hb.y, counter: def.exposed } : null;
   }
 
+  /**
+   * Giáp điện tử: chạm chưa chắc có điểm. Không tính: đá vào lưng; đối thủ đang lùi (sượt); mình vừa bị trúng trong lúc đá;
+   * hai chân vướng nhau; đối thủ vừa đá trúng xong, tay chân còn che. Còn lại thì tuỳ lực cú đá.
+   * @returns {null|'back'|'light'} null = có điểm
+   */
+  dull(att, def, { move, counter }) {
+    if (move.zone === 'body' && def.backTurned) return 'back';
+    const tangled = def.state === 'attack' && (def.phase === 'recovery' ? def.struck : def.t > def.startup * RULES.tangle);
+    if (att.shaken || tangled || (def.state === 'step' && def.stepBack)) return 'light';
+    const p = RULES.power, need = !counter ? p.plain : def.extraRec > CFG.whiffExtra ? p.perfect : p.counter;
+    return this.rng() < need ? null : 'light';
+  }
+
   land(att, def, hit) {
     const m = this.match, move = hit.move, fx = this.fx;
     att.struck = true;
     const attacking = def.phase === 'active' || (def.phase === 'startup' && def.t > def.startup * 0.35 && def.move.kind === 'kick');
-    const st = m.stats[att.side], out = def.receiveHit(move, att);
+    const st = m.stats[att.side], out = def.receiveHit(move, att, !hit.dull && this.rng() < RULES.downChance);
     if (out === 'shoved') return this.shove(att, def, hit, attacking);
 
     if (out === 'blocked') {
@@ -231,24 +245,27 @@ export class Combat {
       this.onEvent({ type: 'block', side: def.side, move });
       return;
     }
-    const pts = this.training ? scoreFor(move) : awardHit(m, att.side, move);
-    st[move.zone]++;
-    if (move.kind === 'punch') st.punches++;
-    if (move.spin) st.spins++;
-    if (hit.counter) st.counters++;
+    const pts = this.training ? scoreFor(move) : hit.dull ? 0 : awardHit(m, att.side, move);
+    if (hit.dull) def.push *= CFG.push.dull;
+    if (pts) {
+      st[move.zone]++;
+      if (move.kind === 'punch') st.punches++;
+      if (move.spin) st.spins++;
+      if (hit.counter) st.counters++;
+    }
 
     const head = move.zone === 'head';
-    if (head) sfx.headHit(); else if (move.kind === 'kick') sfx.kick(); else sfx.punch();
-    if (hit.counter || move.spin || head) sfx.kiap();
+    if (hit.dull) sfx.block(); else if (head) sfx.headHit(); else if (move.kind === 'kick') sfx.kick(); else sfx.punch();
+    if (pts && (hit.counter || move.spin || head)) sfx.kiap();
     const down = out === 'down' || out === 'fall';
-    const power = down ? 3 : hit.counter ? 2 : head ? 1.5 : 1;
+    const power = down ? 3 : hit.dull ? 0.5 : hit.counter ? 2 : head ? 1.5 : 1;
     fx.shake(0.15 + power * 0.18);
-    fx.sparks(hit.x, hit.y, hit.z, head ? 0xffd166 : 0xffffff, Math.round(8 * power));
-    fx.floatScore(hit.x, hit.y + 0.3, hit.z, '+' + pts, head ? '#ffd166' : '#eaf2ff');
-    this.hud.tag(att.side, move.spin ? (head ? 'XOAY MẶT' : 'XOAY GIÁP') : head ? 'MẶT' : move.kind === 'punch' ? 'ĐẤM' : 'GIÁP', pts);
+    fx.sparks(hit.x, hit.y, hit.z, head && pts ? 0xffd166 : 0xffffff, Math.round(8 * power));
+    if (pts || hit.dull === 'back') fx.floatScore(hit.x, hit.y + 0.3, hit.z, pts ? '+' + pts : 'LƯNG', !pts ? '#9aa6bd' : head ? '#ffd166' : '#eaf2ff');
+    if (pts) this.hud.tag(att.side, move.spin ? (head ? 'XOAY MẶT' : 'XOAY GIÁP') : head ? 'MẶT' : move.kind === 'punch' ? 'ĐẤM' : 'GIÁP', pts);
     const both = this.lastHit.side === def.side && this.clock - this.lastHit.at < 0.45;
     this.lastHit = { side: att.side, at: this.clock };
-    if (hit.counter) this.hud.callout('PHẢN ĐÒN!', att.side);
+    if (hit.counter && pts) this.hud.callout('PHẢN ĐÒN!', att.side);
     else if (both) this.onEvent({ type: 'both' });
     fx.buzz(att.side, 25);
     fx.buzz(def.side, power > 1 ? [40, 30, 60] : 40);
@@ -272,15 +289,15 @@ export class Combat {
 
   /**
    * Ngã vì cú đá mạnh thì đếm; đang xoay mà bị đạp ngã thì là lỗi ngã (gam-jeom), không phải đếm.
-   * Từ lần thứ `koFrom` của người đó trở đi thì hên xui: đếm tiếp, hoặc bất tỉnh luôn.
+   * Từ lần thứ `koFrom` của người đó trong hiệp trở đi thì hên xui: đếm tiếp, hoặc bất tỉnh luôn.
    */
   knockdown(out, def) {
     const m = this.match;
-    if (out === 'down' && m.downs[def.side] >= RULES.koFrom - 1 && this.rng() < RULES.koChance) return this.knockout(def);
+    if (out === 'down' && m.current.downs[def.side] >= RULES.koFrom - 1 && this.rng() < RULES.koChance) return this.knockout(def);
     if (m.current.winner) return; // cú này đã kết thúc hiệp, không đếm nữa
     if (out === 'fall' && def.scoredSpin) { this.halt([], 'Ngã sau khi ăn điểm đòn xoay, không phạt'); return; }
     if (out === 'fall') { this.halt([{ side: def.side, reason: 'Ngã xuống sàn' }]); return; }
-    m.downs[def.side]++;
+    m.current.downs[def.side]++;
     this.count = { t: 0, n: 0 };
     this.match.current.running = false;
     this.toMarks(0, 0);

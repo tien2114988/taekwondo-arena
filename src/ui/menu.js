@@ -6,8 +6,11 @@ import { MOVES, RULES } from '../combat/config.js';
 import { LESSONS } from '../ai/training.js';
 import { settings, setSetting } from '../core/settings.js';
 import { SERVER } from '../net/online.js';
-import { LOBBY_SCREENS, btn, head } from './lobby.js';
+import { LOBBY_SCREENS } from './lobby.js';
+import { btn, head } from './parts.js';
 import { CAREER_SCREENS } from './career.js';
+import { CUP_SCREENS } from './cup.js';
+import { AWARD_SCREEN } from './award.js';
 import { icon } from './icons.js';
 
 const kbd = (s) => s.split(' ').map((k) => (k === '…' ? k : `<kbd>${k}</kbd>`)).join('');
@@ -39,13 +42,15 @@ export class Menu {
         <h3>Bàn phím</h3><table>${[['Di chuyển (chạm lùi = lùi 1 nhịp)', 'A D ← →'], ['Đi vòng, nhắm mặt', 'W S ↑ ↓'], ['Ra đòn', '1 2 3 4'], ['Ra đòn, cách khác', 'J K L U'], ['Phím tắt: đấm, áp sát / đẩy, 360', '5 6 7'], ['Đỡ; bấm ngay sau khi ra đòn = giả đòn', '8 Space']].map(([a, b]) => row(a, kbd(b))).join('')}</table><p>Tạm dừng: ${kbd('Esc')}. Tay cầm cũng dùng được.</p>
         <h3>Điểm</h3><table>${row('Đấm bụng', '1') + row('Vòng cầu, đạp, tạt vào bụng', '2') + row('Vòng cầu, chẻ, tạt vào mặt', '3') + row('Tuýt, xoay 360 vào bụng', '4') + row('Lái, xoay 360 vào mặt', '6')}</table>
         <h3>Luật</h3><p>Thắng ${RULES.roundsToWin} hiệp trước là thắng trận. Điểm tính riêng từng hiệp. Chênh ${RULES.pointGap} điểm thì dừng hiệp ngay.</p>
-        <p>Hai người đá cùng lúc thì cả hai đều được điểm. Chỉ cú đạp mới chặn được cú đá của đối thủ; đang xoay mà bị đạp trúng thì ngã. Cú đẩy không có điểm.</p>
+        <p><b>Chạm chưa chắc có điểm.</b> Đá vào lưng, đá lúc đối thủ đang lùi, hai chân vướng nhau, hoặc mình vừa bị trúng thì không tính. Còn lại tuỳ lực: phản đòn dễ có điểm hơn đá dồn, phản đòn sau khi né hoàn hảo là dễ nhất.</p>
+        <p>Chỉ cú đạp mới chặn được cú đá của đối thủ; đang xoay mà bị đạp trúng thì ngã. Cú đẩy không có điểm.</p>
         <p><b>Luật ${RULES.passiveLimit} giây:</b> ai ${RULES.passiveLimit} giây không ra đòn thì bị phạt 1 gam-jeom, màn hình đếm ngược trước 3 giây. Cả hai đứng im ${RULES.stillWarn} giây thì trọng tài hô "Gong-gyeok" (tấn công), thêm ${RULES.stillLimit} giây nữa thì phạt người lùi, hoặc cả hai. Đẩy không tính là ra đòn.</p>
         <p>Các lỗi khác bị dừng trận và phạt gam-jeom: chân ra ngoài vạch; ngã (trừ khi vừa ăn điểm đòn xoay); lùi né 3 nhịp liền không ra đòn (lùi để né một cú đá thật thì không tính); nhấc chân doạ ${RULES.feintLimit} lần; đẩy đối thủ ra vạch; đẩy lúc đối thủ đang đá; đẩy liên tục không tách ra. Áp sát ${RULES.clinchTime} giây mà không ai đánh thì trọng tài tách hai người, không phạt.</p>
         <p>Mỗi gam-jeom cho đối thủ 1 điểm. Trong ${RULES.lastSeconds} giây cuối hiệp, lỗi ra vạch, ngã và né tránh cho đối thủ ${RULES.lastSecondsPoints} điểm. Đủ ${RULES.maxGamJeom} gam-jeom trong một hiệp thì thua hiệp đó.</p>
-        <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. Bị đá ngã thì trọng tài dừng giờ và đếm tới 8. Ngã lần thứ ${RULES.koFrom} trong trận trở đi thì có thể bất tỉnh: thua knock-out luôn cả trận.</p>
-        <h3>Giải đấu</h3><p>Mỗi giải có hệ số G, vô địch được G × 10 điểm: ${kbd('G1')} giải mở rộng, SEA Games; ${kbd('G4')} châu lục, ASIAD; ${kbd('G6')} Grand Prix; ${kbd('G14')} thế giới; ${kbd('G20')} Olympic. Điểm năm trước còn một nửa, năm trước nữa thì hết.</p>
+        <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. Lái hoặc xoay 360 trúng mặt có thể làm đối thủ ngã, trọng tài dừng giờ và đếm tới 8. Bị đếm lần thứ ${RULES.koFrom} trong cùng một hiệp trở đi thì có thể bất tỉnh: thua knock-out luôn cả trận.</p>
+        <h3>Giải đấu</h3><p>Mỗi giải có hệ số G, vô địch được G × 10 điểm: ${kbd('G1')} giải mở rộng, SEA Games; ${kbd('G4')} châu lục, ASIAD; ${kbd('G6')} Grand Prix; ${kbd('G14')} thế giới; ${kbd('G20')} Olympic. Điểm năm trước còn một nửa, năm trước nữa thì hết.</p><p>Vào tứ kết trong nước thì lên đội tuyển dự SEA Games, châu Á. Vào tứ kết châu Á thì dự ASIAD. Olympic lấy top 5 thế giới, nhất bảng Grand Slam và người qua vòng loại.</p>
         <p>Top 5 thế giới vào thẳng Olympic, còn lại đánh vòng loại châu lục. Ở Olympic, ai thua người vào chung kết thì được đấu vớt tranh huy chương đồng. Bỏ trận giữa chừng là thua.</p>
+        <h3>Giải của nhóm bạn</h3><p>Phòng → Tạo giải, gửi mã cho bạn bè: 3–16 người đánh loại trực tiếp, hoặc 3–8 người đánh vòng tròn (thắng 3 điểm, bằng điểm thì xét đối đầu rồi hiệu số hiệp). Ô trên của cặp đấu mặc giáp xanh, ô dưới giáp đỏ.</p><p>Tới lượt mà 3 phút không vào sân, hoặc đối thủ đã sẵn sàng mà bạn để quá 1 phút, thì bị xử thua. Rời giải là thua các trận còn lại.</p>
         <h3>Tên đòn</h3><table>${Object.values(MOVES).map((m) => row(m.label, m.ko)).join('')}</table></div>`, 'page'),
       screen('settings', `${head('Cài đặt')}<div class="panel" data-allow-scroll><div class="opts">
         <span>Âm lượng</span><div>${range('vol', 0, 100, '%')}</div>
@@ -57,7 +62,7 @@ export class Menu {
         <span>Rung</span>${seg('vibrate', [[true, 'Bật'], [false, 'Tắt']])}</div></div>`, 'page'),
       screen('pause', `<h2>Tạm dừng</h2><nav>${btn('resume', 'Tiếp tục', 'primary')}${btn('restart', 'Chơi lại')}${btn('quit', 'Về sảnh', 'ghost')}</nav>`),
       screen('result', `<h2 id="res-title"></h2><p class="note" id="res-reason"></p><div class="final"><b class="chung"></b><span></span><b class="hong"></b></div><p id="res-pts" hidden></p><details data-allow-scroll><summary>Thống kê</summary><div id="res-stats"></div></details><div class="pair">${btn('quit', 'Về sảnh', 'ghost')}${btn('restart', 'Đấu lại', 'gold')}</div>`, 'result'),
-      ...LOBBY_SCREENS.map((s) => screen(...s)), ...CAREER_SCREENS.map((s) => screen(...s)),
+      ...[...LOBBY_SCREENS, ...CUP_SCREENS, AWARD_SCREEN].map((s) => screen(...s)), ...CAREER_SCREENS.map((s) => screen(...s)),
       screen('passed', `<h2>Hoàn thành bài tập</h2><nav>${btn('next', 'Bài tiếp theo', 'primary')}${btn('restart', 'Tập lại')}${btn('quit', 'Về sảnh', 'ghost')}</nav>`),
     ].join(''));
     this.root = root;
@@ -114,7 +119,7 @@ export class Menu {
 
   passed(i) { this.show('passed'); this.screens.passed.querySelector('[data-act="next"]').hidden = i + 1 >= LESSONS.length; }
 
-  /** @param {{side:string, room:boolean}|{career:boolean}|null} net trận online: mình là bên nào, có đang trong phòng không; hoặc trận của giải đấu */
+  /** @param {{side:string, room:boolean}|{career:boolean, side:string}|null} net trận online: mình là bên nào, có đang trong phòng không; hoặc trận của giải đấu */
   result(match, net = null) {
     const t = roundsWon(match), g = (s) => match.rounds.reduce((n, x) => n + x.gamjeom[s], 0), r = this.screens.result, st = match.stats;
     this.outcome(match.winner === (net?.side || 'chung'), net);
@@ -133,15 +138,15 @@ export class Menu {
     this.show('result');
   }
 
-  /** Tiêu đề THẮNG / THUA; mình là HONG thì đảo hai cột cho mình luôn ở bên trái như lúc đấu. */
+  /** Tiêu đề THẮNG / THUA. */
   outcome(win, net, title = win ? 'Thắng' : 'Thua') {
     const r = this.screens.result;
     r.querySelector('#res-title').textContent = title;
-    r.classList.toggle('win', !!win); r.classList.toggle('flip', net?.side === 'hong');
+    r.classList.toggle('win', !!win);
   }
   resultButtons(net) {
     const b = this.screens.result.querySelector('.pair .gold');
-    [b.dataset.act, b.textContent] = !net ? ['restart', 'Đấu lại'] : net.career ? ['bracket', 'Nhánh đấu'] : net.room ? ['backroom', 'Về phòng'] : ['find', 'Đấu tiếp'];
+    [b.dataset.act, b.textContent] = !net ? ['restart', 'Đấu lại'] : net.career ? ['bracket', 'Nhánh đấu'] : net.room ? ['backroom', net.cup ? 'Về giải' : 'Về phòng'] : ['find', 'Đấu tiếp'];
     this.points(net && !net.room && !net.career ? '…' : '');
   }
   /** Điểm xếp hạng trên màn kết quả. @param {string|{delta:number, pts:number}} r chuỗi: '' = ẩn, '…' = đang chờ máy chủ */

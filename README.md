@@ -8,14 +8,16 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 ## Có gì
 
 - **Đấu online**: nhập tên là chơi, tự ghép trận, tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm.
-- **Giải đấu** (với máy): chọn một trong 61 nước, đi từ giải quốc gia lên SEA Games, châu lục, ASIAD, Grand Prix, thế giới rồi Olympic. Điểm theo hệ số giải, bốc thăm, nhánh đấu loại trực tiếp; giải càng lớn máy càng mạnh. Lưu trên máy người chơi.
+- **Giải đấu** (với máy): chọn một trong 76 nước (Việt Nam thì chọn thêm 1 trong 34 tỉnh thành, Công an, Quân đội), đi từ Đại hội toàn quốc lên SEA Games, châu lục, ASIAD, Grand Prix, Grand Slam, thế giới rồi Olympic. Đối thủ có tên (ghép ngẫu nhiên), điểm theo hệ số giải, bốc thăm, nhánh đấu loại trực tiếp; giải càng lớn máy càng mạnh. Lưu trên máy người chơi.
+- **Giải của nhóm bạn**: Phòng → Tạo giải, mời bằng mã hoặc link; 3–16 người loại trực tiếp hoặc 3–8 người vòng tròn, các cặp đấu cùng lúc, xong thì trao huy chương. Ô trên giáp xanh, ô dưới giáp đỏ.
+- **Lễ trao huy chương** 3D: gọi tên từ hạng ba lên, pháo lửa, pháo hoa, giấy màu.
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
 - Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ, tự áp sát, tự đẩy theo cần gạt.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
-- Hai người đá cùng lúc thì cùng được điểm; chỉ cú đạp chặn được cú đá của đối thủ.
+- Chỉ cú đạp chặn được cú đá của đối thủ; hai chân vướng nhau thì không ai có điểm.
 - Màn vào sân (vẫy tay, đi vào, chào, đội mũ), bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
 - Né bằng khoảng cách thật, né hoàn hảo, đá liên hoàn 3 cú, giả đòn, đỡ.
-- Luật WT 06/2026: thắng 2 trong 3 hiệp, điểm tính riêng từng hiệp, chênh 15 điểm dừng hiệp, 5 gam-jeom thua hiệp, 5 giây không ra đòn là bị phạt, ngã thì trọng tài đếm, từ lần ngã thứ 3 có thể bị knock-out (thua luôn, y tế khiêng cáng ra). Phạm lỗi thì trọng tài hô "Kal-yeo", dừng giờ, ra hiệu phạt rồi mới đấu tiếp.
+- Luật WT 06/2026: thắng 2 trong 3 hiệp, điểm tính riêng từng hiệp, chỉ cú đá sạch mới có điểm (đá lưng, đá sượt, vướng chân thì không), chênh 15 điểm dừng hiệp, 5 gam-jeom thua hiệp, 5 giây không ra đòn là bị phạt, lái/360 trúng mặt có thể làm đối thủ ngã và bị đếm, từ lần bị đếm thứ 3 trong một hiệp có thể bị knock-out (thua luôn, y tế khiêng cáng ra). Phạm lỗi thì trọng tài hô "Kal-yeo", dừng giờ, ra hiệu phạt rồi mới đấu tiếp.
 - Cảm ứng (nút hoặc vuốt), bàn phím, tay cầm. Chất lượng đồ hoạ tự hạ khi máy yếu.
 
 ## Điều khiển
@@ -61,9 +63,9 @@ src/
   ai/        aiController (các mức máy), training (8 bài tập)
   input/     keyboard (+ tay cầm), touch
   net/       lockstep (hai máy cùng chạy một trận), online (WebSocket + WebRTC)
-  ui/        hud, menu, lobby (đấu online), career (giải đấu), shell (xoay ngang, PWA)
+  ui/        hud, menu, lobby (đấu online), cup (giải của nhóm bạn), career (giải đấu), award (trao huy chương), shell (xoay ngang, PWA)
   audio/     sfx (tổng hợp Web Audio)
-server/      máy chủ ghép trận, phòng, xếp hạng (Cloudflare Worker + Durable Object); rules.js tính điểm
+server/      máy chủ ghép trận, phòng, xếp hạng (Cloudflare Worker + Durable Object); rules.js tính điểm, cup.js bốc thăm và xếp hạng giải của nhóm bạn
 scripts/     dựng lại nhân vật: blender/build.sh (người, võ phục, giáp, ảnh bề mặt bằng Blender), model.mjs (khớp, trọng số da), build-character.mjs (gắn xương, xuất GLB), bake-motion.mjs (mocap → motion.json), video/ (quay video demo)
 ```
 

@@ -135,7 +135,7 @@ export class Hud {
   }
 
   /** Đấu online: `side` là người cầm máy này, luôn hiện bên trái màn hình. */
-  online(side) { this.noSkip = !!side; this.el.hud.classList.toggle('flip', side === 'hong'); }
+  online(b) { this.noSkip = b; }
   names(title, a, b) { this.el.title.textContent = title; this.el.name.chung.textContent = a; this.el.name.hong.textContent = b; }
   show(b) { this.el.hud.classList.toggle('hidden', !b); if (!b) this.clear(); }
 }

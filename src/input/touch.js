@@ -39,14 +39,14 @@ export class TouchPad {
 
   show(b) { this.el.classList.toggle('hidden', !b); this.reset(); }
   reset() {
-    this.x = 0; this.y = 0; this.head = false; this.step = 0; this.attack = null; this.high = false; this.blocks = new Set(); this.sid = null;
+    this.toward ??= 1; this.x = 0; this.y = 0; this.head = false; this.step = 0; this.attack = null; this.high = false; this.blocks = new Set(); this.sid = null;
     this.stick.classList.remove('on', 'head');
     this.knob.style.transform = '';
   }
   /** Chữ trên nút đổi theo cự ly và cần gạt. */
   label(gap, { head, axis }) {
     for (const p of this.el.querySelectorAll('.pad')) {
-      const v = labelOf(p.dataset.k, head, gap, false, axis > 0), s = p.querySelector('span');
+      const v = labelOf(p.dataset.k, head, gap, false, axis * this.toward > 0), s = p.querySelector('span');
       if (s.textContent !== v) { s.textContent = v; p.classList.toggle('alt', v !== labelOf(p.dataset.k)); }
     }
   }
@@ -124,8 +124,8 @@ export class TouchPad {
       swipes.delete(e.pointerId);
       clearTimeout(s.hold);
       if (s.held || e.type === 'pointercancel') return;
-      const g = classifySwipe(s.pts);
-      if (g === 'back') this.step = -1;
+      const g = classifySwipe(s.pts.map(([x, y]) => [x * this.toward, y])); // đứng bên phải thì lùi là vuốt sang phải
+      if (g === 'back') this.step = -this.toward;
       else if (g) { this.attack = g.replace('_mat', ''); this.high = g.endsWith('_mat'); }
       this.buzz(8);
     };

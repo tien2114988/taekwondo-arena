@@ -11,7 +11,7 @@ function network({ lag, jitter, loss, seconds, fps = [60, 60], cut = () => false
   let time = 0;
   const r = seeded(7), wire = [], now = () => time;
   const side = (n) => {
-    const b = bout(2.4), press = seeded(n + 1);
+    const b = bout(2.4), press = seeded(n + 1); b.combat.rng = seeded(5); // máy chủ phát cùng một số cho hai máy
     const p = { b, log: [], held: { axis: 0, side: 0, step: 0, block: false, attack: null, head: false }, next: 0, stall: 0 };
     p.net = new Lockstep({ now, send: (x) => { if (r() >= loss && !cut(time)) wire.push({ at: time + lag + r() * jitter, to: 1 - n, x: x.slice().buffer }); } });
     p.frame = () => {

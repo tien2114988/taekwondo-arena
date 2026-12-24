@@ -1,31 +1,41 @@
-/** Các màn của chế độ Giải đấu: chọn nước, lịch giải, nhánh đấu, bục nhận giải, xếp hạng thế giới. Luật nằm ở career/career.js. */
+/** Các màn của chế độ Giải đấu: chọn nước và tỉnh thành, mùa giải, nhánh đấu, bục nhận giải, xếp hạng. Luật nằm ở career/career.js. */
 import { settings } from '../core/settings.js';
-import { NATIONS, STAGE, newCareer, season, eventNow, need, points, ranking, rankOf, enter, played, bout, finish, who, strength, places, award } from '../career/career.js';
-import { btn, head, el } from './lobby.js';
+import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, strength, places, award, entrants } from '../career/career.js';
+import { btn, head, el } from './parts.js';
 import { icon } from './icons.js';
+import { emblem, tint } from './emblems.js';
 import { esc } from './hud.js';
+import { sides } from './bracket.js';
+import { PRIZE as MEDAL } from './award.js';
 
 const KEY = 'tkd-career', num = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
-const grade = (g) => (g ? `<i class="grade g${g}">G${g}</i>` : '');
-const PRIZE = { 1: 'Huy chương vàng', 2: 'Huy chương bạc', 3: 'Huy chương đồng', 5: 'Hạng 5', 7: 'Hạng 7', 9: 'Hạng 9', 11: 'Hạng 11', 17: 'Hạng 17' };
-const flagged = (n) => `<i class="flag">${n.flag}</i><b>${n.name}</b>`; // tên đã lọc từ trước, xem who()
+const PRIZE = { ...MEDAL, 5: 'Hạng 5', 7: 'Hạng 7', 9: 'Hạng 9', 11: 'Hạng 11', 17: 'Hạng 17', 33: 'Dừng ở vòng loại' };
+const crest = (u) => `<i class="crest" style="--h:${(UNITS[u].i * 47) % 360}">${u}</i>`;
+const mark = (w) => (w.crest ? crest(w.crest) : `<i class="flag">${w.flag}</i>`);
+const GROUPS = { sea: 'Đông Nam Á', as: 'Châu Á', eu: 'Châu Âu', am: 'Châu Mỹ', af: 'Châu Phi', oc: 'Châu Đại Dương' };
+const GOAL = {
+  nat: 'Vào tứ kết là lên đội tuyển', cont: 'Vào tứ kết là có vé dự đại hội châu lục', gp1: 'Vào chung kết là có vé Chung kết Grand Prix', chal: 'Vào chung kết là có vé Grand Slam',
+  slam: 'Nhất bảng Grand Slam có vé thẳng tới Olympic', qual: 'Vào chung kết là có vé Olympic',
+};
+GOAL.gp2 = GOAL.gp3 = GOAL.gp1;
 
 export const CAREER_SCREENS = [
-  ['nation', `${head('Chọn quốc gia')}<div class="nations" data-allow-scroll>${Object.values(NATIONS).map((n) => `<button class="btn" data-act="nation" data-code="${n.code}">${flagged(n)}</button>`).join('')}</div>`, 'page'],
-  ['renew', `<h2>Đổi quốc gia?</h2><p class="note">Điểm và huy chương sẽ mất hết</p><nav>${btn('career', 'Giữ lại', 'primary')}${btn('renewed', 'Làm lại từ đầu', 'ghost')}</nav>`],
-  ['career', `${head('<span id="cr-me"></span>', '<span id="cr-medals" class="medals"></span><button class="btn ghost" data-act="world" id="cr-rank"></button>')}<div class="season"><ol id="cr-list" data-allow-scroll></ol><div class="next" id="cr-next"></div></div>`, 'page'],
-  ['draw', `${head('<span id="cr-cup"></span>', '', 'career')}<div class="bracket" id="cr-bracket" data-allow-scroll></div><div class="bar2" id="cr-bout"></div>`, 'page'],
-  ['prize', `<h2 id="cr-prize"></h2><div class="podium" id="cr-podium"></div><p class="gain" id="cr-gain"></p>${btn('career', 'Tiếp tục', 'gold')}`, 'result'],
-  ['world', `${head('Xếp hạng thế giới', '', 'career')}<div class="list world"><ol id="cr-world" data-allow-scroll></ol></div>`, 'page'],
+  ['nation', `${head('Chọn quốc gia')}<div class="picks" data-allow-scroll>${Object.entries(GROUPS).map(([r, l]) => `<h3>${l}</h3><div>${Object.values(NATIONS).filter((n) => n.region === r).map((n) => `<button data-act="nation" data-code="${n.code}"><i class="flag">${n.flag}</i><b>${n.name}</b></button>`).join('')}</div>`).join('')}</div>`, 'page'],
+  ['unit', `${head('Bạn đấu cho đoàn nào?', '', 'renewed')}<div class="picks units" data-allow-scroll><div>${Object.values(UNITS).map((u) => `<button data-act="unit" data-code="${u.code}">${crest(u.code)}<b>${u.name}</b><em>${'★'.repeat(u.str >= 1000 ? 3 : u.str >= 850 ? 2 : 1)}</em></button>`).join('')}</div></div>`, 'page'],
+  ['renew', `<h2>Làm lại từ đầu?</h2><p class="note">Điểm và huy chương sẽ mất hết</p><nav>${btn('career', 'Giữ lại', 'primary')}${btn('renewed', 'Làm lại', 'ghost')}</nav>`],
+  ['career', `${head('<span id="cr-me"></span>', '<span id="cr-medals" class="medals"></span><button class="btn ghost" data-act="world" id="cr-rank"></button>')}<div class="hero" id="cr-hero"></div><ol class="road" id="cr-road" data-allow-scroll></ol>`, 'page ev'],
+  ['draw', `${head('<span id="cr-cup"></span>', '', 'career')}<div class="bk" id="cr-bracket"></div><div class="fixture" id="cr-bout"></div>`, 'page ev'],
+  ['prize', `<div class="won" id="cr-prize"></div><div class="podium" id="cr-podium"></div><p class="gain" id="cr-gain"></p>${btn('career', 'Tiếp tục', 'gold')}`, 'result ev'],
+  ['world', `${head('Xếp hạng', '<div class="seg" id="cr-tabs"></div>', 'career')}<div class="list world"><ol id="cr-world" data-allow-scroll></ol></div>`, 'page'],
 ];
 
 export class CareerScreens {
-  /** @param {{menu:object, onHome:()=>void}} d onHome: bỏ trận đang có, về cảnh nền */
+  /** @param {{menu:object, onHome:()=>void, onAward:(a:object)=>void}} d onHome: bỏ trận đang có, về cảnh nền; onAward: lễ trao huy chương */
   constructor(d) {
     Object.assign(this, d);
     this.live = false; // đang trong một trận chưa ngã ngũ
     this.$ = (s) => document.getElementById('cr-' + s);
-    try { const c = JSON.parse(localStorage.getItem(KEY)); if (c?.v === 1 && NATIONS[c.me]) this.C = c; } catch { /* chưa có hoặc hỏng thì chọn nước lại */ }
+    try { const c = JSON.parse(localStorage.getItem(KEY)); if (NATIONS[c?.me]) this.C = migrate(c); } catch { /* chưa có hoặc hỏng thì chọn nước lại */ }
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.C)); } catch { /* chế độ ẩn danh */ } }
 
@@ -37,87 +47,109 @@ export class CareerScreens {
       if (act === 'leave') { this.report(false, { chung: 0, hong: 2 }); this.onHome(); this.showDraw(); return true; }
     }
     switch (act) {
-      case 'career': if (this.C) this.showCareer(); else this.menu.show('nation'); return true;
-      case 'nation': this.C = newCareer(data.code); this.save(); this.showCareer(); return true;
+      case 'career': if (!this.C) this.menu.show('nation'); else if (this.C.me === 'VN' && !this.C.unit) this.menu.show('unit'); else this.showCareer(); return true;
+      case 'nation': if (data.code === 'VN') { this.C = null; this.menu.show('unit'); } else this.begin(data.code); return true;
+      case 'unit': if (this.C) { this.C.unit = data.code; this.save(); this.showCareer(); } else this.begin('VN', data.code); return true;
       case 'renewed': this.menu.show('nation'); return true;
+      case 'look': this.showCareer(+data.i); return true;
       case 'enter': if (!this.C.cup) { enter(this.C); this.save(); this.showDraw(true); } else this.showDraw(); return true;
-      case 'pass': finish(this.C); this.save(); this.showCareer(); return true;
+      case 'pass': { const { C } = this, y = C.year; do finish(C); while (C.year === y && !need(C, eventNow(C).id)[0]); this.save(); this.showCareer(); return true; } // giải chưa đủ điều kiện thì qua luôn một lượt
       case 'fight': this.fight(); return true;
       case 'bracket': this.onHome(); this.showDraw(); return true;
-      case 'prize': { const r = finish(this.C); this.save(); this.showPrize(r); return true; }
-      case 'world': this.showWorld(); return true;
+      case 'prize': { const ev = eventNow(this.C), r = finish(this.C); this.save(); this.showPrize(r, ev); return true; }
+      case 'world': this.showWorld(data.tab); return true;
       default: return false;
     }
   }
+  begin(me, unit) { this.C = newCareer(me, unit); this.save(); this.showCareer(); }
+
+  /** Võ sĩ `c` ở giải đang đánh; mình thì hiện tên người chơi. */
+  who(c, id = eventNow(this.C).id) { const w = who(this.C, c, id); return c === this.C.me ? { ...w, name: esc(settings.name || 'Bạn'), short: esc(settings.name || 'Bạn') } : w; }
+  /** Tên, đoàn kèm hạng, cờ, cờ dạng chữ cho bảng điểm. */
+  card(c) { const w = this.who(c); return [c === this.C.me ? settings.name || 'Bạn' : w.name, c[0] === '#' || w.crest ? w.team : `${w.team} · Hạng ${rankOf(this.C, c)}`, mark(w), w.crest ? '' : w.flag]; }
 
   fight() {
-    const { C } = this, { k, foe } = bout(C), me = NATIONS[C.me], f = who(C, foe), stage = STAGE[k];
+    const { C } = this, { k, foe, side } = bout(C), stage = STAGE[k], [chung, hong] = (side === 'chung' ? [C.me, foe] : [foe, C.me]).map((c) => this.card(c));
     this.live = true;
-    this.menu.start({ type: 'ai', career: { title: `${eventNow(C).name} · ${stage}`, stage: stage.toUpperCase(), me: [settings.name || me.name, me.name, me.flag], foe: [f.name, 'Giáp đỏ', f.flag], level: strength(C, foe) } });
+    this.menu.start({ type: 'ai', career: { title: `${eventNow(C).name} · ${stage}`, stage: stage.toUpperCase(), side, chung, hong, level: strength(C, foe) } });
+    this.side = side;
   }
   /** Trận vừa ngã ngũ: ghi ngay, để tải lại trang không đánh lại được trận đã thua. */
-  report(win, rounds) { if (!this.live) return; this.live = false; played(this.C, win, [rounds.chung, rounds.hong]); this.save(); }
+  report(win, rounds) { if (!this.live) return; this.live = false; played(this.C, win, this.side === 'hong' ? [rounds.hong, rounds.chung] : [rounds.chung, rounds.hong]); this.save(); }
 
-  showCareer() {
-    const { C } = this, ev = eventNow(C), [ok, why] = need(C, ev.id);
-    this.$('me').innerHTML = flagged(NATIONS[C.me]);
-    this.$('medals').innerHTML = C.medals.map((n, i) => `<i class="md m${i + 1}">${n}</i>`).join('');
-    this.$('rank').innerHTML = `Hạng ${rankOf(C)} · ${icon('trophy')} ${num(points(C))}`;
-    this.$('list').innerHTML = season(C).map((e) => `<li class="${e.now ? 'me' : e.past ? 'past' : ''}">${e.past ? icon('check') : !need(C, e.id)[0] ? icon('lock') : icon('medal')}<b>${e.name}</b>${grade(e.g)}</li>`).join('');
-    this.$('next').innerHTML = `<small>Năm ${C.year}</small><h3>${ev.name}</h3><p>${ev.g ? `${grade(ev.g)} Vô địch +${award(ev.g, 1)}` : ev.id === 'nat' ? 'Chọn người vào đội tuyển' : 'Lấy suất dự Olympic'}</p>${why ? `<p class="${ok ? 'ok' : 'no'}">${icon(ok ? 'check' : 'lock')} ${why}</p>` : ''}
-      ${C.cup ? btn('enter', 'Đấu tiếp', 'gold') : ok ? btn('enter', 'Tham dự', 'gold') + btn('pass', 'Bỏ qua', 'ghost') : btn('pass', 'Giải sau', 'primary')}
-      <button class="link" data-act="renew">Đổi quốc gia</button>`;
+  theme(id, ev) { this.menu.screens[id].style.cssText = tint(ev); }
+
+  /** @param {number} [look] xem giải khác trong mùa, mặc định là giải đang tới */
+  showCareer(look = this.C.i) {
+    const { C } = this, evs = season(C), ev = evs[look], [ok, why] = need(C, ev.id), me = this.who(C.me, 'nat'), here = look === C.i, free = ev.id === 'qual' && why.startsWith('Đã'), goal = ev.id === 'nat' && !C.unit ? 'Có huy chương là lên đội tuyển' : GOAL[ev.id], all = entrants(C, ev.id), n = all.length;
+    const best = /^(open|chal)/.test(ev.id) ? [] : all.filter((c) => c !== C.me).sort((a, b) => strength(C, b) - strength(C, a)).slice(0, 5).map((c) => mark(this.who(c, ev.id)));
+    this.theme('career', ev);
+    this.$('me').innerHTML = `${mark(me)}<span><b>${me.name}</b><small>${me.crest ? `${me.team} · ` : ''}${NATIONS[C.me].name}</small></span>`;
+    this.$('medals').innerHTML = C.medals.map((x, i) => `<i class="md m${i + 1}">${x}</i>`).join('');
+    this.$('rank').innerHTML = `${icon('trophy')} Hạng ${rankOf(C)} · ${num(points(C))} điểm`;
+    const gain = ev.g ? `+${award(ev.g, 1)} điểm` : ev.id === 'slam' ? '+100 điểm Grand Slam' : '', chips = [ev.id === 'nat' && C.unit ? `${n} đoàn` : ev.id === 'nat' ? `${n} đội` : `${n} nước`, ev.g ? `Hệ số G${ev.g}` : '', gain && `${icon('trophy')} ${gain}`];
+    const state = ev.past ? `<p class="done">${ev.place ? PRIZE[ev.place] : 'Không dự'}</p>` : !here ? '<p class="done">Sắp tới</p>'
+      : C.cup ? btn('enter', 'Đấu tiếp', 'gold') : ok ? btn('enter', 'Tham dự', 'gold') + btn('pass', 'Bỏ qua', 'ghost') : btn('pass', 'Giải sau', 'primary');
+    this.$('hero').innerHTML = `${emblem(ev)}<div class="what"><small>Năm ${C.year}</small><h3>${ev.name}</h3><p class="chips">${chips.filter(Boolean).map((c) => `<span>${c}</span>`).join('')}</p>${best.length ? `<p class="best">Mạnh nhất ${best.join('')}</p>` : ''}
+      ${goal ? `<p>${goal}</p>` : ''}${why && !ev.past ? `<p class="${ok || free ? 'ok' : 'no'}">${icon(ok || free ? 'check' : 'lock')} ${why}</p>` : ''}</div><div class="go">${state}</div>`;
+    this.$('road').innerHTML = evs.map((e, i) => `<li><button data-act="look" data-i="${i}" class="${e.now ? 'now' : e.past ? 'past' : ''} ${i === look ? 'on' : ''}" style="${tint(e)}">${emblem(e)}<b>${e.name}</b>${e.past ? (e.place && e.place <= 3 ? `<i class="md m${e.place}">${e.place}</i>` : `<i class="md">${e.place || '–'}</i>`) : need(C, e.id)[0] ? '' : `<i class="md">${icon('lock')}</i>`}</button></li>`).join('')
+      + '<li><button data-act="renew" class="again"><b>Làm lại từ đầu</b></button></li>';
     this.menu.show('career');
-    this.$('list').querySelector('.me').scrollIntoView({ block: 'nearest' });
+    const li = this.$('road').children[look], road = this.$('road');
+    road.scrollLeft = li.offsetLeft - road.offsetLeft - (road.clientWidth - li.offsetWidth) / 2;
   }
-
-  /** Giải trong nước thì ai cũng cùng một nước nên mình hiện bằng tên người chơi. */
-  who(c, id) { const n = who(this.C, c); return id === 'nat' && c === this.C.me && settings.name ? { ...n, name: esc(settings.name) } : n; }
 
   /** @param {boolean} fresh vừa bốc thăm: tên hiện dần, hạt giống trước rồi tới người bốc thăm */
   showDraw(fresh = false) {
-    const { C } = this, { cup } = C, ev = eventNow(C), b = bout(C), first = cup.stages[0].ms;
+    const { C } = this, { cup } = C, ev = eventNow(C), b = bout(C), got = (k) => cup.stages.find((s) => s.k === k)?.ms, base = cup.main || cup.stages[0].ms, size = base.length;
+    const main = ['r32', 'r16', 'qf', 'sf', 'f'].slice({ 16: 0, 8: 1, 4: 2, 2: 3 }[size]), blank = { s: '' };
     let lot = cup.seeds.length;
-    const row = (c, m, cls = '') => {
-      if (!c) return `<span class="slot off">${c === null ? 'Miễn' : ''}</span>`;
-      const n = this.who(c, cup.id), seed = cup.seeds.indexOf(c), [s1, s2] = m.s.split('–');
-      const delay = fresh && m.k0 ? ` style="--d:${((seed < 0 ? lot++ : seed) * 0.09).toFixed(2)}s"` : '';
-      return `<span class="slot ${c === C.me ? 'me' : ''} ${m.w && m.w !== c ? 'out' : ''} ${delay ? 'lot' : ''} ${cls}"${delay}>${flagged(n)}${seed < 0 ? '' : `<small>${seed + 1}</small>`}<u>${m.s ? (c === m.a ? s1 : s2) : ''}</u></span>`;
+    this.theme('draw', ev);
+    /** Một dòng tên. `full`: cột ngoài cùng, ghi đủ tên. */
+    const slot = (c, m, full) => {
+      if (!c || c[0] === '?') return `<span class="slot tbd">${c ? 'Vòng loại' : ''}</span>`;
+      const w = this.who(c, cup.id), seed = cup.seeds.indexOf(c), [s1, s2] = m.s.split('–');
+      return `<span class="slot ${c === C.me ? 'me' : ''} ${m.w ? (m.w === c ? 'win' : 'out') : ''}"${full && fresh ? ` style="--d:${((seed < 0 ? lot++ : seed) * 0.08).toFixed(2)}s"` : ''}>${mark(w)}<b>${full && size < 16 ? w.name : w.short}</b><u>${m.s ? (c === m.a ? s1 : s2) : ''}</u></span>`;
     };
-    const match = (m, k0) => `<div class="mt ${m.a && m.b && !m.w && (m.a === C.me || m.b === C.me) ? 'mine' : ''}">${row(m.a, { ...m, k0 })}${row(m.b, { ...m, k0 })}</div>`;
-    const col = (k, ms, k0) => `<section><h4>${STAGE[k]}</h4><div>${ms.map((m) => match(m, k0)).join('')}</div></section>`;
-    const main = { 16: ['r32', 'r16', 'qf', 'sf', 'f'], 8: ['r16', 'qf', 'sf', 'f'], 4: ['qf', 'sf', 'f'], 2: ['sf', 'f'] }[first.length].slice(0, cup.stop === 2 ? -1 : undefined);
-    const got = (k, n) => cup.stages.find((s) => s.k === k)?.ms || Array.from({ length: n }, () => ({ s: '' }));
+    const mine = (m) => (m.a === C.me || m.b === C.me ? (m.a && m.b && !m.w ? 'mine' : m.w === C.me ? 'lit' : '') : '');
+    const match = (m, full, duo) => `<div class="mt ${duo ? 'duo' : ''} ${mine(m)}">${m.a === null || m.b === null ? slot(m.a || m.b, m, full) : slot(m.a, m, full) + slot(m.b, m, full)}</div>`;
+    const cell = (m, full, duo) => `<div class="cell ${mine(m)}">${match(m, full, duo)}</div>`;
+    const big = size === 16 ? 1 : 0, [left, right] = sides(main.slice(0, -1).map((k, i) => ({ name: STAGE[k], ms: got(k) || (i ? Array(size >> i).fill(blank) : base), cls: k === 'r32' ? 'flags' : i === big ? 'wide' : '' })), (m, i) => cell(m, i === big, main[i] === 'r32'));
+    const sf = got('sf'), top = cup.stop === 2 ? { a: sf?.[0].w, b: sf?.[1].w, w: '', s: '' } : got('f')?.[0] || blank;
+    const extra = (k) => `<div><h4>${STAGE[k]}</h4>${(got(k) || [blank, blank]).map((m) => match(m, false)).join('')}</div>`;
     const box = this.$('bracket');
-    box.classList.toggle('fresh', fresh); box.style.setProperty('--end', `${first.length * 0.18 + 0.4}s`);
-    this.$('cup').innerHTML = `${ev.name} ${grade(ev.g)}`;
-    box.innerHTML = `<div class="cols">${main.map((k, i) => col(k, got(k, first.length >> i), !i)).join('')}</div>${cup.id === 'oly' ? `<div class="cols extra">${col('rep', got('rep', 2))}${col('br', got('br', 2))}</div>` : ''}`;
-    if (b) { const f = who(C, b.foe); this.$('bout').innerHTML = `<p>${STAGE[b.k]} gặp ${flagged(f)}</p>${btn('fight', 'Vào trận', 'gold')}`; }
+    box.className = `bk n${size * 2} ${fresh ? 'fresh' : ''} ${cup.id === 'oly' ? 'rep' : ''}`; box.style.setProperty('--end', `${size * 0.16 + 0.4}s`);
+    box.innerHTML = `${left}<div class="mid">${emblem(ev)}<h4>${cup.stop === 2 ? 'Vé Olympic' : 'Chung kết'}</h4>${match(top, false)}</div>${right}${cup.id === 'oly' ? `<div class="bronze">${extra('rep')}${extra('br')}</div>` : ''}`;
+    this.$('cup').innerHTML = ev.name;
+    if (b) { const face = (c, r) => { const w = this.who(c), t = this.card(c)[1]; return `<div class="face ${r}">${mark(w)}<span><b>${w.name}</b><small>${t}</small></span></div>`; }; this.$('bout').innerHTML = `${face(b.side === 'chung' ? C.me : b.foe, 'chung')}<em>${STAGE[b.k]}</em>${face(b.side === 'chung' ? b.foe : C.me, 'hong')}${btn('fight', 'Vào trận', 'gold')}`; }
     else this.$('bout').innerHTML = `<p>${this.standing(cup)}</p>${btn('prize', 'Nhận kết quả', 'gold')}`;
     this.menu.show('draw');
-    const mine = box.querySelector('.mine') || [...box.querySelectorAll('.me')].at(-1);
-    if (mine) { const a = mine.getBoundingClientRect(), o = box.getBoundingClientRect(); box.scrollBy(a.left - o.left - (o.width - a.width) / 2, a.top - o.top - (o.height - a.height) / 2); }
   }
-  standing(cup) { const p = places(cup)[this.C.me]; return cup.id === 'qual' ? (p === 1 ? 'Giành suất Olympic' : 'Chưa có suất Olympic') : PRIZE[p]; }
+  standing(cup) { const p = places(cup)[this.C.me]; return cup.id === 'qual' ? (p === 1 ? 'Giành vé Olympic' : 'Chưa có vé Olympic') : PRIZE[p]; }
 
-  showPrize(r) {
+  showPrize(r, ev) {
     const { C } = this, medal = r.place <= 3, qual = r.id === 'qual';
-    this.menu.screens.prize.classList.toggle('win', qual ? r.quota : medal);
-    this.$('prize').textContent = qual ? (r.quota ? 'Có suất Olympic' : 'Lỡ suất Olympic') : PRIZE[r.place];
+    const pts = r.slam ? `<b>+${r.slam}</b> điểm Grand Slam` : r.g ? `<b>+${num(r.pts)}</b> điểm` : '', gain = [pts, r.rank === r.before || r.id === 'nat' ? '' : `Hạng ${r.before} → <b>${r.rank}</b>`].filter(Boolean).join(' · ');
+    if (medal && !qual) return this.onAward({ ev, sub: ev.name, place: r.place, gain, act: 'career', label: 'Tiếp tục', rows: r.podium.slice(0, 4).map((c, i) => { const w = this.who(c, r.id); return { place: Math.min(3, i + 1), name: w.name, mark: mark(w), note: w.team, me: c === C.me }; }) });
+    this.theme('prize', ev);
+    this.menu.screens.prize.classList.toggle('win', !!r.quota);
+    this.$('prize').innerHTML = `${emblem(ev)}<div><small>${ev.name}</small><h2>${qual ? (r.quota ? 'Có vé Olympic' : 'Lỡ vé Olympic') : PRIZE[r.place]}</h2></div>`;
     // bục: hạng 2 – 1 – 3 – 3
     this.$('podium').replaceChildren(...(qual ? [] : [1, 0, 2, 3]).filter((i) => r.podium[i]).map((i) => {
-      const c = r.podium[i], p = Math.min(3, i + 1), s = el('div', `step p${p} ${c === C.me ? 'me' : ''}`);
-      s.innerHTML = `${i ? '' : `<i class="crown">${icon('crown')}</i>`}${flagged(this.who(c, r.id))}<u>${p}</u>`;
+      const c = r.podium[i], p = Math.min(3, i + 1), s = el('div', `step p${p} ${c === C.me ? 'me' : ''}`), w = this.who(c, r.id);
+      s.innerHTML = `${mark(w)}<b>${w.name}</b><small>${w.team}</small><u>${p}</u>`;
       return s;
     }));
-    this.$('gain').innerHTML = r.g ? `<b>+${num(r.pts)}</b> điểm${r.rank !== r.before ? ` · Hạng ${r.before} → <b>${r.rank}</b>` : ''}` : '';
+    this.$('gain').innerHTML = gain;
     this.menu.show('prize');
   }
 
-  showWorld() {
-    const { C } = this;
-    this.$('world').innerHTML = ranking(C).map((r, i) => `<li class="${r.c === C.me ? 'me' : ''}"><i class="no">${i + 1}</i>${flagged(NATIONS[r.c])}<span class="pts">${icon('trophy')}${num(r.pts)}</span></li>`).join('');
+  /** @param {'rank'|'tour'|'slam'} tab bảng thế giới, mùa Grand Prix, Grand Slam hai năm */
+  showWorld(tab = 'rank') {
+    const { C } = this, rows = tab === 'rank' ? ranking(C) : table(C, tab), ticket = { rank: () => false, tour: (c) => C.gpf.includes(c), slam: (c, i) => !i }[tab];
+    this.$('tabs').innerHTML = [['rank', 'Thế giới'], ['tour', 'Grand Prix'], ['slam', 'Grand Slam']].map(([t, l]) => `<button data-act="world" data-tab="${t}" aria-pressed="${t === tab}">${l}</button>`).join('');
+    this.$('world').innerHTML = rows.map((r, i) => { const w = this.who(r.c, ''); return `<li class="${r.c === C.me ? 'me' : ''}"><i class="no">${i + 1}</i>${mark(w)}<b>${w.name}<small>${w.team}</small></b>${ticket(r.c, i) ? `<em>${icon('check')} Có vé</em>` : ''}<span class="pts">${icon('trophy')}${num(r.pts)}</span></li>`; }).join('') || `<p class="note">${tab === 'tour' ? 'Mùa này chưa đánh chặng nào' : 'Chưa có giải Grand Slam nào'}</p>`;
     this.menu.show('world');
-    this.$('world').querySelector('.me').scrollIntoView({ block: 'center' });
+    this.$('world').querySelector('.me')?.scrollIntoView({ block: 'center' });
   }
 }

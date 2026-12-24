@@ -11,6 +11,8 @@ function place(b, gap, ang, x = 0, z = 0) {
   b.chung.face(b.hong); b.hong.face(b.chung);
   return b;
 }
+/** Số ngẫu nhiên định trước, hết thì lặp số cuối. Thứ tự hỏi: đủ lực? ngã? knock-out? */
+const dice = (...v) => () => (v.length > 1 ? v.shift() : v[0]);
 const order = (b) => b.events.map((e) => e.type).filter((t) => ['kalyeo', 'gamjeom', 'kyesok'].includes(t));
 
 describe('sàn đấu bát giác', () => {
@@ -79,8 +81,29 @@ describe('hai người cùng đá', () => {
   it('đang xoay mà bị đạp trúng: ngã, bị gam-jeom, không đếm', () => {
     const b = bout(1.5).run(1.5, { attack: 'dap' }, { attack: 'xoay' });
     expect(b.m.current.gamjeom.hong).toBe(1);
-    expect(b.m.current.scores.chung).toBe(2 + 1);
+    expect(b.m.current.scores.chung).toBe(1); // đạp trúng lưng thì không có điểm, chỉ được 1 điểm lỗi ngã
     expect(b.combat.count).toBeNull();
+  });
+});
+
+describe('chạm mà không có điểm', () => {
+  const pts = (b) => [b.count('hit', 'chung'), b.m.current.scores.chung];
+  it('đá vào lưng lúc đối thủ đang xoay: không điểm; đá vào mặt cùng lúc đó thì không tính là lưng', () => {
+    const go = (id) => { const b = bout(1.5).run(0.06, {}, { attack: 'lai' }); return b.combat.dull(b.chung, Object.assign(b.hong, { t: b.hong.startup * 0.4 }), { move: MOVES[id] }); };
+    expect([go('tat'), go('dap'), go('tat_mat')]).toEqual(['back', 'back', null]);
+  });
+  it('đối thủ đang lùi: sượt, không điểm', () => expect(pts(bout(1.6).run(MOVES.tat.startup - 0.01, { attack: 'tat' }).run(0.6, {}, { step: 1 }))).toEqual([1, 0]));
+  it('đá chéo chân nhau: không ai có điểm; đá chặn sớm thì người chặn ăn điểm, cú kia thì không', () => {
+    const b = bout(1.5).run(1.3, { attack: 'tat' }, { attack: 'tat' });
+    expect([...pts(b), b.count('hit', 'hong'), b.m.current.scores.hong]).toEqual([1, 0, 1, 0]);
+    const c = bout(1.5).run(0.12, { attack: 'nhanh' }).run(1.2, {}, { attack: 'tat' });
+    expect([...pts(c), c.count('hit', 'hong'), c.m.current.scores.hong]).toEqual([1, 2, 1, 0]);
+  });
+  it('phản đòn dễ có điểm hơn đá thường, sau né hoàn hảo là dễ nhất', () => {
+    const { perfect, counter, plain } = RULES.power, b = bout(1.5), hit = (c) => ({ move: MOVES.tat, counter: c });
+    const rate = (h, extra) => { b.hong.extraRec = extra; let n = 0; for (let i = 0; i < 100; i++) { b.combat.rng = () => i / 100; if (!b.combat.dull(b.chung, b.hong, h)) n++; } return n / 100; };
+    expect([rate(hit(false), 0), rate(hit(true), CFG.whiffExtra), rate(hit(true), CFG.whiffExtra + CFG.perfectExtra)]).toEqual([plain, counter, perfect]);
+    expect(perfect > counter && counter > plain).toBe(true);
   });
 });
 
@@ -134,9 +157,9 @@ describe('trọng tài dừng trận', () => {
     expect(b.count('kyesok')).toBe(1);
     expect(b.m.current.gamjeom.hong).toBe(0);
   });
-  it('ngã lần 1, 2 luôn chỉ đếm; từ lần 3 thì đếm hoặc knock-out tuỳ số ngẫu nhiên', () => {
-    const go = (downs, roll, score = 0) => { const b = bout(1.5); b.m.downs.hong = downs; b.m.current.scores.chung = score; b.combat.rng = () => roll; return b.run(0.85, { attack: 'xoay_mat' }); };
-    for (const n of [0, 1]) { const b = go(n, 0); expect(b.m.ko).toBeNull(); expect(b.combat.count).not.toBeNull(); expect(b.m.downs.hong).toBe(n + 1); }
+  it('ngã lần 1, 2 trong hiệp luôn chỉ đếm; từ lần 3 thì đếm hoặc knock-out tuỳ số ngẫu nhiên', () => {
+    const go = (downs, roll, score = 0) => { const b = bout(1.5); b.m.current.downs.hong = downs; b.m.current.scores.chung = score; b.combat.rng = dice(0, 0, roll); return b.run(0.85, { attack: 'xoay_mat' }); };
+    for (const n of [0, 1]) { const b = go(n, 0); expect(b.m.ko).toBeNull(); expect(b.combat.count).not.toBeNull(); expect(b.m.current.downs.hong).toBe(n + 1); }
     for (const n of [2, 3]) {
       const count = go(n, 0.9).run(6); expect(count.m.phase).toBe('fight'); expect(count.hong.state).not.toBe('down');
       const b = go(n, 0.1);
@@ -149,11 +172,20 @@ describe('trọng tài dừng trận', () => {
     // cú làm chênh 15 điểm: hiệp đã xong thì không đếm, nhưng vẫn có thể knock-out
     expect(go(2, 0.9, 12).m).toMatchObject({ phase: 'rest', ko: null });
     expect(go(2, 0.1, 12).m).toMatchObject({ phase: 'over', ko: 'hong' });
-    const next = go(2, 0.1); next.combat.reset({ chung: next.chung, hong: next.hong }); expect([next.hong.state, next.hong.out, next.m.downs.hong]).toEqual(['idle', false, 0]);
+    const next = go(2, 0.1); next.combat.reset({ chung: next.chung, hong: next.hong }); expect([next.hong.state, next.hong.out, next.m.current.downs.hong]).toEqual(['idle', false, 0]);
   });
-  it('số lần ngã tính riêng từng người', () => {
-    const b = bout(1.5); b.m.downs.chung = 5; b.combat.rng = () => 0;
+  it('số lần ngã tính riêng từng người, và sang hiệp mới thì đếm lại từ đầu', () => {
+    const b = bout(1.5); b.m.current.downs.chung = 5;
     expect(b.run(0.85, { attack: 'xoay_mat' }).m.ko).toBeNull();
+    const c = bout(1.5); c.m.current.downs.hong = 2; c.combat.endRound();
+    expect(c.m.current.downs).toEqual({ chung: 0, hong: 0 });
+  });
+  it('lái mặt, 360 mặt trúng thì có lúc ngã, có lúc chỉ choáng; vẫn 6 điểm', () => {
+    for (const id of ['lai', 'xoay_mat']) for (const [roll, state] of [[0, 'down'], [0.95, 'hit']]) {
+      const b = bout(1.5); b.combat.rng = dice(0, roll);
+      while (!b.count('hit')) b.run(DT, b.time ? {} : { attack: id });
+      expect([b.m.current.scores.chung, b.hong.state, !!b.combat.count], id).toEqual([6, state, state === 'down']);
+    }
   });
 });
 

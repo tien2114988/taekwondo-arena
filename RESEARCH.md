@@ -33,7 +33,10 @@ Nguồn chính thức: `https://www.worldtaekwondo.org/upload/files/2026/05/9c7b
 - **Thắng sớm 20 điểm chênh lệch: chỉ khi kết thúc hiệp 2, hoặc bất kỳ lúc nào trong hiệp 3** (không áp dụng bán kết/chung kết senior theo quy định giải). ← *PROMPT nói "chênh 20" không rõ thời điểm → cập nhật.*
 - **10 gam-jeom → thua bằng quyết định trừng phạt (PUN).**
 - RSC: bị knock-down không đứng dậy được, từ chối thi đấu 3 lần, bác sĩ yêu cầu dừng.
-  Trong game: một người ngã phải đếm từ lần thứ 3 trong trận trở đi thì 50% bị knock-out (`koFrom`, `koChance`), số ngẫu nhiên do máy chủ phát nên hai máy ra cùng kết quả.
+  Trong game: một người ngã phải đếm từ lần thứ 3 trong cùng một hiệp trở đi thì 50% bị knock-out (`koFrom`, `koChance`); lái mặt, 360 mặt trúng có điểm thì 60% ngã (`downChance`), số ngẫu nhiên do máy chủ phát nên hai máy ra cùng kết quả.
+
+**Chạm mà không có điểm** (quy ước của game, làm theo cách giáp điện tử chỉ tính cú đủ lực vào vùng hợp lệ; `Combat.dull`, `RULES.power`, `RULES.tangle`): đá vào lưng, đối thủ đang lùi, chân vướng nhau, vừa bị trúng khi đang đá. Còn lại theo xác suất 20% (đá thường), 25% (phản đòn), 50% (phản đòn sau né hoàn hảo).
+Đo bằng máy đấu máy mức Khó: trước khi đổi trung bình 41 điểm mỗi bên một hiệp, cao nhất 179 điểm cả hai; sau khi đổi khoảng 14 và 47.
 
 ### 1.4 Hành vi cấm → gam-jeom (Article 14.4)
 Ra khỏi biên · ngã · **tránh né / trì hoãn trận đấu** · đẩy/úp (grab & push) · nhấc chân chặn · đá vào chân để cản đá đối phương · **đá dưới thắt lưng** · đá lên không trung ≥4 lần · giữ chân nâng trên không >3 giây · **tấn công sau khi trọng tài hô "kal-yeo" (tách)** · **đấm tay vào đầu** · đầu gối/tép · tấn công đối thủ đã ngã · tấn công ở clinch bằng cạnh/dưới bàn chân · không tuân quyết định trọng tài.
@@ -68,6 +71,9 @@ Hai trận xem thêm (chỉ xem): [chung kết nam −54kg VĐTG 2025](https://w
 - **Thế thủ** xem lại chung kết −68 kg Paris: người thẳng, gối gần thẳng, tay thấp; đi thì chân trụ duỗi thẳng. Trọng tài mặc sơ mi trắng, cà vạt đỏ, quần sẫm.
 
 ---
+
+### 1.8 Màu giáp theo nhánh đấu
+Trong game: võ sĩ ở ô trên của cặp đấu là CHUNG (xanh, đứng bên trái), ô dưới là HONG (đỏ, bên phải); người thắng nhánh trái vào chung kết bên xanh, nhánh phải bên đỏ. Người chơi ở ô nào thì đấu bằng màu đó.
 
 ## 2. Quan sát 3 trận WT thật (YouTube — chỉ xem)
 
@@ -219,8 +225,20 @@ Truyền hình, chung kết nam −68 kg Paris 2024 (youtube.com/watch?v=J32nYNV
 | Điểm | Nhất = G × 10; nhì, ba, năm: mỗi bậc còn 60%; từ hạng 9: mỗi bậc còn 70%. Olympic có bảng riêng | Giống. Chung kết Grand Prix dùng bảng chung (thật ra chỉ có một huy chương đồng) |
 | G-1 tới G-3 | Phải thắng ít nhất một trận mới có điểm, được miễn đấu không tính | Giống |
 | Hạn của điểm | Sau 12 tháng còn 50%, hết sau 24 tháng; xoá sạch mỗi 2 năm; trần 40 điểm một năm cho G-1 tới G-4 | Giảm 50% rồi hết; không xoá sạch, không có trần |
-| Suất Olympic | 16 người mỗi hạng cân: top 5 thế giới, 1 từ Grand Slam, 9 từ vòng loại châu lục (mỗi châu 2, châu Đại Dương 1), còn lại chủ nhà và đặc cách | Top 5, vòng loại châu lục như thật, các suất còn lại lấy theo xếp hạng |
+| Suất Olympic | 16 người mỗi hạng cân: top 5 thế giới, 1 từ Grand Slam, 9 từ vòng loại châu lục (mỗi châu 2, châu Đại Dương 1), còn lại chủ nhà và đặc cách | Giống; suất cuối lấy theo xếp hạng |
 | Đấu vớt | Chỉ ở Olympic: người thua hai võ sĩ vào chung kết đánh với nhau, người thắng gặp người thua bán kết nhánh kia để tranh đồng | Giống |
 | Hạt giống | Theo xếp hạng, còn lại bốc thăm | Tối đa 8 hạt giống |
 
 Là quy ước của game, không phải luật: ngưỡng điểm hoặc hạng để vào từng giải (3 điểm, 20 điểm, top 32, top 16), "sức mạnh" của mỗi nước, số người mỗi giải (8 / 16 / 32), mỗi nước một võ sĩ.
+
+**Bổ sung cùng ngày: Đại hội toàn quốc, ASIAD, hai giải tích điểm**
+
+| Giải | Thật | Trong game |
+|---|---|---|
+| [Đại hội toàn quốc 2026](https://voh.com.vn/the-thao/taekwondo-tp-ho-chi-minh-lap-hat-trick-nhat-toan-doan-tai-dai-hoi-the-thao-toan-quoc-2026-683183.html) | Taekwondo: TP.HCM 7 vàng, Đà Nẵng 4, Hà Nội và Vĩnh Long 3; 29 đoàn dự | 36 đoàn: [34 tỉnh thành](https://baolamdong.vn/danh-sach-34-tinh-thanh-cua-viet-nam-theo-vung-mien-394955.html), Công an, Quân đội; 8 đoàn yếu nhất đấu vòng loại |
+| [SEA Games 33](https://en.wikipedia.org/wiki/Taekwondo_at_the_2025_SEA_Games) | Vàng: Thái Lan 10, Việt Nam 4, Philippines 2, Indonesia 2, Malaysia 1, Singapore 1 | Đủ 11 nước, sức mạnh theo thứ tự này |
+| [ASIAD 2026](https://en.wikipedia.org/wiki/Taekwondo_at_the_2026_Asian_Games) | 35 nước, tối đa 16 người mỗi hạng cân (80 kg: 16 nước, 68 kg: 15 nước). Suất: top 7 giải châu Á cùng năm, chủ nhà, 1 đặc cách | 16 nước; vào tứ kết giải châu Á, hoặc top 32 thế giới |
+| [Grand Prix 2026](https://www.taekwondo-oezer.de/wp-content/uploads/Turniere/20261128-29-WT-World-Grand-Prix-Finale-2026-Ausschreibung.pdf) | Ba chặng Rome, Muju, Paris; chung kết lấy nhất và nhì mỗi chặng, còn lại theo xếp hạng | Giống |
+| [Grand Slam](https://baike.baidu.com/en/item/World%20Taekwondo%20Grand%20Slam%20Champions%20Series%20Challenge%20Tournament/6670903) | Challenge lấy 2 người mỗi hạng cân vào Final; cộng điểm hai năm, nhất bảng có vé Olympic | Giống; điểm từng hạng không thấy công bố nên tự đặt (nhất 100) |
+
+Quy ước của game: Gia Lai xếp nhóm mạnh theo yêu cầu, chưa tìm thấy kết quả taekwondo 2026 của tỉnh này. Tên võ sĩ ghép ngẫu nhiên từ họ và tên phổ biến mỗi nước, đã đối chiếu không trùng 261 vận động viên dự các giải lấy làm nguồn.

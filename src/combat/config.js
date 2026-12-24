@@ -43,7 +43,7 @@ export const CFG = {
 
   // --- trúng đòn ---
   stun: { body: 0.3, head: 0.42, block: 0.18, shove: 0.3 },
-  push: { body: 0.5, head: 0.6, block: 0.3, trade: 0.14, shove: 0.85 }, // trade: trúng đòn khi chính mình cũng đang đá
+  push: { body: 0.5, head: 0.6, block: 0.3, trade: 0.14, shove: 0.85, dull: 0.4 }, // trade: trúng đòn khi chính mình cũng đang đá; dull: cú không đủ lực thì đẩy lùi ít hơn
   invuln: 0.22,
   downTime: 1.6,
   getupTime: 1.2,
@@ -70,8 +70,11 @@ export const RULES = {
   lastSecondsPoints: 2,   // …đối thủ được 2 điểm
   countTo: 8,             // ngã vì trúng đòn: trọng tài đếm tới "yeo-dul"
   countTime: 0.38,        // mỗi nhịp đếm (luật là 1 giây)
-  koFrom: 3,              // một người ngã lần thứ 3 trong trận trở đi…
+  downChance: 0.6,       // lái mặt hoặc 360 mặt trúng sạch thì có thể ngã và bị đếm; không ngã thì chỉ choáng
+  koFrom: 3,              // một người ngã lần thứ 3 trong cùng một hiệp trở đi…
   koChance: 0.5,          // …thì có thể bất tỉnh: thua luôn cả trận, bác sĩ vào khiêng ra
+  power: { perfect: 0.5, counter: 0.25, plain: 0.2 }, // cú trúng gọn có đủ lực để giáp tính điểm không: phản đòn sau né hoàn hảo / phản đòn / đá thường
+  tangle: 0.5,            // đối thủ đã nhấc chân quá phần này của pha khởi động thì hai chân vướng nhau, không ai có điểm
   kalyeoTime: 0.7,        // hô "Kal-yeo" rồi mới ra hiệu phạt
   signalTime: 1.6,        // trọng tài chỉ người phạm lỗi, điểm đổi trên bảng
 };
