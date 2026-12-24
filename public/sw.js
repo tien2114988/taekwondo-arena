@@ -5,7 +5,7 @@
    - Tài nguyên cùng nguồn (JS/CSS/ảnh/GLB/âm): cache-first, tải mới rồi cập nhật cache.
    Tăng số ở CACHE mỗi lần đưa bản mới lên. */
 
-const CACHE = 'tkd-arena-v27';
+const CACHE = 'tkd-arena-v28';
 const CORE = ['./manifest.webmanifest', './icon.svg', './icon-180.png'];
 
 /** JS/CSS/GLB/WebP có mã băm trong tên nên phải đọc từ trang chính; nhờ vậy mở 1 lần là chơi offline được. */
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
+          if (url.pathname === '/') caches.open(CACHE).then((c) => c.put('./', copy)); // trang chữ (điều khoản…) không được đè lên trang game
           return res;
         })
         .catch(() => caches.match('./').then((r) => r || Response.error())),

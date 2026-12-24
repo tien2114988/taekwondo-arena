@@ -30,7 +30,7 @@ export function drawCup(room) {
   document.querySelector('#menu-cup [data-act="share"]').hidden = cup.run;
   if (!cup.run) {
     const boss = host ? me : 0, n = players.length;
-    body.innerHTML = `<div class="crew" data-allow-scroll>${players.map((p, i) => `<div class="${i === me ? 'me' : ''} ${p.away ? 'away' : ''}">${face(i)}<b>${name(i)}</b>${i === boss ? icon('crown') : ''}<small>${p.away ? 'Vắng' : ''}</small></div>`).join('')}${n < cup.max[cup.fmt] ? `<button data-act="share"><i class="badge">${icon('plus')}</i><b>Mời bạn</b></button>` : ''}</div>`;
+    body.innerHTML = `<div class="crew" data-allow-scroll>${players.map((p, i) => `<div class="${i === me ? 'me' : ''} ${p.away ? 'away' : ''}">${face(i)}<b>${name(i)}</b>${i === boss ? icon('crown') : ''}<small>${p.away ? 'Vắng' : ''}</small>${i === me ? '' : `<button class="flagged" data-act="seat" data-i="${i}" aria-label="Báo cáo hoặc chặn ${name(i)}">${icon('flag')}</button>`}</div>`).join('')}${n < cup.max[cup.fmt] ? `<button data-act="share"><i class="badge">${icon('plus')}</i><b>Mời bạn</b></button>` : ''}</div>`;
     $('bar').innerHTML = `${seg('fmt', [['ko', 'Loại trực tiếp'], ['league', 'Vòng tròn']], cup.fmt, !host)}${seg('secs', [[60, '1:00'], [90, '1:30'], [120, '2:00']], secs, !host)}${host ? `<button class="btn gold" data-act="start" ${n < cup.min ? 'disabled' : ''}>${n < cup.min ? `Cần ${cup.min} người` : 'Bốc thăm'}</button>` : `<p>Chờ ${name(boss)} bốc thăm</p>`}`;
     return;
   }

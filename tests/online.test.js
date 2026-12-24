@@ -2,7 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { Lockstep, pack, unpack, stateHash, TICK } from '../src/net/lockstep.js';
 import { bout, DT } from './helpers.js';
 import { BUTTONS } from '../src/combat/config.js';
-import { FLOOR, change, cleanCode, cleanName, roomCode, stranger, verdict } from '../server/rules.js';
+import { FLOOR, change, cleanCode, cleanName, roomCode, rude, stranger, verdict } from '../server/rules.js';
+import { allNames } from '../src/career/names.js';
+import { NATIONS, UNITS } from '../src/career/career.js';
 
 const seeded = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 
@@ -88,6 +90,13 @@ describe('máy chủ: điểm, tên, xử kết quả', () => {
     expect(cleanName('  Bảo\u200b   Tiên\n ')).toBe('Bảo Tiên'); expect(cleanName('a')).toBe(null); expect(cleanName(null)).toBe(null); expect([...cleanName('x'.repeat(40))].length).toBe(16);
     for (let i = 0; i < 50; i++) expect(cleanCode(roomCode())).not.toBe(null);
     expect(cleanCode(' ab-c2d ')).toBe('ABC2D'); expect(cleanCode('ABC')).toBe(null);
+  });
+  it('chặn tên tục, kể cả viết lách; không chặn nhầm tên thật', () => {
+    for (const s of ['Lồn', 'đ.ị.t', 'Đ Ụ', 'ditme99', 'dcm2k', 'vcl1', 'fuuuck you', 'F_u_c_k', 'N1gger', 'b1tch', 'sh1t', 'Địt Mẹ', 'dit me']) expect([s, rude(s)]).toEqual([s, true]);
+    expect(cleanName('Cặc')).toBe(null);
+    const real = allNames(), more = ['Lồng Đèn', 'Bùi Cúc', 'Bưởi', 'Lon Ton', 'Con Cá Cảnh', 'Phúc King', 'Phuc Kien', 'Siriporn', 'Porntip', 'Ashita', 'Nazir', 'Niger', 'Nigeria', 'Hancock', 'Scunthorpe', 'Sexton', 'Grape', 'Mắt Lớn', 'An 2010'];
+    expect(real.length).toBeGreaterThan(200);
+    expect([...real, ...more, ...Object.values(NATIONS).map((n) => n.name), ...Object.values(UNITS).map((u) => u.name)].filter(rude)).toEqual([]);
   });
   it('hai bên báo giống nhau thì tính; cãi nhau thì huỷ; gian báo sớm thì tin bên kia', () => {
     expect(verdict({ ra: 'a', rb: 'a' })).toBe('a'); expect(verdict({ ra: 'a', rb: 'b' })).toBe('void');

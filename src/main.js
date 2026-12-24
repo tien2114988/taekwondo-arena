@@ -202,7 +202,7 @@ async function boot() {
 
   /** Trận online dừng giữa chừng. `win` = null: huỷ trận. */
   function stopOnline(win, reason) {
-    const info = { side: mode.online.side, room: !mode.online.ranked, cup: !!mode.online.title };
+    const info = { side: mode.online.side, room: !mode.online.ranked, cup: !!mode.online.title, foe: lobby.foe };
     net = null; cardT = 0;
     paused = true;
     touch.show(false); hud.show(false);
@@ -302,7 +302,7 @@ async function boot() {
         touch.show(false);
         hud.show(false);
         if (mode.type === 'train') { paused = true; menu.passed(mode.lesson); }
-        else { overT = 1e9; menu.result(combat.match, mode.career ? { career: true, side } : mode.online && { side: mode.online.side, room: !mode.online.ranked, cup: !!mode.online.title }); if (ratedPts !== null) menu.points(ratedPts); }
+        else { overT = 1e9; menu.result(combat.match, mode.career ? { career: true, side } : mode.online && { side: mode.online.side, room: !mode.online.ranked, cup: !!mode.online.title, foe: lobby.foe }); if (ratedPts !== null) menu.points(ratedPts); }
       }
     }
     rig.update(chung.root.position, hong.root.position, dt);

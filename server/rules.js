@@ -8,10 +8,23 @@ export function change(mine, foe, won, bot = false) {
   return Math.max(FLOOR - mine, d || (won ? 1 : -1));
 }
 
-/** Tên hiển thị: 2–16 ký tự, bỏ ký tự điều khiển và ký tự tàng hình. */
+const bare = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd'), LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's' };
+// Từ đứng riêng mới tính. Từ tiếng Việt phải đủ dấu, vì bỏ dấu thì trùng họ tên thật (Lồng, Bưởi, Cúc).
+const WORDS = new Set('địt đụ lồn cặc buồi đĩ đéo cứt điếm dâm hiếp đcm dcm đkm dkm đmm dmm vcl vkl clgt ditme ditcon dume concac cailon vailon occho bucu shit cunt cock porn porno rape rapist nazi sex slut'.split(' '));
+const PHRASES = /\b(dit me|dit con|con cac|du me|oc cho|bu cu|bu cac)\b/, PARTS = /f+u+c+k|n+i+g{2,}(er|a)|f+a+g{2,}o+t|b+i+t+c+h|w+h+o+r+e|p+u+s{2,}y|a+s{2,}h+o+l+e|hitler|pornhub|blowjob/;
+/** Tên tục, kể cả chen dấu chấm, dấu cách hay thay chữ bằng số. shortcut: danh sách ngắn, lọt thì khoá tên bằng /admin (README). */
+export function rude(s) {
+  const low = String(s ?? '').normalize('NFC').toLowerCase();
+  return [low, low.replace(/[013457@$]/g, (c) => LEET[c])].some((t) => {
+    const w = t.split(/[^\p{L}]+/u).filter(Boolean), all = w.join('');
+    return [...w, all].some((x) => WORDS.has(x)) || PHRASES.test(bare(w.join(' '))) || PARTS.test(bare(all));
+  });
+}
+
+/** Tên hiển thị: 2–16 ký tự, bỏ ký tự điều khiển và ký tự tàng hình. Ngắn quá hoặc tục thì null. */
 export function cleanName(s) {
   const n = [...String(s ?? '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 16).join('').trim();
-  return [...n].length >= 2 ? n : null;
+  return [...n].length >= 2 && !rude(n) ? n : null;
 }
 
 const NAMES = ['Tuấn Kiệt', 'minhkhoa', 'Bảo Ngọc', 'Hoàng Long', 'thanhtam', 'Gia Bảo', 'Khánh Linh', 'ducanh', 'Quốc Huy', 'Phương Thảo', 'hainam', 'Nhật Minh', 'Trúc Anh', 'vietanh', 'Đăng Khoa', 'Hải Đăng', 'ngocmai', 'Thành Đạt', 'Mỹ Duyên', 'trunghieu', 'Anh Thư', 'Phúc Lâm', 'kimngan', 'Tiến Dũng', 'Hồng Phúc', 'baolong', 'Thu Hà', 'Công Vinh', 'lananh', 'Hữu Phước'];

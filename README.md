@@ -7,8 +7,8 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 
 ## Có gì
 
-- **Đấu online**: nhập tên là chơi, tự ghép trận, tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm.
-- **Giải đấu** (với máy): chọn một trong 76 nước (Việt Nam thì chọn thêm 1 trong 34 tỉnh thành, Công an, Quân đội), mỗi mùa đi từ Đại hội toàn quốc qua Vietnam Open, SEA Games, Korea Open, Vô địch châu Á, ASIAD, Grand Prix, Grand Slam rồi Olympic. Đối thủ có tên (ghép ngẫu nhiên), điểm theo hệ số giải, bốc thăm, nhánh đấu loại trực tiếp; giải càng lớn máy càng mạnh. Lưu trên máy người chơi.
+- **Đấu online**: nhập tên là chơi, tự ghép trận, tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm. Tên tục bị chặn; bấm lá cờ cạnh tên để báo cáo hoặc chặn; xoá dữ liệu trong Cài đặt.
+- **Giải đấu** (với máy): chọn một trong 76 nước (Việt Nam thì chọn thêm 1 trong 34 tỉnh thành, Công an, Quân đội), mỗi mùa đi từ Đại hội toàn quốc qua Cúp Rồng Vàng, Cúp Đông Nam Á, Cúp Bạch Hổ, Vô địch châu Á, Đại hội châu Á, Masters, Siêu Cúp rồi Đại hội Thế giới (tên giải tự đặt, tránh nhãn hiệu của giải thật). Đối thủ có tên (ghép ngẫu nhiên), điểm theo hệ số giải, bốc thăm, nhánh đấu loại trực tiếp; giải càng lớn máy càng mạnh. Lưu trên máy người chơi.
 - **Giải của nhóm bạn**: Phòng → Tạo giải, mời bằng mã hoặc link; 3–16 người loại trực tiếp hoặc 3–8 người vòng tròn, các cặp đấu cùng lúc, xong thì trao huy chương. Ô trên giáp xanh, ô dưới giáp đỏ.
 - **Lễ trao huy chương** 3D: gọi tên từ hạng ba lên, pháo lửa, pháo hoa, giấy màu.
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
@@ -49,7 +49,7 @@ npm run dev                 # http://127.0.0.1:5173/
 npm run dev -- --host       # mở thêm cho điện thoại cùng Wi-Fi
 npm test
 npm run build && npm run preview
-npx wrangler dev -c server/wrangler.toml    # máy chủ đấu online, cổng 5190
+npx wrangler dev -c server/wrangler.toml --var ADMIN_KEY:thu    # máy chủ đấu online, cổng 5190
 node --experimental-websocket server/try.mjs # thử máy chủ
 ```
 
@@ -61,6 +61,20 @@ Trang game và máy chủ là hai Worker riêng trên Cloudflare, nối với re
 | `taekwondo-arena` (máy chủ) | `/server` | không có | `npx wrangler deploy` | `server/*` |
 
 Địa chỉ máy chủ nằm trong `.env.production`.
+
+Điều khoản, quyền riêng tư, hỗ trợ là ba trang tĩnh trong `public/`; game và hai store trỏ tới đó.
+
+### Xử lý báo cáo
+
+Đặt khoá một lần: `npx wrangler secret put ADMIN_KEY -c server/wrangler.toml` (chuỗi ngẫu nhiên dài). Chưa đặt thì `/admin` trả 404.
+
+```bash
+A=https://taekwondo-arena.tiennguyen2283.workers.dev/admin
+curl -H "Authorization: Bearer $ADMIN_KEY" $A                       # danh sách, nhiều người báo nhất lên đầu
+curl -X POST -H "Authorization: Bearer $ADMIN_KEY" "$A?name=<id>"   # cấm tên đang dùng, buộc đặt tên khác
+curl -X POST -H "Authorization: Bearer $ADMIN_KEY" "$A?ban=<id>"    # khoá đấu online, xoá điểm; mở lại: free=<id>
+curl -X POST -H "Authorization: Bearer $ADMIN_KEY" "$A?done=<id>"   # bỏ qua
+```
 
 ## Cấu trúc
 

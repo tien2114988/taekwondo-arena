@@ -1,4 +1,4 @@
-/** Thử máy chủ thật đang chạy trên máy (npx wrangler dev). node --experimental-websocket server/try.mjs [ws://127.0.0.1:5190/ws] */
+/** Thử máy chủ thật đang chạy trên máy: npx wrangler dev -c server/wrangler.toml --var ADMIN_KEY:thu --persist-to <thư mục trống> (bảng xếp hạng chỉ 50 dòng, dữ liệu cũ nhiều là trượt). node --experimental-websocket server/try.mjs [ws://127.0.0.1:5190/ws] */
 import assert from 'node:assert/strict';
 const url = process.argv[2] || 'ws://127.0.0.1:5190/ws', origin = 'http://127.0.0.1:5173', nap = (t) => new Promise((r) => setTimeout(r, t));
 class P {
@@ -15,7 +15,35 @@ class P {
   async get(t, ok = () => true, ms = 3000) { for (const end = Date.now() + ms; Date.now() < end; await nap(5)) { const i = this.log.findIndex((m) => m.t === t && ok(m)); if (i >= 0) return this.log.splice(0, i + 1).at(-1); } throw new Error(`${this.name}: chờ "${t}" không thấy; đang có ${JSON.stringify(this.log)}`); }
 }
 const pair = async (a, b) => { a.say({ t: 'find' }); await a.get('searching'); b.say({ t: 'find' }); return [await a.get('match'), await b.get('match')]; };
+const admin = (q = '', key = 'thu') => fetch(url.replace('ws', 'http').replace('/ws', '/admin') + q, { method: q ? 'POST' : 'GET', headers: { Authorization: `Bearer ${key}` } });
 const tests = {
+  async 'tên tục bị từ chối, đơn vị tục thì bỏ và báo lại'() {
+    const a = await new P('F.u.c.k').open('t1'); assert.equal(a.me.name, null); a.say({ t: 'find' }); await nap(60); assert.ok(!a.log.some((m) => m.t === 'searching'));
+    const b = await new P('Hồng').open('t1', '', 'vcl'); assert.deepEqual([b.me.name, b.me.badUnit], ['Hồng', true]);
+  },
+  async 'chặn: không ghép nhau, không vào phòng nhau, chung phòng thì tách; bỏ chặn thì gặp lại'() {
+    const v = 'b1', a = await new P('Ánh').open(v), b = await new P('Bách').open(v), [m] = await pair(a, b); b.say({ t: 'leave' }); await a.get('rated');
+    a.say({ t: 'block', at: 'foe', name: 'Sai tên' }); assert.equal((await a.get('error')).code, 'nobody');
+    a.say({ t: 'block', at: 'foe', name: 'Bách' }); assert.equal((await a.get('done')).what, 'block');
+    a.say({ t: 'find' }); b.say({ t: 'find' }); assert.ok((await a.get('match', undefined, 7000)).bot); assert.ok((await b.get('match', undefined, 7000)).bot); a.say({ t: 'leave' }); b.say({ t: 'leave' });
+    a.say({ t: 'room' }); const { code } = await a.get('room'); b.say({ t: 'join', code }); assert.equal((await b.get('error')).code, 'noroom');
+    a.say({ t: 'blocks' }); const { rows } = await a.get('blocks'); assert.deepEqual(rows.map((r) => r.name), ['Bách']); assert.ok(!('target' in rows[0]));
+    b.say({ t: 'unblock', key: rows[0].key }); await b.get('blocks'); a.say({ t: 'blocks' }); assert.equal((await a.get('blocks')).rows.length, 1, 'chỉ người chặn mới bỏ được');
+    a.say({ t: 'unblock', key: rows[0].key }); assert.equal((await a.get('blocks')).rows.length, 0);
+    b.say({ t: 'join', code }); await a.get('room', (r) => r.players.length === 2); a.say({ t: 'block', at: 'seat', i: 1, name: 'Bách' }); await a.get('room', (r) => r.players.length === 1); assert.equal((await b.get('me')).room, null);
+    assert.ok(m.id);
+  },
+  async 'báo cáo; quản trị cấm tên, khoá hẳn; xoá dữ liệu thì mất khỏi bảng xếp hạng'() {
+    const v = 'r1', a = await new P('Đạt').open(v), b = await new P('Tên Xấu').open(v); await pair(a, b); b.say({ t: 'leave' }); const { pts } = await b.get('rated'); await a.get('rated');
+    a.say({ t: 'report', at: 'foe', name: 'Tên Xấu', why: 'x' }); assert.equal((await a.get('error')).code, 'nobody');
+    a.say({ t: 'report', at: 'foe', name: 'Tên Xấu', why: 'cheat' }); await a.get('done'); a.say({ t: 'top' }); const { key } = (await a.get('top')).rows.findLast((r) => r.name === 'Tên Xấu' && r.pts === pts); a.say({ t: 'report', at: 'top', key, why: 'name' }); await a.get('done');
+    assert.equal((await admin('', 'sai')).status, 404); const row = (await (await admin()).json()).find((r) => r.name === 'Tên Xấu'); assert.deepEqual([row.n, row.why], [1, 'name'], 'mỗi người báo một lần, lấy lần sau');
+    await admin(`?name=${row.id}`); await nap(80); assert.equal(b.closed, 1012); await b.open(v); assert.equal(b.me.name, null); b.name = 'Tên Đẹp'; await b.open(v); assert.equal(b.me.name, 'Tên Đẹp');
+    a.say({ t: 'top' }); assert.ok((await a.get('top')).rows.some((r) => r.name === 'Đạt'));
+    a.say({ t: 'forget' }); await a.get('forgot'); a.say({ t: 'find' }); await nap(60); assert.ok(!a.log.length, 'xoá xong là người lạ');
+    b.say({ t: 'top' }); assert.ok(!(await b.get('top')).rows.some((r) => r.name === 'Đạt')); await a.open(v); assert.deepEqual([a.me.pts, a.me.win], [1000, 0]);
+    await admin(`?ban=${row.id}`); await b.open(v); assert.deepEqual([b.me.name, b.me.banned], [null, true]); await admin(`?free=${row.id}`); await b.open(v); assert.equal(b.me.name, 'Tên Đẹp');
+  },
   async 'ghép hai người, hai bên báo giống nhau'() {
     const v = 'v1', a = await new P('An').open(v, 'linh', 'hà nội'), b = await new P('Bình').open(v, '<b>', '<>'), [m, n] = await pair(a, b);
     assert.deepEqual([n.names.chung.look, m.names.hong.look], ['linh', undefined]); // gương mặt tự chọn tới được máy kia, mã lạ thì bỏ

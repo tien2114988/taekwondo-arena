@@ -31,23 +31,23 @@ export const UNITS = Object.fromEntries(('HCM TP.HCM 1250|DNG Đà Nẵng 1210|H
 export const TEAMS = ['Miền Tây', 'Miền Đông', 'Miền Nam', 'Miền Bắc', 'Sinh viên', 'Quân đội', 'Thủ đô'];
 
 const CONT_NAME = { as: 'châu Á', eu: 'châu Âu', am: 'châu Mỹ', af: 'châu Phi', oc: 'châu Đại Dương' };
-const GAMES_NAME = { as: 'ASIAD', eu: 'Đại hội châu Âu', am: 'Đại hội châu Mỹ', af: 'Đại hội châu Phi', oc: 'Đại hội Thái Bình Dương' };
-/** g = hệ số giải (G-1…G-20); hạng nhất được g × 10 điểm. */
+const GAMES_NAME = { as: 'Đại hội châu Á', eu: 'Đại hội châu Âu', am: 'Đại hội châu Mỹ', af: 'Đại hội châu Phi', oc: 'Đại hội Thái Bình Dương' };
+/** Tên giải tự đặt, đừng dùng tên giải thật (Olympic, SEA Games, Grand Prix…) vì là nhãn hiệu. g = hệ số giải (G-1…G-20); hạng nhất được g × 10 điểm. */
 export const EVENTS = {
   nat: { name: () => 'Đại hội toàn quốc', g: 0 },
-  open1: { name: () => 'Vietnam Open', g: 1 },
-  open2: { name: () => 'Korea Open', g: 2 },
-  region: { name: (n) => (n.region === 'sea' ? 'SEA Games' : 'Đại hội khu vực'), g: 1 },
+  open1: { name: () => 'Cúp Rồng Vàng', g: 1 },
+  open2: { name: () => 'Cúp Bạch Hổ', g: 2 },
+  region: { name: (n) => (n.region === 'sea' ? 'Cúp Đông Nam Á' : 'Cúp khu vực'), g: 1 },
   cont: { name: (n) => 'Vô địch ' + CONT_NAME[n.cont], g: 4 },
   games: { name: (n) => GAMES_NAME[n.cont], g: 4 },
-  gp1: { name: () => 'Grand Prix Rome', g: 6 },
-  gp2: { name: () => 'Grand Prix Muju', g: 6 },
-  gp3: { name: () => 'Grand Prix Paris', g: 6 },
-  final: { name: () => 'Grand Prix Final', g: 10 },
-  chal: { name: () => 'Grand Slam Challenge', g: 2 },
-  slam: { name: () => 'Grand Slam', g: 0 },
-  qual: { name: () => 'Vòng loại Olympic', g: 0 },
-  oly: { name: () => 'Olympic', g: 20 },
+  gp1: { name: () => 'Masters Rome', g: 6 },
+  gp2: { name: () => 'Masters Busan', g: 6 },
+  gp3: { name: () => 'Masters Paris', g: 6 },
+  final: { name: () => 'Masters Final', g: 10 },
+  chal: { name: () => 'Vòng loại Siêu Cúp', g: 2 },
+  slam: { name: () => 'Siêu Cúp', g: 0 },
+  qual: { name: () => 'Vòng loại Thế giới', g: 0 },
+  oly: { name: () => 'Đại hội Thế giới', g: 20 },
 };
 /** Một mùa. Ngoài đời các đại hội cách nhau 2–4 năm; dồn vào một mùa để thấy trọn đường lên Olympic. */
 export const CALENDAR = ['nat', 'open1', 'region', 'open2', 'cont', 'games', 'gp1', 'gp2', 'gp3', 'final', 'chal', 'slam', 'qual', 'oly'];
@@ -106,10 +106,10 @@ export function need(C, id) {
     case 'region': case 'cont': return [team(C), teamText(C)];
     case 'games': return [C.qf.includes(C.me) || rankOf(C) <= 32, `Tứ kết Vô địch ${CONT_NAME[NATIONS[C.me].cont]} hoặc top 32 thế giới`];
     case 'gp1': case 'gp2': case 'gp3': return [rankOf(C) <= 32, 'Top 32 thế giới'];
-    case 'final': return [C.gpf.includes(C.me) || rankOf(C) <= 10, 'Vào chung kết một chặng Grand Prix hoặc top 10'];
-    case 'slam': return [C.slamIn.includes(C.me), 'Vào chung kết Challenge hoặc vô địch một giải Grand Prix'];
-    case 'qual': return direct(C).includes(C.me) ? [false, 'Đã có vé thẳng tới Olympic'] : [team(C), teamText(C)];
-    case 'oly': return [(C.quota.length ? C.quota : direct(C)).includes(C.me), 'Top 5 thế giới, nhất Grand Slam, hoặc qua vòng loại'];
+    case 'final': return [C.gpf.includes(C.me) || rankOf(C) <= 10, 'Vào chung kết một chặng Masters hoặc top 10'];
+    case 'slam': return [C.slamIn.includes(C.me), 'Vào chung kết Vòng loại Siêu Cúp hoặc vô địch một giải Masters'];
+    case 'qual': return direct(C).includes(C.me) ? [false, 'Đã có vé thẳng tới Đại hội Thế giới'] : [team(C), teamText(C)];
+    case 'oly': return [(C.quota.length ? C.quota : direct(C)).includes(C.me), 'Top 5 thế giới, nhất Siêu Cúp, hoặc qua vòng loại'];
     default: return [true, ''];
   }
 }

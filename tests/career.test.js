@@ -70,8 +70,8 @@ group('Giải đấu', () => {
 
   it('đường lên Olympic đi qua Đại hội toàn quốc, SEA Games, ASIAD; giải mở rộng đủ 32 nước', () => {
     const C = newCareer('VN', 'GL', seeded(7)), names = season(C).map((e) => e.name), i = (n) => names.indexOf(n);
-    expect(names[0]).toBe('Đại hội toàn quốc'); expect(names.at(-1)).toBe('Olympic');
-    expect(i('SEA Games')).toBeGreaterThan(0); expect(i('ASIAD')).toBeGreaterThan(i('SEA Games'));
+    expect(names[0]).toBe('Đại hội toàn quốc'); expect(names.at(-1)).toBe('Đại hội Thế giới');
+    expect(i('Cúp Đông Nam Á')).toBeGreaterThan(0); expect(i('Đại hội châu Á')).toBeGreaterThan(i('Cúp Đông Nam Á'));
     expect(['open1', 'region', 'open2', 'cont', 'games', 'gp1', 'oly'].map((id) => new Set(entrants(C, id)).size)).toEqual([32, 11, 32, 32, 16, 32, 16]);
     expect([lands(C, 'games'), lands(C, 'oly'), lands(C, 'open1')]).toEqual([35, 60, 0]);
   });

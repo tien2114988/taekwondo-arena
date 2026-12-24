@@ -11,6 +11,7 @@ const P = {
   check: '<path d="m9.500 18.500-6-6L6 10l3.500 3.500L18 5l2.500 2.500z"/>',
   medal: '<path d="M5 2h5l2 5 2-5h5l-3.800 7.700a7 7 0 1 1-6.400 0zM12 11.500l-1.300 2.700-2.900.4 2.100 2-.5 2.900 2.600-1.400 2.600 1.400-.5-2.900 2.100-2-2.900-.4z" fill-rule="evenodd"/>',
   lock: '<path d="M12 2a5 5 0 0 0-5 5v3H5v11h14V10h-2V7a5 5 0 0 0-5-5zm-2.500 8V7a2.500 2.500 0 0 1 5 0v3z"/>',
+  flag: '<path d="M5 2h3v1.500h11L16.500 8l2.500 4.500H8V22H5z"/>',
   crown: '<path d="m3 7 4.500 4L12 4l4.500 7L21 7l-1.600 9H4.600zM4.600 18h14.800v2.500H4.600z"/>',
 };
 export const icon = (n) => `<svg class="i" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${P[n]}</svg>`;

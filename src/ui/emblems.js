@@ -16,8 +16,8 @@ const GOLD = '#f2b83a', SILVER = '#dfe7f5', line = (d, w = 2.6, c = '#fff') => `
 const KICK = `<circle cx="22" cy="19" r="4.6" fill="#fff"/>${line('M24 27 30 37', 6.5)}${line('M30 37 27 52', 5)}${line('M31 36 51 18', 5)}${line('M24 27 16 33 20 38', 3.6)}`;
 const FLAME = '<path d="M33 9c1 7 9 10 9 19a10 10 0 0 1-20 0c0-5 3-7 4-11 2 2 3 4 3 6 3-4 5-8 4-14z" fill="#ff8a2a"/><path d="M32.5 20c.5 4 4.5 5.5 4.5 9.5a5 5 0 0 1-10 0c0-3 2-4 2.5-6 1.2 1 1.5 2 1.5 3 1-2 1.7-4 1.5-6.5z" fill="#ffe07a"/>';
 const CUP = '<path d="M22 15h20v3h7v4c0 5-3.5 8-8 8.6A11 11 0 0 1 34.5 36v5H41v6H23v-6h6.5v-5a11 11 0 0 1-6.5-5.4C18.5 30 15 27 15 22v-4h7zm0 6.5h-3.5c0 2.5 1.3 4.3 3.5 5.2zm20 0v5.2c2.2-.9 3.5-2.7 3.5-5.2z" fill="#ffd65c"/>';
-const word = (t, y, s) => `<text x="31" y="${y}" text-anchor="middle" font-family="Avenir Next Condensed,Roboto Condensed,Arial Narrow,sans-serif" font-weight="900" font-style="italic" font-size="${s}" fill="#fff">${t}</text>`;
-const gp = (n) => frame('hex', '#0c6fc4', SILVER) + line('M12 23h11M9.5 29h8M12 47h40', 2, '#7fd0ff') + word('GP', 40, 25) + star(5.5, 15) + [0, 1, 2].map((i) => `<circle cx="${25 + i * 7}" cy="52.5" r="2.3" fill="${i < n ? '#ffd65c' : '#0a3f73'}"/>`).join('');
+/** Chữ M vẽ bằng nét, vì Godot không vẽ chữ trong SVG. */
+const gp = (n) => frame('hex', '#0c6fc4', SILVER) + line('M12 23h9M9.5 29h8M12 47h40', 2, '#7fd0ff') + line('M23 41 27 24 32.500 35 40 24 41 41', 4.4) + star(5.5, 15) + [0, 1, 2].map((i) => `<circle cx="${25 + i * 7}" cy="52.5" r="2.3" fill="${i < n ? '#ffd65c' : '#0a3f73'}"/>`).join('');
 
 /** id: [màu nền tối, màu sáng, hình] */
 const E = {

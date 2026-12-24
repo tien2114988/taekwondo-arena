@@ -3,4 +3,6 @@ import { icon } from './icons.js';
 
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 export const btn = (act, label, cls = '') => `<button class="btn ${cls}" data-act="${act}">${label}</button>`;
+/** Trang chữ của game (điều khoản, quyền riêng tư, hỗ trợ), mở ở tab khác. */
+export const doc = (file, label, cls = '') => `<a class="${cls}" href="/${file}.html" target="_blank" rel="noopener">${label}</a>`;
 export const head = (title, extra = '', back = 'main') => `<header><button class="ico" data-act="${back}" aria-label="Quay lại">${icon('back')}</button><h2>${title}</h2>${extra}</header>`;

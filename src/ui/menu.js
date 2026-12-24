@@ -8,7 +8,7 @@ import { settings, setSetting } from '../core/settings.js';
 import { FACES } from '../fighters/looks.js';
 import { SERVER } from '../net/online.js';
 import { LOBBY_SCREENS } from './lobby.js';
-import { btn, head } from './parts.js';
+import { btn, head, doc } from './parts.js';
 import { CAREER_SCREENS } from './career.js';
 import { CUP_SCREENS } from './cup.js';
 import { AWARD_SCREEN } from './award.js';
@@ -53,8 +53,8 @@ export class Menu {
         <p>Hòa điểm thì xét lần lượt: điểm đòn xoay, điểm đá mặt, đá giáp, đấm, số lần trúng. </p>
         <p><b>Bị đếm và knock-out:</b> đòn nào trúng cũng có thể làm ngã, trọng tài dừng giờ và đếm tới 8. Đòn điểm càng cao càng dễ ngã; trúng nhiều cú cùng loại (từ cú thứ 5 với đá giáp, thứ 3 với đá mặt và đòn xoay) và càng về cuối trận càng dễ. Nghỉ giữa hiệp thì hồi một nửa. Bị đếm lần thứ ${RULES.koFrom} trong trận trở đi thì có thể bất tỉnh: thua knock-out luôn.</p>
         <p><b>Thể lực:</b> thanh nhỏ dưới tên. Mỗi cú đá tốn một ít, đòn xoay tốn gấp đôi. Đá nhanh, đá liên hoàn thoải mái; chỉ khi vung loạn xạ liên tục mà không trúng ai thì mới hụt hơi: dưới một phần ba là đá và đi chậm dần, đứng lại thở vài giây là hồi. Đá trúng thì tốn ít hơn.</p>
-        <h3>Giải đấu</h3><p>Mỗi giải có hệ số G, vô địch được G × 10 điểm: ${kbd('G1')} Vietnam Open, SEA Games; ${kbd('G2')} Korea Open; ${kbd('G4')} châu Á, ASIAD; ${kbd('G6')} Grand Prix; ${kbd('G10')} Grand Prix Final; ${kbd('G20')} Olympic. Điểm mùa trước còn một nửa, mùa trước nữa thì hết.</p><p>Vào tứ kết Đại hội toàn quốc thì lên đội tuyển dự SEA Games, châu Á. Vào tứ kết châu Á thì dự ASIAD. Olympic lấy top 5 thế giới, nhất bảng Grand Slam và người qua vòng loại.</p>
-        <p>Top 5 thế giới vào thẳng Olympic, còn lại đánh vòng loại châu lục. Ở Olympic, ai thua người vào chung kết thì được đấu vớt tranh huy chương đồng. Bỏ trận giữa chừng là thua.</p>
+        <h3>Giải đấu</h3><p>Mỗi giải có hệ số G, vô địch được G × 10 điểm: ${kbd('G1')} Cúp Rồng Vàng, Cúp Đông Nam Á; ${kbd('G2')} Cúp Bạch Hổ; ${kbd('G4')} vô địch châu Á, Đại hội châu Á; ${kbd('G6')} Masters; ${kbd('G10')} Masters Final; ${kbd('G20')} Đại hội Thế giới. Điểm mùa trước còn một nửa, mùa trước nữa thì hết.</p><p>Vào tứ kết Đại hội toàn quốc thì lên đội tuyển dự Cúp Đông Nam Á, giải vô địch châu Á. Vào tứ kết châu Á thì dự Đại hội châu Á. Đại hội Thế giới lấy top 5 thế giới, nhất bảng Siêu Cúp và người qua vòng loại.</p>
+        <p>Top 5 thế giới vào thẳng Đại hội Thế giới, còn lại đánh vòng loại châu lục. Ở Đại hội Thế giới, ai thua người vào chung kết thì được đấu vớt tranh huy chương đồng. Bỏ trận giữa chừng là thua.</p>
         <h3>Giải của nhóm bạn</h3><p>Phòng → Tạo giải, gửi mã cho bạn bè: 3–16 người đánh loại trực tiếp, hoặc 3–8 người đánh vòng tròn (thắng 3 điểm, bằng điểm thì xét đối đầu rồi hiệu số hiệp). Ô trên của cặp đấu mặc giáp xanh, ô dưới giáp đỏ.</p><p>Tới lượt mà 3 phút không vào sân, hoặc đối thủ đã sẵn sàng mà bạn để quá 1 phút, thì bị xử thua. Rời giải là thua các trận còn lại.</p>
         <h3>Tên đòn</h3><table>${Object.values(MOVES).map((m) => row(m.label, m.ko)).join('')}</table></div>`, 'page'),
       screen('settings', `${head('Cài đặt')}<div class="panel" data-allow-scroll><div class="opts">
@@ -66,9 +66,9 @@ export class Menu {
         <span>Điều khiển cảm ứng</span>${seg('touchMode', [['buttons', 'Nút'], ['swipe', 'Vuốt']])}
         <span>Cỡ nút</span><div>${range('btnSize', 64, 92, 'px')}</div>
         <span>Độ rõ nút</span><div>${range('btnOpacity', 20, 100, '%')}</div>
-        <span>Rung</span>${seg('vibrate', [[true, 'Bật'], [false, 'Tắt']])}</div></div>`, 'page'),
+        <span>Rung</span>${seg('vibrate', [[true, 'Bật'], [false, 'Tắt']])}</div>${SERVER ? `<h3>Đấu online</h3><div class="links">${btn('blocked', 'Người đã chặn', 'ghost')}${btn('forget', 'Xoá dữ liệu online', 'ghost')}</div>` : ''}<h3>Về game</h3><div class="links">${doc('dieu-khoan', 'Điều khoản', 'btn ghost')}${doc('quyen-rieng-tu', 'Quyền riêng tư', 'btn ghost')}${doc('ho-tro', 'Hỗ trợ', 'btn ghost')}</div></div>`, 'page'),
       screen('pause', `<h2>Tạm dừng</h2><nav>${btn('resume', 'Tiếp tục', 'primary')}${btn('restart', 'Chơi lại')}${btn('quit', 'Về sảnh', 'ghost')}</nav>`),
-      screen('result', `<h2 id="res-title"></h2><p class="note" id="res-reason"></p><div class="final"><b class="chung"></b><span></span><b class="hong"></b></div><p id="res-pts" hidden></p><details data-allow-scroll><summary>Thống kê</summary><div id="res-stats"></div></details><div class="pair">${btn('quit', 'Về sảnh', 'ghost')}${btn('restart', 'Đấu lại', 'gold')}</div>`, 'result'),
+      screen('result', `<h2 id="res-title"></h2><p class="note" id="res-reason"></p><div class="final"><b class="chung"></b><span></span><b class="hong"></b></div><p id="res-pts" hidden></p><details data-allow-scroll><summary>Thống kê</summary><div id="res-stats"></div></details><div class="pair">${btn('quit', 'Về sảnh', 'ghost')}${btn('restart', 'Đấu lại', 'gold')}</div><button class="btn ghost foe" data-act="foe">${icon('flag')} Báo cáo, chặn</button>`, 'result'),
       ...[...LOBBY_SCREENS, ...CUP_SCREENS, AWARD_SCREEN].map((s) => screen(...s)), ...CAREER_SCREENS.map((s) => screen(...s)),
       screen('passed', `<h2>Hoàn thành bài tập</h2><nav>${btn('next', 'Bài tiếp theo', 'primary')}${btn('restart', 'Tập lại')}${btn('quit', 'Về sảnh', 'ghost')}</nav>`),
     ].join(''));
@@ -127,7 +127,7 @@ export class Menu {
 
   passed(i) { this.show('passed'); this.screens.passed.querySelector('[data-act="next"]').hidden = i + 1 >= LESSONS.length; }
 
-  /** @param {{side:string, room:boolean}|{career:boolean, side:string}|null} net trận online: mình là bên nào, có đang trong phòng không; hoặc trận của giải đấu */
+  /** @param {{side:string, room:boolean, foe:string}|{career:boolean, side:string}|null} net trận online: mình là bên nào, có đang trong phòng không, tên đối thủ nếu là người; hoặc trận của giải đấu */
   result(match, net = null) {
     const t = roundsWon(match), g = (s) => match.rounds.reduce((n, x) => n + x.gamjeom[s], 0), r = this.screens.result, st = match.stats;
     this.outcome(match.winner === (net?.side || 'chung'), net);
@@ -155,6 +155,7 @@ export class Menu {
   resultButtons(net) {
     const b = this.screens.result.querySelector('.pair .gold');
     [b.dataset.act, b.textContent] = !net ? ['restart', 'Đấu lại'] : net.career ? ['bracket', 'Nhánh đấu'] : net.room ? ['backroom', net.cup ? 'Về giải' : 'Về phòng'] : ['find', 'Đấu tiếp'];
+    this.screens.result.querySelector('.foe').hidden = !net?.foe;
     this.points(net && !net.room && !net.career ? '…' : '');
   }
   /** Điểm xếp hạng trên màn kết quả. @param {string|{delta:number, pts:number}} r chuỗi: '' = ẩn, '…' = đang chờ máy chủ */

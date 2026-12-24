@@ -4,7 +4,7 @@ import { setWomen } from '../career/names.js';
 import { isWoman } from '../fighters/looks.js';
 
 const KEY = 'tkd-settings';
-const DEFAULTS = { touchMode: 'buttons', btnSize: 72, btnOpacity: 55, music: 70, vibrate: true, quality: 'auto', fps: 120, roundSeconds: 90, lessons: [], name: '', token: '', look: 'chung', unit: '' };
+const DEFAULTS = { touchMode: 'buttons', btnSize: 72, btnOpacity: 55, music: 70, vibrate: true, quality: 'auto', fps: 120, roundSeconds: 90, lessons: [], name: '', token: '', look: 'chung', unit: '', agreed: false };
 
 function load() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
