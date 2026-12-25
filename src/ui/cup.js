@@ -8,6 +8,7 @@ import { sides } from './bracket.js';
 
 const EV = { id: 'cup', name: '' }, STAGE = { 1: tr('Chung kết'), 2: tr('Bán kết'), 4: tr('Tứ kết'), 8: tr('Vòng 1/8') };
 const seg = (act, opts, now, off) => `<div class="seg">${opts.map(([v, l]) => `<button data-act="${act}" data-${act}="${v}" aria-pressed="${v === now}" ${off ? 'disabled' : ''}>${l}</button>`).join('')}</div>`;
+export const gapRule = (now, off) => `<span>${tr('Điểm tuyệt đối')}</span>${seg('gap', [[12, 12], [15, 15], [20, 20], [0, tr('Không')]], now, off)}`;
 export const CUP_SCREENS = [
   ['cup', `${head('<span id="cup-name"></span>', `<span class="code" id="cup-code"></span>${btn('share', tr('Mời bạn'), 'primary')}${btn('men', '')}${btn('exit', tr('Rời giải'), 'ghost')}`)}<div class="cup" id="cup-body"></div><div class="fixture" id="cup-bar"></div>`, 'page ev'],
   ['quitcup', `<h2>${tr('RỜI GIẢI?')}</h2><p class="note">${tr('Các trận còn lại của bạn sẽ bị xử thua')}</p><nav>${btn('friend', tr('Ở lại'), 'primary')}${btn('exitcup', tr('Rời giải'), 'ghost')}</nav>`],
@@ -40,7 +41,7 @@ export function drawCup(room, men) {
   button('men').hidden = !can; button('men').textContent = men ? tr('Xong') : tr('Xoá người');
   if (!cup.run) {
     const boss = host ? me : 0, n = players.length;
-    body.innerHTML = `${crew(room, name, face)}<div class="rule"><span>${tr('Điểm tuyệt đối')}</span>${seg('gap', [[12, 12], [15, 15], [20, 20], [0, tr('Không')]], cup.gap, !host)}</div>`;
+    body.innerHTML = `${crew(room, name, face)}<div class="rule">${gapRule(cup.gap, !host)}</div>`;
     $('bar').innerHTML = `${seg('fmt', [['ko', tr('Loại trực tiếp')], ['league', tr('Vòng tròn')]], cup.fmt, !host)}${seg('secs', [[60, '1:00'], [90, '1:30'], [120, '2:00']], secs, !host)}${host ? `<button class="btn gold" data-act="start" ${n < cup.min ? 'disabled' : ''}>${n < cup.min ? tr('Cần %d người', cup.min) : tr('BỐC THĂM')}</button>` : `<p>${tr('Chờ %s bốc thăm', name(boss))}</p>`}`;
     return;
   }

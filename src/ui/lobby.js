@@ -7,7 +7,7 @@ import { myUnit, shortName } from '../fighters/unit.js';
 import { cleanUnit } from '../../server/rules.js';
 import { icon, badge, LOGO } from './icons.js';
 import { el, btn, head, doc, TITLE } from './parts.js';
-import { drawCup, podium, tickCup, turn } from './cup.js';
+import { drawCup, gapRule, podium, tickCup, turn } from './cup.js';
 
 const html = (tag, cls, h) => { const e = el(tag, cls); e.innerHTML = h; return e; }; // chỉ dùng cho nội dung của game, không cho tên người chơi
 const ERR = { noroom: tr('Không tìm thấy phòng'), full: tr('Phòng đã đủ người'), started: tr('Giải đã bắt đầu'), version: tr('Phòng ở bản khác: web chỉ đấu với web, app với app. Cùng là web thì tải lại trang nhé'), nobody: tr('Không tìm thấy người này nữa'), many: tr('Hôm nay bạn đã gửi quá nhiều'), login: tr('Chưa đăng nhập được'), busy: tr('Rời phòng rồi đăng nhập nhé'), code: tr('Hết hạn, đăng nhập lại nhé'), banned: tr('Tài khoản đã bị khoá'), playing: tr('Người này đang đấu, đợi xong trận nhé'), kicked: tr('Bạn đã bị xoá khỏi giải') };
@@ -25,6 +25,7 @@ export const LOBBY_SCREENS = [
   ['friend', `${head(tr('Chơi với bạn'))}<div class="choice"><button class="big" data-act="room">${icon('friends')}<b>${tr('Đấu tay đôi')}</b></button><button class="big" data-act="newcup">${icon('trophy')}<b>${tr('Tạo giải')}</b></button>
     <div class="big"><input id="on-code" class="code" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="${tr('Mã phòng')}" aria-label="${tr('Mã phòng')}">${btn('join', tr('Vào phòng'), 'primary')}</div></div>`, 'page'],
   ['room', `${head(`${tr('Phòng')} <span class="code" id="on-room"></span>`, btn('exit', tr('Rời phòng'), 'ghost'))}<div class="duel" id="on-players"></div>
+    <div class="rule" id="on-gap"></div>
     <div class="bar2"><div class="seg" id="on-secs">${[[60, '1:00'], [90, '1:30'], [120, '2:00']].map(([v, l]) => `<button data-act="secs" data-secs="${v}">${l}</button>`).join('')}</div>${btn('ready', tr('Sẵn sàng'), 'gold')}</div>`, 'page'],
   ['top', `${head(tr('Bảng xếp hạng'))}<div class="ranks"><div class="podium" id="on-podium"></div><div class="list"><ol id="on-list" data-allow-scroll></ol><div id="on-mine"></div></div></div>`, 'page'],
   ['person', `${head('<span id="on-who"></span>', '', 'unperson')}<div class="person"><div><h3>${tr('Báo cáo')}</h3>${why('name', tr('Tên phản cảm'))}${why('cheat', tr('Gian lận'))}${why('other', tr('Phá trận, lý do khác'))}</div><div><h3>${tr('Không muốn gặp lại')}</h3>${btn('block', tr('Chặn người này'), 'primary')}<p class="note">${tr('Hai bạn sẽ không bị ghép trận và không vào phòng của nhau được.')}</p></div></div>`, 'page'],
@@ -277,7 +278,7 @@ export class Lobby {
   /** Mình đã bấm sẵn sàng chưa. */
   get ready() { const r = this.room; return !!r && (r.cup ? !!turn(r)?.ready : r.players[r.me].ready); }
   drawRoom() {
-    const { code, players, me, secs } = this.room, mine = players[me];
+    const { code, players, me, secs, gap } = this.room, mine = players[me];
     this.$('room').textContent = code;
     const seats = [0, 1].map((i) => {
       const p = players[i], side = i ? 'hong' : 'chung';
@@ -291,6 +292,7 @@ export class Lobby {
     seats.splice(1, 0, el('em', 'vs', 'VS'));
     this.$('players').replaceChildren(...seats);
     for (const b of this.$('secs').children) { b.setAttribute('aria-pressed', +b.dataset.secs === secs); b.disabled = me !== 0; }
+    this.$('gap').innerHTML = gap === undefined ? '' : gapRule(gap, me !== 0); // máy chủ bản cũ chưa có
     const ready = this.menu.screens.room.querySelector('[data-act="ready"]');
     ready.textContent = mine.ready ? tr('Huỷ') : tr('Sẵn sàng');
     ready.disabled = players.length < 2 || players.some((p) => p.away || p.busy);

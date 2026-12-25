@@ -2,7 +2,7 @@
 import { MEDAL as MEDAL_GOLD, add } from '../core/purse.js';
 import { settings } from '../core/settings.js';
 import { lang, tr } from '../core/lang.js';
-import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, strength, LATE, places, award, entrants, lands } from '../career/career.js';
+import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, levelOf, LATE, places, award, entrants, lands } from '../career/career.js';
 import { btn, head, el } from './parts.js';
 import { icon } from './icons.js';
 import { emblem, tint } from './emblems.js';

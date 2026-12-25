@@ -166,15 +166,15 @@ describe('Tập luyện', () => {
   });
   LESSONS.forEach((L, i) => it(`bài ${i + 1} làm được với phản xạ người thường (0,25 giây, né không hoàn hảo)`, () => expect(student(i, 0.2, 0.25)).toEqual([i])));
 
-  it('lặp mãi nhích tới rồi đấm thì thua máy Vừa', () => {
+  it.each([['đấm', 'dam', 'normal'], ['đạp', 'dap', 'hard']])('lặp mãi nhích tới rồi %s thì thua máy', (_, move, level) => {
     let me = 0, foe = 0;
     for (let k = 1; k <= 6; k++) for (const wait of [0.05, 0.12, 0.2]) { // nhịp bấm nào cũng vậy
-      const b = bout(2), ai = new AIController(b.hong, 'normal', seeded(k));
+      const b = bout(2), ai = new AIController(b.hong, level, seeded(k));
       b.chung.auto = true;
       let st = 0, at = 0;
       for (let i = 0; i < 45 / DT && b.m.phase === 'fight'; i++) {
         const t = i * DT, f = b.chung, it = { ...NO_INTENT };
-        if (!st && f.canAct && t >= at) { it.step = f.facing; st = 1; at = t + wait; } else if (st === 1 && t >= at) { it.attack = 'dam'; st = 2; at = t + 0.05; } else if (st === 2 && f.canAct && t >= at) { st = 0; at = t + 0.08; }
+        if (!st && f.canAct && t >= at) { it.step = f.facing; st = 1; at = t + wait; } else if (st === 1 && t >= at) { it.attack = move; st = 2; at = t + 0.05; } else if (st === 2 && f.canAct && t >= at) { st = 0; at = t + 0.08; }
         b.combat.update(DT, { chung: it, hong: ai.update(DT, f) });
       }
       const r = b.m.rounds[0] || b.m.current;

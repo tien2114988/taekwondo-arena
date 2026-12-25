@@ -47,6 +47,7 @@ export class AIController {
     this.handled = -1;    // cú đá đã quyết định cách xử lý
     this.punished = -1;   // cú hụt đã phản
     this.wiseTo = 0;      // còn nhớ là họ đang lặp bài tới lúc này
+    this.stopIt = false;  // đòn họ lặp có đạp, chẻ chặn được không
     this.tasted = null;   // lần nếm lại đòn cũ đã xét (me.known lúc đó)
     this.guarded = 0;     // lần đỡ gần nhất đã xét đá trả (theo guardAt)
     this.stopped = 0;     // lần gần nhất đòn của mình bị đỡ (theo guardAt của họ)
@@ -100,6 +101,7 @@ export class AIController {
         const r = this.rng(), bare = me.clock + contact - now < me.guardAt; // vừa đỡ xong, cú tới này tay chưa kịp về
         if (s.far && r < c.dodge + c.block && this.chance(c.read)) this.escape(it, contact - now, spent, dir); // đòn xa: áp vào hoặc lùi hẳn 2 nhịp
         else if (bare && this.chance(c.read)) { if (me.roomBehind > 1.15 && !spent) this.stepAt = Math.max(now + 0.001, contact - 0.2); else it.step = dir; } // lùi ra, hết chỗ thì áp vào
+        else if (now < this.wiseTo && !this.stopIt && !s.far && this.chance(c.read)) this.blockTo = contact + 0.28; // đang chờ đúng cú này
         else if (r < c.dodge && me.roomBehind > 1.15 && !spent) this.stepAt = Math.max(now + 0.001, contact - 0.16 + this.rand(-c.sloppy, 0.06));
         else if (r < c.dodge + c.block || r < c.dodge) this.blockTo = contact + 0.28;
       }
@@ -114,7 +116,9 @@ export class AIController {
       this.tasted = me.known;
       if (this.chance(c.read)) {
         this.wiseTo = now + CFG.read.time;
-        if (gap < 1.6 && this.chance(0.5)) return this.attack(it, this.pick([['dap', 2], ['che_truoc', 2 * c.head]]), now);
+        const [id] = Object.entries(me.known).reduce((a, b) => (b[1] > a[1] ? b : a));
+        this.stopIt = /^(dam|nhanh|ap)/.test(id); // đạp, chẻ chỉ chặn được đấm và đá ngắn; họ lặp đạp, chẻ, tuýt thì đỡ rồi trả
+        if (this.stopIt && gap < 1.6 && this.chance(0.5)) return this.attack(it, this.pick([['dap', 2], ['che_truoc', 2 * c.head]]), now);
         this.blockTo = now + 0.7;
       }
     }
@@ -122,7 +126,7 @@ export class AIController {
     if (s?.rush && me.canAct && gap < 2.3 && this.rushAt < now - 0.6) {
       this.rushAt = now;
       const wise = now < this.wiseTo; // đang biết họ lặp bài: không đạp thì cũng thủ sẵn
-      if (this.chance(c.read * (wise ? 0.85 : 0.7))) return this.attack(it, this.pick(gap > 1.3 ? [['nhanh', 1], ['dap', 1], ['nhanh_mat', c.head]] : [['dap', 2], ['che_truoc', c.head]]), now);
+      if ((!wise || this.stopIt) && this.chance(c.read * (wise ? 0.85 : 0.7))) return this.attack(it, this.pick(gap > 1.3 ? [['nhanh', 1], ['dap', 1], ['nhanh_mat', c.head]] : [['dap', 2], ['che_truoc', c.head]]), now);
       if (wise) this.blockTo = now + 0.6;
     }
 
@@ -137,7 +141,7 @@ export class AIController {
     // vừa đỡ được, họ đang thu chân: đá trả
     if (s && s.phase === 'recovery' && me.guardAt !== this.guarded && me.guardAt > me.clock && me.canAct) {
       this.guarded = me.guardAt;
-      const id = this.chance(me.read ? c.read : c.punish) && this.chooseCounter(gap);
+      const id = this.chance(me.read ? (1 + c.read) / 2 : c.punish) && this.chooseCounter(gap, me.read);
       if (id) { this.blockTo = 0; return this.attack(it, id, now); }
     }
     if (now < this.blockTo) { it.block = true; return it; }
@@ -254,10 +258,10 @@ export class AIController {
     return L.length ? this.pick(L) : null;
   }
 
-  /** Đối thủ vừa đá hụt, còn đang trôi tới: đòn nào chạm nhanh mà vừa tầm. */
-  chooseCounter(gap) {
-    const c = this.cfg, L = this.inReach(gap, [['nhanh', 2], ['tat', 2], ['dap', 0.6], ['dap_sau', 0.6], ['nhanh_mat', 3 * c.head], ['tat_mat', 2 * c.head], ['tuyt', 2 * c.spin], ['tuyt+', 1.5 * c.spin], ['lai', c.spin]], 0.05);
-    if (gap < 1.2) L.push(['dam', 0.6]);
+  /** Đối thủ vừa đá hụt, còn đang trôi tới: đòn nào chạm nhanh mà vừa tầm. `quick`: biết trước họ ra gì nên chỉ chọn cú nhanh nhất. */
+  chooseCounter(gap, quick) {
+    const c = this.cfg, L = this.inReach(gap, quick ? [['ap', 4], ['nhanh', 2], ['tat', 2], ['nhanh_mat', 3 * c.head], ['tat_mat', 2 * c.head], ['nhanh+', 1]] : [['nhanh', 2], ['tat', 2], ['dap', 0.6], ['dap_sau', 0.6], ['nhanh_mat', 3 * c.head], ['tat_mat', 2 * c.head], ['tuyt', 2 * c.spin], ['tuyt+', 1.5 * c.spin], ['lai', c.spin]], 0.05);
+    if (gap < 1.2 && !(quick && L.length)) L.push(['dam', 0.6]);
     return L.length ? this.pick(L) : null;
   }
 }

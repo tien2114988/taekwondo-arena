@@ -173,6 +173,8 @@ Máy chỉ thấy đòn của bạn sau một khoảng trễ (`react`), không �
 | Chờ bạn đứng yên mới đá (`aim`) | 0% | 30% | 50% | 95% | 100% |
 | Nghỉ giữa hai lần ra đòn (giây) | 1,6–2,85 | 0,95–1,9 | 0,7–1,6 | 0,52–1,15 | 0,32–0,8 |
 
+Thấy đối thủ lặp một đòn thì máy đổi cách đánh theo đòn đó (`stopIt`): đấm và đá chân trước thì đạp, chẻ chặn lại; đạp, chẻ, tuýt, đòn chân sau thì đứng đỡ rồi trả bằng cú nhanh nhất vừa tầm.
+
 "Vô địch" chỉ gặp ở các giải lớn nhất và ở máy đấu thay trong online trên 2000 điểm, không chọn được trong Đấu máy.
 
 Trong Giải đấu, mức máy = sức của đối thủ + `up` của giải (`levelOf` trong `src/career/career.js`): Vô địch châu lục +100, Đại hội châu lục +150, Masters và vòng loại Thế giới +200, Masters Final +300, Siêu Cúp +350, Đại hội Thế giới +400. Điểm mức máy: 800 Dễ, 1150 Vừa, 1600 Khó, 2000 Đỉnh cao, 2400 Vô địch.
@@ -190,7 +192,7 @@ Theo thể thức thắng 2 trong 3 hiệp của luật WT 06/2026; thông số 
 | Tình huống | Xử lý |
 |---|---|
 | Điểm | Đấm bụng 1, đá bụng 2, đá mặt 3, đòn xoay vào bụng (tuýt, 360) 4, vào mặt (lái, 360) 6. Về 0 khi sang hiệp mới |
-| Chênh 15 điểm | Dừng hiệp, người dẫn thắng hiệp. Từ bán kết trở lên (cả trận tranh huy chương đồng) thì bỏ luật này, đấu hết giờ. Giải của nhóm bạn: chủ giải chọn 12, 15, 20 điểm hoặc không dùng, áp cho mọi vòng |
+| Chênh 15 điểm | Dừng hiệp, người dẫn thắng hiệp. Từ bán kết trở lên (cả trận tranh huy chương đồng) thì bỏ luật này, đấu hết giờ. Phòng riêng và giải của nhóm bạn: chủ phòng chọn 12, 15, 20 điểm hoặc không dùng (giải thì áp cho mọi vòng) |
 | Gam-jeom | Đối thủ +1; ra vạch, ngã, né tránh trong 10 giây cuối thì +2. Đủ 5 lần trong hiệp thì thua hiệp |
 | Trình tự phạt | "Kal-yeo" → dừng giờ (`kalyeoTime` 0,7 giây) → trọng tài chỉ người phạm lỗi, bảng điểm mới đổi (`signalTime` 2,1 giây) → đi bộ về chỗ → "Kye-sok" |
 | Ra vạch | Chân chạm ra ngoài hình bát giác (cạnh cách tâm 4 m), kể cả khi bị đá văng ra |

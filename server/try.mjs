@@ -67,9 +67,10 @@ const tests = {
     const a = await new P('Giang').open('v4'), b = await new P('Hà').open('v4'), c = await new P('Khoa').open('v4'); a.say({ t: 'room' }); const { code } = await a.get('room');
     b.say({ t: 'join', code: code.toLowerCase() }); await a.get('room', (r) => r.players.length === 2);
     c.say({ t: 'join', code }); assert.equal((await c.get('error')).code, 'full'); c.say({ t: 'join', code: 'ZZZZZ' }); assert.equal((await c.get('error')).code, 'noroom');
-    b.say({ t: 'secs', secs: 120 }); a.say({ t: 'secs', secs: 90 }); await b.get('room', (r) => r.secs === 90);
+    b.say({ t: 'secs', secs: 120 }); a.say({ t: 'secs', secs: 90 }); await b.get('room', (r) => r.secs === 90 && r.gap === 15);
+    b.say({ t: 'gap', gap: 20 }); a.say({ t: 'gap', gap: 7 }); a.say({ t: 'gap', gap: 0 }); assert.equal((await b.get('room', (r) => r.gap !== 15)).gap, 0, 'chỉ chủ phòng chỉnh, đúng mức cho phép'); a.ws.close(); await b.get('room', (r) => r.players.some((p) => p.away)); await a.open('v4'); await b.get('room', (r) => r.gap === 0 && r.players.every((p) => !p.away));
     a.say({ t: 'ready', on: true }); await b.get('room', (r) => r.players[0].ready); b.say({ t: 'ready', on: true });
-    const m = await a.get('match'); assert.deepEqual([m.secs, m.ranked, m.bot], [90, false, false]); await b.get('match');
+    const m = await a.get('match'); assert.deepEqual([m.secs, m.gap, m.ranked, m.bot], [90, 0, false, false]); await b.get('match');
     b.say({ t: 'result', match: m.id, win: false }); const r = await a.get('rated'); assert.deepEqual([r.win, r.delta, r.room], [true, 0, true]);
     await a.get('room', (x) => x.players[0].wins === 1 && !x.players[0].busy); a.say({ t: 'exit' }); const left = await b.get('room', (x) => x.players.length === 1); assert.equal(left.players[0].name, 'Hà'); b.say({ t: 'secs', secs: 60 }); await b.get('room', (x) => x.secs === 60);
   },
