@@ -52,7 +52,7 @@ Luật chọn đòn ở `moveFor()`. Nút sáng viền xanh khi đối thủ đa
 | Tạt mặt khi áp sát | Geunjeop eolgul chagi | 3 | 0,25 | 0,08 | 0,27 | 0,47 | 0,75–0,98 | – |
 | Chẻ chân trước | Ap-bal naeryo chagi | 3 | 0,28 | 0,09 | 0,29 | 0,49 | 0,85–1,50 | – |
 | Chẻ chân sau | Naeryo chagi | 3 | 0,32 | 0,09 | 0,33 | 0,63 | 1,35–2,00 | đuổi theo |
-| Đạp bụng chân trước | Ap-bal mireo chagi | 2 | 0,205 | 0,08 | 0,245 | 0,445 | 1,05–1,60 | chặn áp sát |
+| Đạp bụng chân trước | Ap-bal mireo chagi | 2 | 0,205 | 0,08 | 0,245 | 0,445 | 0,80–1,60 | chặn áp sát |
 | Đạp bụng chân sau | Mireo chagi | 2 | 0,26 | 0,08 | 0,29 | 0,59 | 1,40–2,10 | đuổi theo |
 | Tuýt (xoay vào bụng) | Dwi chagi | 4 | 0,33 | 0,08 | 0,33 | 0,53 | 1,05–1,65 | – |
 | Tuýt (xoay vào bụng, giữ TỚI) | Dwi chagi | 4 | 0,33 | 0,08 | 0,33 | 0,63 | 1,45–2,15 | đuổi theo |
@@ -80,7 +80,7 @@ Vòng khắc chế (bài thử "khoảng cách" trong `tests/combat.test.js`):
 
 - Mặt: chạm bất kỳ chỗ nào của bàn chân vào đầu là có điểm, trừ khi đứng dính sát (tâm bàn chân cách trục người dưới 0,15 m).
 - Thân: cả bàn chân phải nằm trên giáp, tức tâm bàn chân cách trục người 0,21–0,30 m và lệch ngang không quá 0,12 m. Xa quá thì "SƯỢT", gần quá thì "DƯ CHÂN", cả hai đều 0 điểm. Dư chân (`jam()`): người bị đá không khựng, người đá hở như đá hụt; riêng khi hai người cùng đá thì tính như "SƯỢT". Lưng là giáp nên tính như trước ngực.
-- Đứng dính sát (0,75 m) thì chân chưa duỗi: chỉ đấm và tạt mặt còn ăn điểm, muốn đá thì phải đẩy ra trước.
+- Đứng dính sát (0,75 m) thì chân chưa duỗi: chỉ đấm, tạt mặt và đạp chân trước (tự bật lùi lấy chỗ) còn ăn điểm, muốn đá khác thì phải đẩy ra trước.
 
 "Hồi khi hụt" chính là cửa sổ phản đòn: đòn trả phải **chạm** trong lúc đó mới tính là PHẢN ĐÒN.
 Ví dụ đối thủ đá vòng cầu chân sau hụt (0,57), bạn đá chân trước lại mất 0,195 → còn 0,375 giây để bấm; né hoàn hảo thì còn 0,525.
@@ -121,10 +121,17 @@ Trong bài tập, đối thủ ra đòn chậm hơn (×1,75) và hồi đòn lâ
 - Không trượt thì cả hai cùng có điểm.
 - Trúng đòn đúng lúc vừa đá hụt thì choáng thêm 0,1 giây (`stun`).
 - Đá bị đỡ thì hồi đòn lâu thêm 0,15 giây (`blockExtra`), người đỡ trả đòn được.
-- Bắt bài (`read`): đối thủ vừa nếm đòn nào (trúng hay đỡ) trong 2,5 giây mà ra lại đúng đòn đó thì khi bị đỡ hở thêm 0,15 giây nữa, tức 0,3. Để không ai lặp mãi một kiểu nhích tới rồi đá trước hoặc đấm.
+- Bắt bài (`read`): đối thủ vừa nếm đòn nào (trúng hay đỡ) trong 2,5 giây mà ra lại đúng đòn đó thì khi bị đỡ hở thêm 0,15 giây nữa, tức 0,3, và tay người đỡ về ngay sau 0,3 giây (`gap`, thường là 0,8) nên cú lặp sau nữa cũng đỡ được. Cú nối liên hoàn không tính là lặp.
 - Đấm trúng chỉ làm khựng 0,2 giây, đá thì 0,28 (thân) và 0,395 (mặt).
 
-Vòng khắc chế theo khoảng cách: xem mục Khoảng cách.
+Vòng khắc chế theo khoảng cách: xem mục Khoảng cách. Theo đòn:
+
+| Gặp | Thì |
+|---|---|
+| Nhích tới rồi đấm | Đạp hoặc chẻ tại chỗ: đấm vào chân đang đạp, đang chẻ thì 0 điểm, trúng chân là cú đấm bị chặn đứng, đạp còn hất ra xa (`push.dap`). Hoặc đứng yên đỡ rồi đá trả |
+| Nhích tới rồi đá trước, đạp, chẻ, tuýt | Đỡ rồi trả, hoặc lùi 1 nhịp rồi đá |
+| Đứng thủ chờ đỡ | Đá liên hoàn |
+| Đạp liên tục | Đỡ rồi trả, lùi rồi trả |
 
 ## Hai người cùng đá
 

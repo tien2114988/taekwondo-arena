@@ -46,6 +46,8 @@ export class AIController {
     this.seen = [];
     this.handled = -1;    // cú đá đã quyết định cách xử lý
     this.punished = -1;   // cú hụt đã phản
+    this.wiseTo = 0;      // còn nhớ là họ đang lặp bài tới lúc này
+    this.tasted = null;   // lần nếm lại đòn cũ đã xét (me.known lúc đó)
     this.guarded = 0;     // lần đỡ gần nhất đã xét đá trả (theo guardAt)
     this.stopped = 0;     // lần gần nhất đòn của mình bị đỡ (theo guardAt của họ)
     this.stepAt = 0;
@@ -107,10 +109,21 @@ export class AIController {
       this.stepAt = 0;
       if (!spent) { this.nextThink = now + 0.35; it.step = -dir; return it; }
     }
-    // đối thủ đang lao vào từ xa: đá chân trước chặn lại
-    if (s?.rush && me.canAct && gap > 1.2 && gap < 2.3 && this.rushAt < now - 0.6) {
+    // vừa nếm lại đúng một đòn: họ đang lặp bài. Thủ sẵn chờ cú sau, hoặc đạp, chẻ ngay lúc họ nhích vào
+    if (me.read && me.known !== this.tasted && me.canAct) {
+      this.tasted = me.known;
+      if (this.chance(c.read)) {
+        this.wiseTo = now + CFG.read.time;
+        if (gap < 1.6 && this.chance(0.5)) return this.attack(it, this.pick([['dap', 2], ['che_truoc', 2 * c.head]]), now);
+        this.blockTo = now + 0.7;
+      }
+    }
+    // đối thủ đang lao vào: đá chân trước chặn lại, họ đã tới gần thì chỉ còn đạp hoặc chẻ là kịp
+    if (s?.rush && me.canAct && gap < 2.3 && this.rushAt < now - 0.6) {
       this.rushAt = now;
-      if (this.chance(c.read * 0.7)) return this.attack(it, this.pick([['nhanh', 1], ['dap', 1], ['nhanh_mat', c.head]]), now);
+      const wise = now < this.wiseTo; // đang biết họ lặp bài: không đạp thì cũng thủ sẵn
+      if (this.chance(c.read * (wise ? 0.85 : 0.7))) return this.attack(it, this.pick(gap > 1.3 ? [['nhanh', 1], ['dap', 1], ['nhanh_mat', c.head]] : [['dap', 2], ['che_truoc', c.head]]), now);
+      if (wise) this.blockTo = now + 0.6;
     }
 
     // --- 2. thấy đối thủ đá hụt → phản đòn ---
@@ -124,7 +137,7 @@ export class AIController {
     // vừa đỡ được, họ đang thu chân: đá trả
     if (s && s.phase === 'recovery' && me.guardAt !== this.guarded && me.guardAt > me.clock && me.canAct) {
       this.guarded = me.guardAt;
-      const id = this.chance(c.punish) && this.chooseCounter(gap);
+      const id = this.chance(me.read ? c.read : c.punish) && this.chooseCounter(gap);
       if (id) { this.blockTo = 0; return this.attack(it, id, now); }
     }
     if (now < this.blockTo) { it.block = true; return it; }

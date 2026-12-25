@@ -386,4 +386,19 @@ describe('thể lực và bước chân', () => {
     }
     for (const id of ['nhanh', 'nhanh_mat', 'dap', 'tat']) { const b = bout(1.6).run(0.12, { axis: 1 }).run(1, { attack: id }); expect(b.count('hit', 'chung'), id).toBe(1); }
   });
+
+  it('khắc chế: đấm vào chân đang đạp thì không có điểm, còn cú đạp chặn đứng cú đấm và ăn điểm', () => {
+    const b = bout(0.95);
+    b.run(0.05, {}, { attack: 'dap' }).run(0.5, { attack: 'dam' });
+    expect(b.m.current.scores).toEqual({ chung: 0, hong: 2 });
+    expect(b.chung.gapTo(b.hong)).toBeGreaterThan(1.5); // bị hất ra xa
+  });
+
+  it('khắc chế: đứng thủ mà gặp một đòn lặp mãi thì cùng lắm lọt một cú, từ đó cú nào cũng đỡ được', () => {
+    const b = bout(0.95);
+    b.run(0.7, { attack: 'dam' }, { block: true });
+    for (let i = 0; i < 5; i++) { b.chung.x = b.hong.x - 0.95; b.run(0.7, { attack: 'dam' }, { block: true }); }
+    expect(b.m.current.scores.chung).toBe(1);
+    expect(b.m.stats.hong.blocked).toBe(5);
+  });
 });

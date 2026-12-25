@@ -309,8 +309,9 @@ export class FighterCore {
         this.glide = Math.max(this.glide, (this.lunge - base) / CFG.chase.speed);
       }
     }
-    // chân trước duỗi gần hết mà đối thủ đang lao vào thì họ tự chạy vào chân
-    if (m.stop && !this.combo && this.t < this.startup && this.t > this.startup * CFG.meet && opp.state === 'step' && !opp.stepBack && foot <= (m.zone === 'head' ? CFG.strikeR + CFG.hurt.head.r : CFG.full.far)) {
+    // chân trước duỗi gần hết mà đối thủ đang lao vào (nhảy bước hoặc đấm) thì họ tự chạy vào chân; đạp mà họ đã vào sát thì bật lùi lấy chỗ đã
+    const rushing = (opp.state === 'step' && !opp.stepBack) || (opp.phase === 'startup' && opp.move.kind === 'punch');
+    if (m.stop && !this.combo && this.t < this.startup && this.t > this.startup * CFG.meet && rushing && (m.id !== 'dap' || foot >= CFG.full.near) && foot <= (m.zone === 'head' ? CFG.strikeR + CFG.hurt.head.r : CFG.full.far)) {
       this.glide += this.t - this.startup;
       this.lunge = this.moved;
     }
@@ -361,10 +362,10 @@ export class FighterCore {
       this.to('hit');
       return 'shoved';
     }
-    this.read = this.clock - (this.known[move.id] ?? -9) < CFG.read.time;
+    this.read = !from.combo && this.clock - (this.known[move.id] ?? -9) < CFG.read.time;
     this.known = { ...this.known, [move.id]: this.clock };
     if (this.state === 'block' && this.clock >= this.guardAt) {
-      this.guardAt = this.clock + CFG.guardGap;
+      this.guardAt = this.clock + (this.read ? CFG.read.gap : CFG.guardGap);
       this.buffered = null;
       this.push = CFG.push.block;
       this.invuln = CFG.stun.block;
@@ -376,8 +377,9 @@ export class FighterCore {
     this.hits++;
     this.hurtZone = move.zone;
     this.invuln = CFG.invuln;
-    if (kicking && !falls && !knock && !dap) { this.push = CFG.push.trade; return 'trade'; }
-    this.push = CFG.push[move.zone];
+    const outreached = kicking && this.move.kind === 'punch' && move.kind === 'kick'; // chân dài hơn tay: đang đấm mà ăn đá thì cú đấm bị chặn đứng
+    if (kicking && !falls && !knock && !dap && !outreached) { this.push = CFG.push.trade; return 'trade'; }
+    this.push = CFG.push[dap ? 'dap' : move.zone];
     this.buffered = null;
     this.queued = null;
     this.move = null;

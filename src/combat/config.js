@@ -35,7 +35,8 @@ export const CFG = {
   // Khởi động nhân với số của từng đòn. Tuýt / lái thì người đã xoay nghiêng, đầu ngả ra xa nên cú đang tới có thể trượt (`slip`), không trượt thì hai bên cùng có điểm
   counter: { ready: 0.33, tuyt: 0.95, lai: 1.1, dap: 0.6, dap_sau: 0.6, slip: { body: 0.1, head: 0.5 }, stun: 0.1 }, // stun: trúng đòn đúng lúc vừa đá hụt thì choáng thêm bấy nhiêu giây
   blockExtra: 0.15,       // đá bị đỡ thì hồi đòn lâu thêm → người đỡ trả đòn được
-  read: { time: 2.5, extra: 0.15 }, // bắt bài: ra lại đúng đòn mà đối thủ vừa nếm trong `time` giây, họ đỡ được thì mình hở lâu thêm `extra` nữa
+  // Bắt bài: ra lại đúng đòn mà đối thủ vừa nếm trong `time` giây (không tính cú nối liên hoàn). Họ đỡ được thì mình hở lâu thêm `extra`, còn tay họ về ngay sau `gap` nên cú lặp sau nữa cũng đỡ được
+  read: { time: 2.5, extra: 0.15, gap: 0.3 },
 
   // --- đòn ---
   commit: 0.5,            // sau phần này của pha khởi động, đòn hết đuổi theo mục tiêu
@@ -62,7 +63,7 @@ export const CFG = {
 
   // --- trúng đòn ---
   stun: { punch: 0.2, body: 0.28, head: 0.395, block: 0.17, shove: 0.285 },
-  push: { body: 0.6, head: 0.7, block: 0.3, trade: 0.14, shove: 0.85, graze: 0.4 }, // trade: trúng đòn khi chính mình cũng đang đá; graze: cú sượt thì đẩy lùi ít hơn
+  push: { body: 0.6, head: 0.7, block: 0.3, trade: 0.14, shove: 0.85, dap: 0.9, graze: 0.4 }, // dap: đạp thì hất ra xa; trade: trúng đòn khi chính mình cũng đang đá; graze: cú sượt thì đẩy lùi ít hơn
   invuln: 0.205,
   downTime: 1.6,
   getupTime: 1.2,
@@ -126,7 +127,7 @@ export const MOVES = {
   ap_mat:    kick({ zone: 'head', startup: 0.25, active: 0.08, recovery: 0.27, ext: 0.62, y: 1.62, near: 0.75, far: 0.98, label: 'Tạt mặt khi áp sát', ko: 'Geunjeop eolgul chagi' }),
   che_truoc: kick({ leg: 'front', zone: 'head', startup: 0.28, active: 0.09, recovery: 0.29, ext: 0.8, y: 1.62, near: 0.85, far: 1.5, label: 'Chẻ chân trước', ko: 'Ap-bal naeryo chagi' }),
   che_sau:   kick({ zone: 'head', startup: 0.32, active: 0.09, recovery: 0.33, ext: 0.82, y: 1.62, near: 1.35, far: 2.0, chase: true, label: 'Chẻ chân sau', ko: 'Naeryo chagi' }),
-  dap:       kick({ leg: 'front', startup: 0.205, active: 0.08, recovery: 0.245, ext: 1.08, y: 1.22, near: 1.05, far: 1.6, stop: true, label: 'Đạp bụng chân trước', ko: 'Ap-bal mireo chagi' }),
+  dap:       kick({ leg: 'front', startup: 0.205, active: 0.08, recovery: 0.245, ext: 1.08, y: 1.22, near: 0.8, far: 1.6, stop: true, label: 'Đạp bụng chân trước', ko: 'Ap-bal mireo chagi' }),
   dap_sau:   kick({ startup: 0.26, active: 0.08, recovery: 0.29, ext: 1.08, y: 1.22, near: 1.4, far: 2.1, chase: true, label: 'Đạp bụng chân sau', ko: 'Mireo chagi' }),
   tuyt:      kick({ spin: true, startup: 0.33, active: 0.08, recovery: 0.33, ext: 1.06, y: 1.22, near: 1.05, far: 1.65, long: { near: 1.45, far: 2.15 }, label: 'Tuýt (xoay vào bụng)', ko: 'Dwi chagi' }),
   lai:       kick({ spin: true, zone: 'head', startup: 0.375, active: 0.08, recovery: 0.365, ext: 0.94, y: 1.64, near: 0.95, far: 1.6, long: { near: 1.4, far: 2.1 }, label: 'Lái (xoay vào mặt)', ko: 'Dwi huryeo chagi' }),

@@ -229,13 +229,15 @@ export class Combat {
   off(att, def, foot) {
     const dx = def.x - foot.x, dz = def.z - foot.z, deep = dx * att.fx + dz * att.fz, f = CFG.full;
     if (att.move.zone === 'head') return deep < f.head ? 'near' : null;
-    if (deep < f.near) return att.move.kind === 'punch' ? null : 'near';
+    const ranIn = att.move.id === 'dap' && (def.move?.kind === 'punch' || (def.state === 'step' && !def.stepBack)); // họ tự lao vào chân đang đạp: co gối vẫn đạp trọn
+    if (deep < f.near) return att.move.kind === 'punch' || ranIn ? null : 'near';
     return deep > f.far || Math.abs(dx * att.fz - dz * att.fx) > f.side ? 'graze' : null;
   }
 
   land(att, def, hit) {
     const m = this.match, move = hit.move, fx = this.fx;
     if (!hit.off && move.kind !== 'push' && def.counter && def.move?.spin && def.phase !== 'recovery' && this.rng() < CFG.counter.slip[move.zone]) hit.off = 'graze';
+    if (!hit.off && move.kind === 'punch' && def.state === 'attack' && def.phase !== 'recovery' && /^(dap|che)/.test(def.move.id)) hit.off = 'graze'; // đấm vào chân đang đạp, đang chẻ: không tới người
     const graze = !!hit.off;
     att.struck = true;
     if (hit.off === 'near' && move.kind === 'kick' && (def.canAct || def.state === 'step')) return this.jam(att, def, hit);
