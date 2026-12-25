@@ -6,7 +6,7 @@
  *
  * state: idle | step | attack | block | hit | down | getup | win | lose | act (dáng nghi thức, xem `act`)
  */
-import { CFG, MOVES, RULES, moveFor, reachOf } from '../combat/config.js';
+import { CFG, MOVES, RULES, lungeOf, moveFor, reachOf, spanOf } from '../combat/config.js';
 import { roomTo, outBy, len } from '../combat/geometry.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -57,6 +57,10 @@ export class FighterCore {
     this.bufT = 0;
     this.extraRec = 0;
     this.moved = this.lunge = 0; // đã lướt tới bao xa / định lướt bao xa
+    this.lo = this.hi = 0;       // lướt ít nhất / nhiều nhất của đòn này (lungeOf)
+    this.want0 = 0;              // lúc bấm thì cần lướt bao xa mới tới
+    this.far = false;            // đòn này là tầm xa: đuổi theo người lùi, hụt thì hở lâu
+    this.glide = 0;              // đuổi theo nên chân tới muộn thêm bao lâu (giây); âm = đối thủ lao vào nên chạm sớm
     this.stepBack = this.scoredSpin = false;
     this.stepDist = this.stepTime = this.stepped = 0;
     this.countedNo = 0;
@@ -65,7 +69,7 @@ export class FighterCore {
     this.stun = 0;
     this.push = 0;        // còn bị đẩy bao nhiêu mét, theo hướng (px, pz)
     this.stepDir = 0;
-    this.lastBackStep = { t: -99, x, z };
+    this.lastBackStep = this.prevBackStep = { t: -99, x, z }; // hai nhịp lùi gần nhất, để xét có né được cú vừa hụt không
     this.hurtZone = null;
     this.clock = 0;
     this.hits = 0;
@@ -84,7 +88,7 @@ export class FighterCore {
     if (this.t < this.startup) return 'startup';
     return this.t < this.startup + m.active ? 'active' : 'recovery';
   }
-  get startup() { return this.move ? this.move.startup * this.tempo * this.slow(CFG.tired.startup) * (this.counter ? CFG.counter[this.move.id] : 1) : 0; }
+  get startup() { return this.move ? this.move.startup * this.tempo * this.slow(CFG.tired.startup) * (this.counter ? CFG.counter[this.move.id] : 1) + this.glide : 0; }
   get recovery() { return this.move.recovery * this.slow(CFG.tired.recovery) + this.extraRec + (this.presses > 1 ? CFG.mash : 0); }
   /** Mệt tới đâu: 0 = còn khoẻ, 1 = cạn sạch. Lúc đang ra đòn thì thể lực không đổi nên nhịp đòn cũng không đổi. */
   get weary() { return Math.max(0, 1 - this.gas / CFG.tired.from); }
@@ -149,7 +153,7 @@ export class FighterCore {
         else this.start(id, 0, opp);
       }
       else if (this.state === 'attack' && this.canChain(this.resolve(b, opp, true))) { this.queued = this.resolve(b, opp, true); this.buffered = null; }
-    } else if (this.canAct) {
+    } else if (this.canAct || (this.stepBack && b.step === this.stepDir && this.state === 'step' && this.t >= this.stepTime * CFG.stepAgain)) {
       const gap = this.auto && b.step === this.facing && opp ? this.gapTo(opp) : 9;
       if (gap >= CFG.clinch) { this.buffered = null; this.startStep(b.step, gap - CFG.dash.dist < CFG.holdGap ? gap - CFG.minGap : 0); } // kéo TỚI: nhảy bước, gần rồi thì vào sát hẳn
       else if (this.canPush(opp)) { this.buffered = null; this.start('day', 0, opp); } // đã sát, kéo thêm lần nữa: đẩy ra để có chỗ đá
@@ -163,6 +167,7 @@ export class FighterCore {
   }
 
   start(id, combo, opp) {
+    const link = combo && MOVES[id].kind === 'kick' && this.move?.kind === 'kick' ? (this.struck ? CFG.link : CFG.linkMiss) : null;
     this.move = MOVES[id];
     this.attackNo++;
     this.spend(this.cost = CFG.gas[this.move.kind !== 'kick' ? this.move.kind : this.move.spin ? 'spin' : this.move.zone === 'head' ? 'head' : 'kick']);
@@ -173,20 +178,28 @@ export class FighterCore {
     this.presses = 0;
     this.checkedDodge = false;
     this.extraRec = 0;
-    this.moved = 0;
-    this.lunge = 0;
+    this.moved = this.lunge = this.glide = 0;
+    const m = this.move, fwd = this.axis === this.facing, span = link || spanOf(m, fwd);
+    [this.lo, this.hi] = lungeOf(m, span);
+    this.far = !combo && (!!m.chase || (fwd && !!m.long));
+    this.glide = link?.late || 0;
+    this.want0 = opp ? this.wants(opp) : 0;
     this.to('attack');
   }
 
+  /** Phải lướt bao xa thì bàn chân nằm gọn trên người đối thủ. */
+  wants(opp) { return this.gapTo(opp) + this.moved - Math.max(CFG.minGap, reachOf(this.move) - CFG.overshoot); }
+
   startStep(dir, dist = 0) {
     const back = dir !== this.facing;
-    const s = back ? CFG.backStep : CFG.dash;
+    const s = back ? CFG.backStep : CFG.dash, left = back && this.state === 'step' ? this.stepDist - this.stepped : 0; // nối nhịp: phần chưa đi của nhịp trước dồn sang
     this.stepDir = dir;
     this.stepBack = back;
-    this.stepDist = dist || (back ? -s.dist : s.dist);
+    this.stepDist = (dist || (back ? -s.dist : s.dist)) + left;
     this.stepTime = Math.max(s.time, dist / CFG.closeSpeed);
     this.stepped = 0;
     this.spend(CFG.gas.step);
+    if (back) this.prevBackStep = this.lastBackStep;
     if (back) this.lastBackStep = { t: this.clock, x: this.x, z: this.z };
     this.to('step');
   }
@@ -269,15 +282,24 @@ export class FighterCore {
   }
 
   updateAttack(dt, opp) {
-    const m = this.move, st = this.startup;
-    if (this.t < st || this.t - dt < st) {
-      // lướt tới, bám mục tiêu cho tới lúc "commit" → lùi sớm quá sẽ bị đuổi kịp
-      // sau đó đối thủ còn di chuyển thì bàn chân lệch chỗ; chỉ người đang choáng mới bị bám tới cùng
-      if (this.t <= st * CFG.commit || opp.state === 'hit') {
-        const want = this.gapTo(opp) + this.moved - Math.max(CFG.minGap, reachOf(m) - CFG.overshoot);
-        this.lunge = clamp(want, m.leg === 'hand' ? 0 : -Math.min(CFG.hopBack, this.roomBehind), m.lunge);
+    const m = this.move, want = this.wants(opp), foot = this.gapTo(opp) - m.ext;
+    if (this.t < this.startup && this.t < (this.startup - this.glide) * CFG.commit || opp.state === 'hit') this.lunge = clamp(want, Math.max(this.lo, -this.roomBehind), this.hi); // còn chỉnh được cự ly
+    if (this.far && this.t < this.startup) { // họ lùi: đuổi theo đúng quãng họ vừa lùi, có giới hạn; `lead`: nhắm trước vài bước vì họ còn đang chạy
+      const lead = Math.max(0, (opp.x - opp.ox) * this.fx + (opp.z - opp.oz) * this.fz) * CFG.chase.lead, base = clamp(this.want0, this.lo, this.hi);
+      if (want + lead > this.lunge && want > this.want0) {
+        this.lunge = Math.max(this.lunge, Math.min(want, this.hi + CFG.chase.dist, base + want - this.want0) + lead);
+        this.glide = Math.max(this.glide, (this.lunge - base) / CFG.chase.speed);
       }
-      const d = this.lunge * ease(this.t / st) - this.moved;
+    }
+    // chân trước duỗi gần hết mà đối thủ đang lao vào thì họ tự chạy vào chân
+    if (m.stop && !this.combo && this.t < this.startup && this.t > this.startup * CFG.meet && opp.state === 'step' && !opp.stepBack && foot <= (m.zone === 'head' ? CFG.strikeR + CFG.hurt.head.r : CFG.full.far)) {
+      this.glide += this.t - this.startup;
+      this.lunge = this.moved;
+    }
+    const st = this.startup;
+    if (this.t < st || this.t - dt < st) {
+      let d = this.lunge * ease(this.t / st) - this.moved;
+      if (this.far && this.glide > 0) d = Math.max(0, d); // đang đuổi thì không giật lùi
       this.moved += d;
       this.go(d);
     }

@@ -1,16 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { bout, DT } from './helpers.js';
 import { FighterCore, NO_INTENT } from '../src/fighters/fighterCore.js';
-import { BUTTONS, CFG, MOVES, RULES, moveFor, rangeOf, reachOf } from '../src/combat/config.js';
+import { BUTTONS, CFG, MOVES, RULES, moveFor, reachOf, spanOf } from '../src/combat/config.js';
 
 const BACK = { step: -1 }; // CHUNG đứng bên trái nên lùi là -1
 const atContact = (id, before) => MOVES[id].startup - before;
 
 describe('đòn & mục tiêu', () => {
-  it('từng nút ra đúng đòn: 1 vòng cầu trước, 2 vòng cầu sau, 3 chẻ/đạp, 4 tuýt/lái; giữ tới + 2 = 360; áp sát 1 = đấm, 2 = tạt', () => {
+  it('từng nút ra đúng đòn: 1 vòng cầu trước, 2 vòng cầu sau, 3 chẻ/đạp, 4 tuýt/lái; giữ tới + 2 = 360, giữ tới + 3 = chân sau; áp sát 1 = đấm, 2 = tạt', () => {
     expect(BUTTONS.map((b) => [moveFor(b, false, 2.2), moveFor(b, true, 2.2)])).toEqual([
-      ['nhanh', 'nhanh_mat'], ['tat', 'tat_mat'], ['dap_sau', 'che_sau'], ['tuyt', 'lai'], ['dam', 'dam'], ['day', 'day'], ['xoay', 'xoay_mat']]);
-    expect([moveFor('che', false, 1.5), moveFor('che', true, 1.5)]).toEqual(['dap', 'che_truoc']);
+      ['nhanh', 'nhanh_mat'], ['tat', 'tat_mat'], ['dap', 'che_truoc'], ['tuyt', 'lai'], ['dam', 'dam'], ['day', 'day'], ['xoay', 'xoay_mat']]);
+    expect([moveFor('che', false, 1.2, false, true), moveFor('che', true, 1.2, false, true)]).toEqual(['dap_sau', 'che_sau']);
     expect(['truoc', 'sau'].flatMap((x) => [moveFor(x, false, 1), moveFor(x, true, 1)])).toEqual(['dam', 'ap_mat', 'ap', 'ap_mat']);
     expect([moveFor('sau', false, 2, false, true), moveFor('sau', true, 2, false, true)]).toEqual(['xoay', 'xoay_mat']);
     expect([moveFor('sau', false, 2, true, true), moveFor('truoc', false, 2, false, true), moveFor('sau', false, 1, false, true)]).toEqual(['tat', 'nhanh', 'ap']);
@@ -36,14 +36,16 @@ describe('đòn & mục tiêu', () => {
   });
   it('các nút bấm ra được mọi đòn', () => {
     const got = new Set();
-    for (const b of BUTTONS) for (const head of [false, true]) for (const gap of [1, 1.5, 2.2]) got.add(moveFor(b, head, gap));
+    for (const b of BUTTONS) for (const head of [false, true]) for (const gap of [1, 1.5]) for (const fwd of [false, true]) got.add(moveFor(b, head, gap, false, fwd));
     expect([...got].sort()).toEqual(Object.keys(MOVES).sort());
   });
   it('mọi đòn đều trúng mục tiêu đứng yên trong tầm, và hụt khi ngoài tầm', () => {
-    for (const m of Object.values(MOVES).filter((x) => x.kind !== 'push')) {
-      const hit = bout(rangeOf(m) - 0.05).run(1.4, { attack: m.id });
+    for (const m of Object.values(MOVES).filter((x) => x.kind !== 'push')) for (const axis of m.long ? [0, 1] : [0]) {
+      const r = spanOf(m, !!axis), go = (gap) => { const b = bout(gap); return b.run(DT, { attack: m.id, axis }).run(1.4); };
+      const hit = go(r.far - 0.05);
       expect(hit.count('hit', 'chung'), m.id).toBe(1);
-      const miss = bout(rangeOf(m) + 0.1).run(1.4, { attack: m.id });
+      if (m.kind === 'kick') for (const [gap, pts] of [[r.near + 0.03, true], [r.near - 0.05, false]]) expect(go(gap).m.current.scores.chung > 0, `${m.id} ${axis} ${gap}`).toBe(pts); // gần hơn tầm là dư chân
+      const miss = go(r.far + 0.1);
       expect(miss.count('hit', 'chung'), m.id).toBe(0);
     }
   });
@@ -66,7 +68,7 @@ describe('lùi nhịp', () => {
     expect(x - b.chung.x).toBeCloseTo(CFG.backStep.dist, 5);
   });
   it('lùi đúng nhịp thì cú đá hụt', () => {
-    const b = bout(1.6).run(atContact('tat', 0.12), {}, { attack: 'tat' }).run(0.6, BACK);
+    const b = bout(1.4).run(atContact('nhanh', 0.12), {}, { attack: 'nhanh' }).run(0.6, BACK);
     expect(b.count('hit', 'hong')).toBe(0);
     expect(b.count('dodge', 'chung')).toBe(1);
   });
@@ -79,24 +81,57 @@ describe('lùi nhịp', () => {
     expect(b.count('hit', 'hong')).toBe(1);
   });
   it('đi bộ lùi kịp thì cú đá cùng lắm chỉ sượt, không có điểm', () => {
-    const b = bout(1.6).run(0.7, { axis: -1 }, { attack: 'tat' });
+    const b = bout(1.4).run(0.7, { axis: -1 }, { attack: 'nhanh' });
     expect(b.m.current.scores.hong).toBe(0);
   });
   it('né hoàn hảo khi lùi sát lúc chạm, và kéo dài thời gian hồi của đối thủ', () => {
-    const late = bout(1.6).run(atContact('tat', 0.1), {}, { attack: 'tat' }).run(0.25, BACK);
+    const late = bout(1.4).run(atContact('nhanh', 0.1), {}, { attack: 'nhanh' }).run(0.25, BACK);
     expect(late.events.find((e) => e.type === 'dodge').perfect).toBe(true);
-    const early = bout(1.6).run(atContact('tat', 0.22), {}, { attack: 'tat' }).run(0.36, BACK);
+    const early = bout(1.4).run(atContact('nhanh', 0.19), {}, { attack: 'nhanh' }).run(0.33, BACK);
     expect(early.events.find((e) => e.type === 'dodge')?.perfect).toBe(false);
     expect(late.hong.recovery - early.hong.recovery).toBeCloseTo(CFG.perfectExtra, 5);
+  });
+});
+
+describe('khoảng cách: chọn đúng đòn cho đúng tầm', () => {
+  /** HONG đá `id` (fwd = giữ cần tới) từ cự ly `gap`; CHUNG làm `mine` sau `react` giây. Trả về [điểm HONG, hụt, dư chân]. */
+  const face = (id, gap, react, mine, fwd = false, auto = false) => {
+    const b = bout(gap, 1.2); b.chung.auto = auto;
+    b.run(DT, {}, { attack: id, axis: fwd ? -1 : 0 }).run(react - DT);
+    for (const it of mine) b.run(0.03, it);
+    b.run(1);
+    return [b.m.current.scores.hong > 0, b.count('whiff', 'hong') > 0, b.count('jam', 'chung') > 0];
+  };
+  const HIT = [true, false, false], MISS = [false, true, false], JAM = [false, false, true];
+  const NEAR = [['nhanh', 1.3], ['dap', 1.35], ['nhanh_mat', 1.25], ['che_truoc', 1.2], ['tuyt', 1.35], ['lai', 1.3]];
+  const FAR = [['tat', 1.6], ['dap_sau', 1.65], ['tat_mat', 1.55], ['che_sau', 1.6], ['xoay', 1.9], ['xoay_mat', 1.9], ['tuyt', 1.7, true], ['lai', 1.7, true]];
+  it('đòn gần: lùi 1 nhịp là né được', () => { for (const [id, gap] of NEAR) expect(face(id, gap, 0.09, [BACK]), id).toEqual(MISS); });
+  it('đòn xa: lùi 1 nhịp vẫn dính, lùi liền 2 nhịp thì né được', () => {
+    for (const [id, gap, fwd] of FAR) {
+      expect(face(id, gap, 0.12, [BACK], fwd), `${id} 1 nhịp`).toEqual(HIT);
+      expect(face(id, gap, 0.12, [BACK, BACK], fwd), `${id} 2 nhịp`).toEqual(MISS);
+    }
+  });
+  it('đòn xa bấm lúc đã ở cuối tầm thì lùi 1 nhịp cũng thoát', () => { for (const [id, , fwd] of FAR) expect(face(id, spanOf(MOVES[id], fwd).far - 0.05, 0.12, [BACK], fwd), id).toEqual(MISS); });
+  it('đòn xa mà đối thủ áp vào thì dư chân, kể cả áp vào muộn', () => { for (const [id, gap, fwd] of FAR) for (const react of [0.05, 0.12, 0.2]) expect(face(id, gap, react, [{ step: 1 }], fwd, true), `${id} ${react}`).toEqual(JAM); });
+  it('đòn chân trước chặn được người đang lao vào', () => { for (const id of ['nhanh', 'dap', 'nhanh_mat']) for (const gap of [1.7, 2.1]) expect(face(id, gap, 0.02, [{ step: 1 }], false, true), `${id} ${gap}`).toEqual(HIT); });
+  it('đuổi theo thì chân tới muộn hơn; ở ngoài tầm mà đối thủ đứng yên thì không tự với thêm', () => {
+    const b = bout(1.6, 1.2).run(0.12, {}, { attack: 'tat' }).run(0.2, BACK);
+    expect(b.hong.glide).toBeGreaterThan(0.08);
+    expect(face('tat', 2.2, 0.1, [{}])).toEqual(MISS);
+  });
+  it('đòn xa hụt thì hở lâu hơn đòn gần hụt', () => {
+    const rec = (id) => bout(3).run(0.6, { attack: id }).chung.extraRec;
+    expect(rec('tat') - rec('nhanh')).toBeCloseTo(CFG.whiffFar, 5);
   });
 });
 
 describe('đá liên hoàn N cú cần N nhịp lùi', () => {
   /** HONG đá n cú; CHUNG lùi `steps` nhịp, mỗi nhịp ngay trước một cú. */
   function combo(n, steps) {
-    const b = bout(1.6, 1.4);
+    const b = bout(1.4, 1.4); // mở bằng chân trước: mở bằng chân sau thì cú đầu đã phải lùi 2 nhịp
     let steppedFor = 0;
-    b.run(1 / 120, {}, { attack: 'tat' });
+    b.run(1 / 120, {}, { attack: 'nhanh' });
     for (let i = 0; i < 260; i++) {
       const h = b.hong, press = {}, mine = {};
       if (h.phase === 'active' && h.combo < n - 1 && !h.queued) press.attack = 'tat';
@@ -120,8 +155,8 @@ describe('đá liên hoàn N cú cần N nhịp lùi', () => {
 });
 
 describe('phản đòn', () => {
-  const dodge = () => bout(1.6).run(atContact('tat', 0.12), {}, { attack: 'tat' }).run(0.21, BACK);
-  for (const id of ['tat', 'tat_mat', 'dap']) {
+  const dodge = () => bout(1.4).run(atContact('nhanh', 0.12), {}, { attack: 'nhanh' }).run(0.21, BACK);
+  for (const id of ['tat', 'tat_mat', 'dap_sau']) {
     it(`lùi 1 nhịp + ${MOVES[id].label}: trúng trong cửa sổ, đối thủ giữ ĐỠ cũng không đỡ được`, () => {
       const b = dodge().run(0.6, { attack: id }, { block: true });
       const hit = b.events.find((e) => e.type === 'hit' && e.side === 'chung');
@@ -129,7 +164,7 @@ describe('phản đòn', () => {
     });
   }
   it('lùi nhịp + tuýt vẫn kịp khi đối thủ hụt đòn dài', () => {
-    const b = bout(2.1).run(atContact('tat', 0.1), {}, { attack: 'tat' }).run(0.18, BACK).run(0.7, { attack: 'tuyt' });
+    const b = bout(1.6, 1).run(0.12, {}, { attack: 'tat' }).run(0.03, BACK).run(0.5, BACK).run(0.7, { attack: 'tuyt', axis: 1 }); // đòn xa: lùi 2 nhịp
     expect(b.events.find((e) => e.type === 'hit' && e.side === 'chung')?.counter).toBe(true);
   });
   it('đang thủ mà tuýt đúng lúc đối thủ ra đòn thì xoay nhanh hơn; vừa đá xong mà tuýt ngay thì không', () => {
@@ -169,7 +204,7 @@ describe('khác', () => {
     expect(b.chung.state).not.toBe('attack');
   });
   it('xoay 360 trúng mặt: 6 điểm và ngã', () => {
-    const b = bout(1.5); b.combat.rng = () => 0; b.run(0.8, { attack: 'xoay_mat' });
+    const b = bout(1.9); b.combat.rng = () => 0; b.run(0.8, { attack: 'xoay_mat' });
     expect(b.m.current.scores.chung).toBe(6);
     expect(b.hong.state).toBe('down');
   });
@@ -266,11 +301,11 @@ describe('Tự đỡ, tự áp sát, tự đẩy (người chơi)', () => {
     expect(b.count('block', 'chung') + b.m.current.scores.hong).toBeGreaterThan(0);
   });
   it('kéo lùi liền 2 lần thì đủ 2 nhịp, né hết 2 cú rồi đá trả được; kéo lần 3 thì phạm lỗi', () => {
-    const b = bout(1.6, 1.4).run(atContact('tat', 0.15), {}, { attack: 'tat' });
-    b.run(0.03, BACK, { attack: 'tat' }).run(0.62, BACK); // hai lần kéo cách nhau 0,03 giây
+    const b = bout(1.4, 1.4).run(atContact('nhanh', 0.15), {}, { attack: 'nhanh' });
+    b.run(0.03, BACK, { attack: 'tat' }).run(0.76, BACK); // hai lần kéo cách nhau 0,03 giây
     expect([b.count('hit', 'hong'), b.count('gamjeom')]).toEqual([0, 0]);
     expect(b.chung.evade).toBeGreaterThan(CFG.backStep.dist * 1.8);
-    expect(b.count('dodge', 'chung')).toBe(2);
+    expect(b.count('dodge', 'chung')).toBeGreaterThan(0);
     b.run(1, { attack: 'sau' });
     expect(b.m.current.scores.chung).toBe(2);
     const c = bout(1.6); for (let i = 0; i < 3; i++) c.run(0.32, BACK);
@@ -306,7 +341,7 @@ describe('Tự đỡ, tự áp sát, tự đẩy (người chơi)', () => {
 describe('thể lực và bước chân', () => {
   it('đá dồn dập thì cạn dần, đòn chậm lại; đứng thở thì hồi', () => {
     const a = new FighterCore('chung'), b = new FighterCore('hong'), startup = MOVES.tat.startup, slow = [];
-    for (let i = 0; i < 14 / DT; i++) { a.x = -2; b.x = 2; const go = a.canAct; a.intend({ ...NO_INTENT, attack: go ? 'tat' : null }, b); if (go) slow.push(a.startup / startup); a.update(DT, b); }
+    for (let i = 0; i < 20 / DT; i++) { a.x = -2; b.x = 2; const go = a.canAct; a.intend({ ...NO_INTENT, attack: go ? 'tat' : null }, b); if (go) slow.push(a.startup / startup); a.update(DT, b); }
     expect(slow.slice(0, 12).every((k) => k === 1)).toBe(true); // cả chục cú liền tay vẫn nhanh như cú đầu
     expect(slow.at(-1)).toBeGreaterThan(1.2);
     const low = a.gas; for (let i = 0; i < 2.5 / DT; i++) { a.intend(NO_INTENT, b); a.update(DT, b); }

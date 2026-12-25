@@ -30,3 +30,16 @@ export function look(name, code, women, not = '') {
 }
 /** Của người chơi: mặt tự chọn, da như ảnh, thế thủ chuẩn. */
 export const mine = (id) => ({ who: FACES[id] ? id : 'chung', tone: 1, style: 0 });
+
+/** Đồ trang trí, chỉ đổi hình; giá ở server/shop.js. Giáp, mũ luôn xanh đỏ để không nhầm người. App: core/looks.gd. */
+/** Võ phục: tên, màu vải, màu cổ và sọc (trống = cổ đen, không sọc), hoạ tiết (1 lửa, 2 ngân hà, 3 vằn hổ, 4 vảy rồng) trong surface.js. */
+export const KITS = {
+  trang: ['Truyền thống', '#ffffff'], vang: ['Sọc vàng', '#ffffff', '#e8a800'], ngoc: ['Sọc ngọc', '#ffffff', '#00a58e'], tim: ['Sọc tím', '#ffffff', '#7a3ff2'], dem: ['Đen vàng', '#3a3d49', '#ffc21a'],
+  ho: ['Vằn hổ', '#ffffff', '#e8750a', 3], lua: ['Rồng lửa', '#ffffff', '#d8300a', 1], sao: ['Ngân hà', '#5a5f8f', '#8fd8ff', 2], rong: ['Rồng vàng', '#23252e', '#ffcb3d', 4],
+};
+/** Đai: tên, màu, màu nửa kia. */
+export const BELTS = { den: ['Đai đen'], poom: ['Đai poom', '', '#c01524'], vang: ['Đai đen vàng', '', '#e8a800'], trang: ['Đai trắng', '#e4e6ea'], kim: ['Đai kim', '#f2b10c', '#14151c'] };
+/** Hiệu ứng khi mình đá trúng: tên, màu [đỏ, lục, lam] theo ánh sáng thật, số tia. */
+export const HITS = { goc: ['Bình thường'], lua: ['Lửa', [1, 0.36, 0.06], 0], bang: ['Băng', [0.25, 0.75, 1], 6], set: ['Sấm sét', [1, 0.85, 0.2], 11], kim: ['Hào quang', [1, 0.72, 0.12], 18] };
+/** Sân đấu: tên; màu ở core/arena.js. */
+export const MATS = { blue: ['Xanh giải đấu'], ngoc: ['Xanh ngọc'], cam: ['Hoàng hôn'], dem: ['Đêm hội'], tuyet: ['Băng tuyết'], kim: ['Võ đài vàng'] };

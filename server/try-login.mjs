@@ -1,4 +1,4 @@
-/** Thử đăng nhập: npx wrangler dev server/try-login.js -c server/wrangler.toml --port 5191 --var GOOGLE_ID:g GOOGLE_SECRET:s FACEBOOK_ID:f FACEBOOK_SECRET:s APPLE_ID:a APPLE_TEAM:t APPLE_KEY:k APPLE_SECRET:$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | sed /---/d | tr -d '\n') ADMIN_KEY:thu --persist-to <thư mục trống>, rồi node --experimental-websocket server/try-login.mjs */
+/** Thử đăng nhập, ví xu, mua hàng: npx wrangler dev server/try-login.js -c server/wrangler.toml --port 5191 --var GOOGLE_ID:g GOOGLE_SECRET:s FACEBOOK_ID:f FACEBOOK_SECRET:s APPLE_ID:a APPLE_TEAM:t APPLE_KEY:k APPLE_SECRET:$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | sed /---/d | tr -d '\n') IAP_ISSUER:i IAP_KEY:k IAP_SECRET:<khoá EC như APPLE_SECRET> PLAY_EMAIL:p PLAY_SECRET:$(openssl genpkey -algorithm RSA | sed /---/d | tr -d '\n') ADMIN_KEY:thu --persist-to <thư mục trống>, rồi node --experimental-websocket server/try-login.mjs */
 import assert from 'node:assert/strict';
 const http = 'http://127.0.0.1:5191', web = 'http://127.0.0.1:5173', app = 'app://taekwondo', nap = (t) => new Promise((r) => setTimeout(r, t));
 class P {
@@ -26,6 +26,36 @@ async function win(a) { const b = await new P('Thua', app).open(); b.v = a.v = c
 
 const tag = crypto.randomUUID(); // chạy lại nhiều lần không vướng người cũ
 const tests = {
+  async 'ví: báo việc hai lần không cộng hai lần, mua thiếu xu thì thôi, đồ chưa mua không khoe được với đối thủ'() {
+    const a = await new P('Ví').open(), go = async (n, ops) => { a.say({ t: 'purse', n, ops }); return a.get('purse'); };
+    let p = await go(0, [60, 400, 'belt.poom']); assert.deepEqual([p.n, p.gold, p.owned, p.pay], [3, 160, ['belt.poom'], ['ios', 'android']]);
+    p = await go(0, [60, 400, 'belt.poom', 30]); assert.deepEqual([p.n, p.gold], [4, 190], 'gửi lại kèm một việc mới');
+    p = await go(4, ['kit.sao', 'belt.poom', 'kit.rong', 'toString', -5, 1.5, null, 999999]); assert.deepEqual([p.n, p.gold, p.owned], [12, 1190, ['belt.poom']]);
+    p = await go(12, Array(400).fill(1000)); assert.ok(p.gold <= 17_800 && p.gold > 17_000, 'xu tự báo có trần'); a.say({ t: 'purse', n: -1, ops: 'x' }); assert.equal((await a.get('purse')).n, 412);
+    const b = await new P('Xem').open(); b.v = a.v = crypto.randomUUID(); await b.hello(); const seen = async (wear) => { a.say({ t: 'hello', token: a.token, name: a.name, v: a.v, wear, purse: { n: 412, ops: [] } }); await a.get('purse'); a.say({ t: 'find' }); await a.get('searching'); b.say({ t: 'find' }); const m = await b.get('match'); await a.get('match'); b.say({ t: 'leave' }); await a.get('rated'); await b.get('rated'); return m.names.chung.wear; };
+    assert.equal(await seen('trang.poom'), 'trang.poom'); assert.equal(await seen('rong.poom'), undefined); assert.equal(await seen('sao.den'), undefined);
+  },
+  async 'mua bằng tiền: Apple, Google; mỗi hoá đơn một lần; hoá đơn sai bị loại, chưa rõ thì để hỏi lại'() {
+    const id = (first, last) => `${first}${String(Date.now()).slice(-9)}${Math.floor(Math.random() * 1e6)}${last}`, a = await new P('Mua').open(), b = await new P('Trộm').open();
+    const buy = async (p, via, sku, tx) => { p.say({ t: 'bought', via, sku, tx }); for (;;) { const i = p.log.findIndex((m) => m.tx === tx); if (i >= 0) return p.log.splice(i, 1)[0]; await nap(5); } };
+    const t1 = id(1, 1), t2 = id(1, 2), pack = id(2, 1);
+    assert.equal((await buy(a, 'ios', 'coins_1000', t1)).gold, 1000); assert.equal((await buy(a, 'ios', 'coins_1000', t1)).gold, 1000); assert.equal((await buy(a, 'ios', 'coins_1000', t2)).gold, 2000, 'giao dịch sandbox');
+    assert.equal((await buy(b, 'ios', 'coins_1000', t1)).gold, 0, 'hoá đơn của người khác');
+    for (const [via, sku, tx] of [['ios', 'coins_12000', id(1, 1)], ['ios', 'coins_1000', id(3, 1)], ['ios', 'coins_1000', id(4, 1)], ['ios', 'coins_1000', '../x'], ['ios', 'toString', id(1, 1)], ['web', 'coins_1000', id(1, 1)], ['android', 'coins_1000', `khong-co-${id(1, 1)}`], ['android', 'coins_1000', `huy-tien-${id(1, 1)}`]]) assert.equal((await buy(a, via, sku, tx)).bad, true, `${via} ${sku} ${tx}`);
+    for (const [via, tx] of [['ios', id(9, 1)], ['android', `cho-tra-${id(1, 1)}`]]) assert.equal((await buy(a, via, 'coins_1000', tx)).later, true);
+    const g = `that-${id(1, 1)}`; assert.equal((await buy(a, 'android', 'coins_5500', g)).gold, 7500); assert.equal((await buy(a, 'android', 'coins_5500', g)).gold, 7500);
+    assert.deepEqual((await buy(a, 'ios', 'supporter', pack)).owned, ['kit.rong', 'belt.kim', 'hit.kim']);
+    assert.equal((await buy(b, 'ios', 'supporter', pack)).owned.length, 3, 'khôi phục ở người chơi khác'); a.say({ t: 'purse', n: 0, ops: [] }); assert.deepEqual((await a.get('purse')).owned, [], 'gói chỉ theo một người');
+  },
+  async 'khách đăng nhập vào tài khoản cũ: xu và đồ dồn sang; đăng xuất thì ví ở lại; xoá dữ liệu thì mất, hoá đơn không dùng lại được'() {
+    const user = `vi-${tag}`, purse = async (p, ops = [], n = 0) => { p.say({ t: 'purse', n, ops }); return p.get('purse'); }, tx = `1${Date.now()}1`;
+    const a = await new P('Máy A').open(); await a.login('google', user); await purse(a, [500, 'belt.poom']);
+    const b = await new P('Máy B').open(); await purse(b, [900, 'mat.cam']); b.say({ t: 'bought', via: 'ios', sku: 'coins_1000', tx }); await b.get('purse'); await b.login('google', user);
+    let p = await purse(b); assert.deepEqual([p.gold, p.owned.sort()], [1600, ['belt.poom', 'mat.cam']]);
+    b.say({ t: 'logout' }); await b.get('out'); await b.hello(); assert.deepEqual([(await purse(b)).gold, (await purse(b)).owned], [0, []]);
+    await b.login('google', user); assert.equal((await purse(b)).gold, 1600); b.say({ t: 'forget' }); await b.get('forgot'); await b.hello(); assert.equal((await purse(b)).gold, 0);
+    b.say({ t: 'bought', via: 'ios', sku: 'coins_1000', tx }); assert.equal((await b.get('purse')).gold, 0);
+  },
   async 'đổi máy: đăng nhập là có lại tên và điểm; đăng xuất thì về như cũ'() {
     for (const via of ['google', 'facebook', 'apple']) {
       const a = await new P('An').open(); await win(a); assert.deepEqual([a.me.via, a.me.logins], [undefined, ['google', 'facebook', 'apple']]);
@@ -47,7 +77,7 @@ const tests = {
     const a = await new P('Em').open(), to = (await back(await a.ask('apple', 'ios'), 'ios' + tag)).headers.get('location'); assert.match(to, /^io\.github\.tien2114988\.taekwondo:\/\?ma=\d{6}$/);
     a.say({ t: 'code', code: to.slice(-6) }); await a.get('logged');
     const b = await new P('Phúc').open(), page = async (at, user) => (await back(await b.ask('google', at), user)).text(), go = /url=http:\/\/127\.0\.0\.1:45678\/ma\/(\d*)"/;
-    assert.equal((await page(45678, 'hong')).match(go)[1], '', 'bấm huỷ cũng về game'); const code = (await page(45678, 'and' + tag)).match(go)[1]; assert.equal(code.length, 6); b.say({ t: 'code', code }); await b.get('logged');
+    assert.equal((await page(45678, 'hong')).match(go)[1], '', 'bấm huỷ cũng về game'); const code = (await page(45678, 'and' + tag)).match(go)[1]; assert.equal(code.length, 6); b.say({ t: 'code', code: `${code}#_=_` }); await b.get('logged');
     const c = await new P('Lạ').open(); for (const at of [80, 70000, 45678.5, '45678', 'http://xau.vn', { ios: 1 }]) assert.doesNotMatch(await (await back(await c.ask('google', at), 'la' + tag)).text(), /url=/, 'chỗ quay về lạ thì chỉ hiện mã');
     const w = await new P('Web', web).open(); assert.match((await back(await w.ask('google', 45678), 'w' + tag)).headers.get('location'), /^http:\/\/127\.0\.0\.1:5173\/#login=\d{6}$/);
   },

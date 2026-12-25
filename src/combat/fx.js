@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { PointsNodeMaterial } from 'three/webgpu';
-import { instancedBufferAttribute, uv } from 'three/tsl';
+import { PointsNodeMaterial, SpriteNodeMaterial } from 'three/webgpu';
+import { abs, atan, cos, exp, float, fract, instancedBufferAttribute, select, smoothstep, step, uniform, uv, vec4 } from 'three/tsl';
 import { vibrate } from '../input/index.js';
 import { settings } from '../core/settings.js';
 
@@ -45,6 +45,20 @@ export class CombatFX {
     this.points.frustumCulled = false;
     scene.add(this.points);
 
+    // --- quầng sáng có tia của hiệu ứng đòn trúng (looks.js HITS); app: shaders/hit.gdshader ---
+    this.look = null; // hiệu ứng mình đang dùng, null = bình thường
+    this.burstT = 1;
+    const t = (this.uT = uniform(1)), tone = (this.uTone = uniform(new THREE.Color())), rays = (this.uRays = uniform(0));
+    const q = uv().sub(0.5), r = q.length().mul(2), zig = select(rays.greaterThan(8), abs(fract(r.mul(5)).sub(0.5)).sub(0.25).mul(2.4), float(0));
+    const ray = abs(cos(atan(q.y, q.x).mul(rays).mul(0.5).add(zig))).pow(40).mul(exp(r.mul(-2.2))).mul(smoothstep(0, 0.25, r)).mul(t.oneMinus()).mul(1.6).mul(step(0.5, rays));
+    const glow = exp(r.mul(r).mul(t.mul(30).add(16)).negate()).mul(t.oneMinus().pow(3)).mul(1.3);
+    const m = new SpriteNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false });
+    m.colorNode = vec4(tone.mul(ray.add(glow)).mul(step(r, 0.95)), 1);
+    this.burst = new THREE.Sprite(m);
+    this.burst.renderOrder = 5;
+    this.burst.visible = false;
+    scene.add(this.burst);
+
     this._cursor = 0;
     this._v = new THREE.Vector3();
   }
@@ -58,9 +72,16 @@ export class CombatFX {
     this.rig?.shake(amount);
   }
 
-  /** Bắn tia sáng tại điểm va chạm. */
-  sparks(x, y, z, color = 0xffffff, n = 10) {
+  /** Bắn tia sáng tại điểm va chạm. `side`: ai đá trúng; mình đá thì theo hiệu ứng đang dùng. */
+  sparks(x, y, z, color = 0xffffff, n = 10, side = '') {
     const c = new THREE.Color(color);
+    if (this.look && this.buzzSides.includes(side)) {
+      c.setRGB(...this.look[1]);
+      this.uTone.value.copy(c); this.uRays.value = this.look[2];
+      this.burst.position.set(x, y, z); this.burst.scale.setScalar(1.05 + n * 0.05);
+      this.burstT = 0;
+      n *= 3;
+    }
     for (let i = 0; i < n; i++) {
       this._cursor = (this._cursor + 1) % MAX;
       const i3 = this._cursor * 3;
@@ -96,6 +117,8 @@ export class CombatFX {
    * @param {number} dtReal
    */
   update(dtReal) {
+    this.uT.value = this.burstT = Math.min(1, this.burstT + dtReal / 0.3);
+    this.burst.visible = this.burstT < 1;
     let dirty = false;
     for (let i = 0; i < MAX; i++) {
       if (this.life[i] <= 0) continue;
@@ -120,7 +143,7 @@ export class CombatFX {
   }
 
   dispose() {
-    this.scene.remove(this.points);
+    this.scene.remove(this.points, this.burst);
     this.mat.dispose();
   }
 }

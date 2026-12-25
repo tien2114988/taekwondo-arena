@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 const url = process.argv[2] || 'ws://127.0.0.1:5190/ws', origin = 'http://127.0.0.1:5173', nap = (t) => new Promise((r) => setTimeout(r, t));
 class P {
   constructor(name, token = crypto.randomUUID()) { Object.assign(this, { name, token, log: [], bins: 0 }); }
-  async open(v = 'x', look, unit) {
+  async open(v = 'x', look, unit, wear) {
     this.ws = new WebSocket(url, { headers: { Origin: origin } }); this.ws.binaryType = 'arraybuffer';
     this.ws.onmessage = (e) => { if (typeof e.data === 'string') { if (e.data !== 'pong') this.log.push(JSON.parse(e.data)); } else this.bins++; };
     this.ws.onclose = (e) => { this.closed = e.code; };
     await new Promise((ok, no) => { this.ws.onopen = ok; this.ws.onerror = no; });
-    this.say({ t: 'hello', token: this.token, name: this.name, v, look, unit }); this.me = await this.get('me'); return this;
+    this.say({ t: 'hello', token: this.token, name: this.name, v, look, unit, wear }); this.me = await this.get('me'); return this;
   }
   say(m) { this.ws.send(JSON.stringify(m)); }
   /** Lấy tin đầu tiên khớp, bỏ các tin trước nó. */
@@ -45,8 +45,9 @@ const tests = {
     await admin(`?ban=${row.id}`); await b.open(v); assert.deepEqual([b.me.name, b.me.banned], [null, true]); await admin(`?free=${row.id}`); await b.open(v); assert.equal(b.me.name, 'Tên Đẹp');
   },
   async 'ghép hai người, hai bên báo giống nhau'() {
-    const v = 'v1', a = await new P('An').open(v, 'linh', 'hà nội'), b = await new P('Bình').open(v, '<b>', '<>'), [m, n] = await pair(a, b);
+    const v = 'v1', a = await new P('An').open(v); a.say({ t: 'purse', n: 0, ops: [900, 900, 'kit.dem', 'belt.vang'] }); await a.get('purse'); a.ws.close(); await nap(50); await a.open(v, 'linh', 'hà nội', 'dem.vang'); const b = await new P('Bình').open(v, '<b>', '<>', 'dem'), [m, n] = await pair(a, b);
     assert.deepEqual([n.names.chung.look, m.names.hong.look], ['linh', undefined]); // gương mặt tự chọn tới được máy kia, mã lạ thì bỏ
+    assert.deepEqual([n.names.chung.wear, m.names.hong.wear], ['dem.vang', undefined]); // đồ trang trí cũng vậy
     assert.deepEqual([n.names.chung.unit, m.names.hong.unit], ['HÀ NỘI', undefined]); // đơn vị trên áo cũng vậy
     assert.equal(m.id, n.id); assert.deepEqual([m.side, n.side, m.bot, m.names.hong.name], ['chung', 'hong', false, 'Bình']); assert.equal(m.seed, n.seed);
     a.say({ t: 'rtc', d: { x: 1 } }); assert.equal((await b.get('rtc')).d.x, 1);

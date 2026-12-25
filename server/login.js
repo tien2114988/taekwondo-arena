@@ -24,13 +24,15 @@ async function json(url, init) {
 }
 
 const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-/** Apple không cấp mật khẩu sẵn mà cấp khoá riêng (.p8) để tự ký một mật khẩu ngắn hạn mỗi lần dùng. */
-async function appleSecret(env) {
-  const { id, secret } = keys(env, 'apple'), now = Math.floor(Date.now() / 1000), alg = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' };
-  const pem = atob(secret.replace(/-----[^-]+-----|\s/g, '')), key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(pem, (c) => c.charCodeAt(0)), alg, false, ['sign']);
-  const text = [{ alg: 'ES256', kid: env.APPLE_KEY }, { iss: env.APPLE_TEAM, iat: now, exp: now + 300, aud: 'https://appleid.apple.com', sub: id }].map((o) => b64(new TextEncoder().encode(JSON.stringify(o)))).join('.');
+/** Ký một giấy thông hành ngắn hạn bằng khoá riêng (.p8 của Apple, khoá tài khoản dịch vụ của Google). */
+export async function jwt(head, body, pem) {
+  const alg = head.alg === 'ES256' ? { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' } : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+  const raw = Uint8Array.from(atob(pem.replace(/-----[^-]+-----|\\n|\s/g, '')), (c) => c.charCodeAt(0)), key = await crypto.subtle.importKey('pkcs8', raw, alg, false, ['sign']); // \\n: khoá chép từ file JSON của Google
+  const text = [head, body].map((o) => b64(new TextEncoder().encode(JSON.stringify(o)))).join('.');
   return `${text}.${b64(await crypto.subtle.sign(alg, key, new TextEncoder().encode(text)))}`;
 }
+/** Apple không cấp mật khẩu sẵn mà cấp khoá riêng để tự ký một mật khẩu mỗi lần dùng. */
+const appleSecret = (env) => { const { id, secret } = keys(env, 'apple'), now = Math.floor(Date.now() / 1000); return jwt({ alg: 'ES256', kid: env.APPLE_KEY }, { iss: env.APPLE_TEAM, iat: now, exp: now + 300, aud: 'https://appleid.apple.com', sub: id }, secret); };
 
 /** Người chơi đã xoá dữ liệu: gỡ game khỏi tài khoản Apple của họ. */
 export async function unlinkApple(env, token) {

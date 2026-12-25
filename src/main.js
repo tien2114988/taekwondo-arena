@@ -1,3 +1,4 @@
+import { lang, tr } from './core/lang.js';
 import { Engine } from './core/engine.js';
 import { Arena } from './core/arena.js';
 import { Referee } from './core/referee.js';
@@ -10,11 +11,12 @@ import { Keyboard, PlayerInput } from './input/keyboard.js';
 import { TouchPad } from './input/touch.js';
 import { isTouchDevice, isPortraitTouch } from './input/index.js';
 import { AIController, AI_PRESETS, presetFor } from './ai/aiController.js';
-import { Training, FREE } from './ai/training.js';
+import { Training, FIRST, FREE, LESSONS } from './ai/training.js';
 import { Bag } from './core/bag.js';
 import { AssetStore } from './fighters/assetStore.js';
 import { Fighter, THUD } from './fighters/fighter.js';
-import { FACES, isWoman, look, mine } from './fighters/looks.js';
+import * as purse from './core/purse.js';
+import { FACES, HITS, isWoman, look, mine } from './fighters/looks.js';
 import { IOC, myUnit, shortName, unitOf } from './fighters/unit.js';
 import { NO_INTENT, STEP } from './fighters/fighterCore.js';
 import { CFG, RULES } from './combat/config.js';
@@ -33,6 +35,9 @@ import { Ahead } from './net/ahead.js';
 import { sfx } from './audio/sfx.js';
 import { initShell, enterImmersive } from './ui/shell.js';
 
+document.documentElement.lang = lang;
+document.querySelector('#rotate-notice p').textContent = tr('Xoay ngang điện thoại để chơi');
+document.querySelector('#loading .txt').textContent = tr('Đang tải');
 initShell();
 sfx.loadVolume();
 sfx.prepare();
@@ -41,6 +46,7 @@ const arena = new Arena(engine.scene, engine.farScene);
 const rig = new CameraRig(engine.camera);
 const root = document.getElementById('ui-root');
 const loading = document.getElementById('loading');
+const BIG = ['games', 'final', 'slam', 'oly']; // giải lớn đấu trên sân tím
 const CARD = 2.6;     // giây hiện bảng tên hai người trước trận online
 const SILENT = 8000;  // mili giây không nghe thấy đối thủ thì coi như họ đã rời trận
 
@@ -48,7 +54,7 @@ async function boot() {
   const gpu = engine.init().then(() => arena.reflections(engine.renderer, engine.scene, engine.farScene));
   const store = await new AssetStore().load((p) => {
     loading.querySelector('.bar > i').style.width = Math.round(p * 100) + '%';
-    loading.querySelector('.txt').textContent = `Đang tải ${Math.round(p * 100)}%`;
+    loading.querySelector('.txt').textContent = `${tr('Đang tải')} ${Math.round(p * 100)}%`;
   });
   await gpu;
   const chung = new Fighter(engine.scene, store, 'chung'), hong = new Fighter(engine.scene, store, 'hong');
@@ -58,25 +64,26 @@ async function boot() {
   const fx = new CombatFX(engine.scene, engine.camera, rig, hud);
   const training = new Training({
     hud,
-    onDone: (i) => { if (!settings.lessons.includes(i)) setSetting('lessons', [...settings.lessons, i]); overT = 1.6; },
+    onDone: (i) => { if (!mode.first && !settings.lessons.includes(i)) { setSetting('lessons', [...settings.lessons, i]); mode.gold = purse.add(purse.LESSON); } overT = 1.6; },
   });
   const combat = new Combat({ fx, hud, onEvent: (e) => { react(e); if (mode.type === 'train') training.onEvent(e); if (mode.lesson === FREE && /^(hit|jam|push)$/.test(e.type)) bag.hit(e.move, chung); } });
 
   const ahead = new Ahead(combat);
   const intro = new Intro({ rig, hud, arena, referee, chung, hong, onEnd: (atMarks) => { combat.enterReady(atMarks); showPads(); } });
-  const skip = () => { intro.skip(); combat.skipRest(); if (medics.on && medics.t > 1.5 && overT < 99) overT = Math.min(overT, 0); }; // cảnh khiêng cáng: chờ báo kết quả xong mới cho bỏ qua
+  const skip = () => { if (mode.first && mode.type === 'train') return menu.act('quit'); intro.skip(); combat.skipRest(); if (medics.on && medics.t > 1.5 && overT < 99) overT = Math.min(overT, 0); }; // cảnh khiêng cáng: chờ báo kết quả xong mới cho bỏ qua
 
   const kb = new Keyboard(), player = new PlayerInput(kb), touch = new TouchPad(root);
-  hud.onLesson = (l) => touch.hint(l?.btn, l?.head, l?.fwd);
+  hud.onLesson = (l) => touch.hint(l?.btn, l?.head, l?.fwd, l?.back);
   const ai = new AIController(hong), demo = new AIController(chung);
 
   let mode = { type: 'demo' }, paused = false, overT = -1, overAll = 0, acc = 0; // overT: giây còn lại của đoạn sau khi trận xong, overAll: cả đoạn
   let booted = false, net = null, side = 'chung', cardT = 0; // đường nối trận online, mình là bên nào (CHUNG luôn đứng bên trái), giờ hiện bảng tên
   const toward = () => (side === 'hong' ? -1 : 1), bot = () => (side === 'hong' ? demo : ai); // phía đối thủ trên màn hình, máy đấu với mình
 
-  /** Gương mặt của hai bên: mình mang mặt đã chọn, đối thủ theo tên và quốc gia, cùng giới. `foe`: [tên, mã nước, mặt họ tự chọn]. `units`: chữ sau áo [CHUNG, HONG]. */
+  /** Gương mặt của hai bên: mình mang mặt đã chọn, đối thủ theo tên và quốc gia, cùng giới. `foe`: [tên, mã nước, mặt họ tự chọn, đồ họ mặc]. `units`: chữ sau áo [CHUNG, HONG]. */
   function faces(foe, units = [myUnit(), 'KOR']) {
     const me = mine(settings.look), him = foe[2] in FACES ? mine(foe[2]) : look(foe[0], foe[1], isWoman(me.who), me.who), l = side === 'chung' ? [me, him] : [him, me];
+    me.wear = purse.wear(); him.wear = foe[3];
     chung.look({ ...l[0], unit: units[0] }); hong.look({ ...l[1], unit: units[1] });
   }
 
@@ -133,10 +140,11 @@ async function boot() {
   function award(a) {
     startDemo();
     mode = { type: 'award' };
+    arena.dress('violet');
     sfx.muted = false; sfx.play();
     referee.root.visible = false;
     const { n, place } = fillAward(menu, a);
-    ceremony.start(n, place, a.rows.map((r) => r.flag), a.rows.map((r) => ({ ...(r.me ? mine(settings.look) : look(r.name, r.code, isWoman(settings.look), settings.look)), unit: r.unit ?? (r.me ? myUnit() : shortName(r.name)) })));
+    ceremony.start(n, place, a.rows.map((r) => r.flag), a.rows.map((r) => ({ ...(r.me ? mine(settings.look) : look(r.name, r.code, isWoman(settings.look), settings.look)), unit: r.unit ?? (r.me ? myUnit() : shortName(r.name)), wear: r.me ? purse.wear() : undefined })));
   }
 
   /** Chế độ Đá bao: cái bao đứng thay đối thủ, không có trọng tài. */
@@ -147,11 +155,11 @@ async function boot() {
   }
 
   /** Mình là bên nào. Giáp đỏ đứng bên phải nên có vòng dưới chân cho khỏi nhầm. */
-  function setSide(s) { side = s; touch.toward = toward(); fx.buzzSides = [s]; }
+  function setSide(s) { side = s; touch.toward = toward(); fx.buzzSides = [s]; const h = HITS[purse.using('hit')]; fx.look = h[1] ? h : null; }
 
   function leaveNet() { net = null; setSide('chung'); cardT = 0; lobby?.end(); hud.online(false); combat.rng = Math.random; RULES.roundDuration = settings.roundSeconds; }
 
-  function showPads() { if (isTouchDevice() && mode.type !== 'demo') touch.show(true); }
+  function showPads() { if (mode.type === 'train' || (isTouchDevice() && mode.type !== 'demo')) touch.show(true); }
 
   function startMatch(m) {
     leaveNet();
@@ -159,14 +167,16 @@ async function boot() {
     ceremony.stop(); referee.root.visible = true;
     sfx.muted = false; sfx.play();
     if (isTouchDevice()) enterImmersive();
-    mode = m; paused = false; overT = -1; acc = 0;
-    hud.clear(); hud.lesson(null); hud.show(true);
+    mode = menu.mode = m; paused = false; overT = -1; acc = 0;
+    if (m.first && m.type === 'ai') RULES.roundDuration = 30;
+    hud.clear(); hud.lesson(null); hud.show(true); hud.guide(!!m.first && m.type === 'train');
+    arena.dress(m.difficulty === 'hard' || m.career?.late || BIG.includes(m.career?.id) ? 'violet' : m.career ? 'blue' : purse.using('mat'));
     const c = m.career;
     if (c) setSide(c.side);
-    const title = c ? c.title : m.type === 'ai' ? `Đấu với máy · ${AI_PRESETS[m.difficulty].label}` : '';
+    const title = c ? c.title : m.first ? tr('TRẬN THỬ · thắng 2/3 hiệp') : m.type === 'ai' ? `${tr('Đấu máy')} · ${tr(AI_PRESETS[m.difficulty].label)}` : '';
     menu.screens.pause.querySelector('[data-act="restart"]').hidden = !!c;
     const from = Object.keys(IOC)[Math.floor(Math.random() * Object.keys(IOC).length)], units = c ? [c.chung[4], c.hong[4]] : [myUnit(), IOC[from]]; // máy ngoài giải: một nước bất kỳ
-    if (c) hud.names(...[c.chung, c.hong].map((n) => `${n[3]} ${n[0]}`.trim()), side, units); else hud.names(settings.name || 'BẠN', m.type === 'ai' ? 'MÁY' : 'HONG', side, units);
+    if (c) hud.names(...[c.chung, c.hong].map((n) => `${n[3]} ${n[0]}`.trim()), side, units); else hud.names(settings.name || tr('BẠN'), m.type === 'ai' ? tr('MÁY') : 'HONG', side, units);
     faces(c ? c.foe : [String(Math.random()), from], units);
     touch.show(false);
     if (m.type === 'train') showPads();
@@ -176,9 +186,9 @@ async function boot() {
     chung.tempo = hong.tempo = 1;
     combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train', late: !!c?.late });
     chung.auto = side === 'chung'; hong.auto = side === 'hong';
-    if (m.type !== 'train') intro.start({ title, chung: c ? c.chung : [settings.name || 'BẠN', `${units[0]} · Giáp xanh (Chung)`], hong: c ? c.hong : ['MÁY', `${units[1]} · Giáp đỏ (Hong)`] });
+    if (m.type !== 'train') intro.start({ title, chung: c ? c.chung : [settings.name || tr('BẠN'), tr('%s · Giáp xanh (Chung)', units[0])], hong: c ? c.hong : [tr('MÁY'), tr('%s · Giáp đỏ (Hong)', units[1])] });
     if (m.type === 'ai') bot().setDifficulty(c ? presetFor(c.level) : m.difficulty);
-    if (m.type === 'train') training.start(m.lesson, hong);
+    if (m.type === 'train') { training.start(m.lesson, hong, m.first ? FIRST : LESSONS); if (m.first && !m.lesson) hud.toast(tr('Tập nhanh 3 bước rồi vào trận thử nhé')); }
     chung.ring.visible = m.type === 'train' || m.difficulty === 'easy';
     hong.ring.visible = m.type === 'train' || side === 'hong';
     setBag(m.lesson === FREE);
@@ -192,6 +202,7 @@ async function boot() {
     ceremony.stop(); referee.root.visible = true;
     mode = { type: m.bot ? 'ai' : 'net', online: m };
     net = link; setSide(m.side);
+    arena.dress(m.late ? 'violet' : purse.using('mat')); hud.guide(false);
     paused = false; overT = -1; acc = 0; cardT = CARD;
     hud.clear(); hud.lesson(null); hud.online(true); hud.show(true);
     touch.show(false);
@@ -205,9 +216,9 @@ async function boot() {
     if (m.bot) ai.setDifficulty(presetFor(m.names.chung.pts));
     chung.ring.visible = false; hong.ring.visible = side === 'hong';
     setBag(false);
-    const { chung: a, hong: b } = m.names, title = m.title ? esc(m.title) : m.ranked ? 'Đấu xếp hạng' : 'Đấu giao hữu', units = [a, b].map(unitOf), card = (n) => [n.name, `${unitOf(n)} · ${icon('trophy')}${n.pts}`];
+    const { chung: a, hong: b } = m.names, title = m.title ? esc(m.title) : m.ranked ? tr('ĐẤU XẾP HẠNG') : tr('ĐẤU GIAO HỮU'), units = [a, b].map(unitOf), card = (n) => [n.name, `${unitOf(n)} · ${icon('trophy')}${n.pts}`];
     hud.names(a.name, b.name, side, units);
-    const foe = side === 'chung' ? b : a; faces([foe.name, '', foe.look], units);
+    const foe = side === 'chung' ? b : a; faces([foe.name, '', foe.look, foe.wear], units);
     hud.versus({ title, chung: card(a), hong: card(b) });
     rig.play((t) => ({ pos: [-1.6 + t * 0.35, 1.9, 6.6 - t * 0.35], look: [0, 1.05, 0], fov: 40 }));
     arena.cheer(1);
@@ -225,7 +236,8 @@ async function boot() {
 
   /** Máy chủ đã chốt kết quả. */
   function rated(r) {
-    if (combat.match.phase !== 'over' && (menu.current !== 'result' || r.win === null)) stopOnline(r.win, r.left && r.win ? 'Đối thủ đã rời trận' : '');
+    if (combat.match.phase !== 'over' && (menu.current !== 'result' || r.win === null)) stopOnline(r.win, r.left && r.win ? tr('Đối thủ đã rời trận') : '');
+    if (r.win && r.ranked) r.gold = purse.won('online');
     menu.points(ratedPts = r.win !== null && r.ranked ? r : '');
   }
   let ratedPts = null;
@@ -242,11 +254,11 @@ async function boot() {
   function resume() { paused = false; kb.drain(); touch.reset(); }
 
   let lobby = null;
-  const menu = new Menu(root, { onStart: startMatch, onResume: resume, onMenu: startDemo, onAct: (act, data) => { if (ceremony.on) startDemo(); return career.act(act, data) || !!lobby?.act(act, data); } });
+  const menu = new Menu(root, { onStart: startMatch, onResume: resume, onMenu: startDemo, onFirst: () => { menu.show(null); startMatch({ type: 'train', lesson: 0, first: true }); }, onAct: (act, data) => { if (ceremony.on) startDemo(); return career.act(act, data) || !!lobby?.act(act, data); } });
   const career = new CareerScreens({ menu, onHome: startDemo, onAward: award });
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape') { if (menu.current === 'leave') menu.act('stay'); else if (mode.online || !paused) pause(); else { menu.show(null); resume(); } }
-    if (e.code === 'Enter' && !paused && !mode.online) skip();
+    if (e.code === 'Enter' && !paused && !mode.online && !mode.first) skip();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && !mode.online) pause(); });
   addEventListener('resize', () => { if (isPortraitTouch() && !mode.online) pause(); });
@@ -262,10 +274,10 @@ async function boot() {
     if (cardT > 0) return net.flush();
     net.update(dt, me, (mine, theirs) => combat.update(STEP, side === 'hong' ? { chung: theirs, hong: mine } : { chung: mine, hong: theirs }), () => stateHash(combat));
     if (combat.match.phase === 'over') acc += net.lead; // hình đang đi trước: chạy bù cho khỏi giật lùi
-    if (net.desync) { lobby.report(true); return stopOnline(null, 'Lỗi kết nối'); } // cả hai cùng báo thắng → máy chủ huỷ trận
+    if (net.desync) { lobby.report(true); return stopOnline(null, tr('Lỗi kết nối')); } // cả hai cùng báo thắng → máy chủ huỷ trận
     if (net.silent > SILENT) {
-      if (lobby.online.open) { lobby.report(true); stopOnline(true, 'Đối thủ mất kết nối'); } else stopOnline(null, 'Bạn bị mất kết nối');
-    } else if (net.silent > 900) hud.toast('Mạng chậm, đang chờ đối thủ');
+      if (lobby.online.open) { lobby.report(true); stopOnline(true, tr('Đối thủ mất kết nối')); } else stopOnline(null, tr('Bạn bị mất kết nối'));
+    } else if (net.silent > 900) hud.toast(tr('Mạng chậm, đang chờ đối thủ'));
   }
 
   /** Nhạc và khán đài theo cảnh: vào sân thì to, lúc chào thì lặng, đang đấu thì nhỏ và đục, nghỉ giữa hiệp thì to lại. */
@@ -313,16 +325,21 @@ async function boot() {
       if (guess) ahead.back();
       if (medics.on) playMedics(dt);
       referee.update(dt, chung, hong, combat.count);
-      if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); hud.stamina(combat.f); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; const [ev, st] = mode.career?.board ?? ['TAEKWONDO']; arena.score([ev, `${st ? st + ' · ' : ''}HIỆP ${r.index}`]); }
+      if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); hud.stamina(combat.f); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; const [ev, st] = mode.career?.board ?? ['TAEKWONDO']; arena.score([ev, `${st ? st + ' · ' : ''}${tr('HIỆP %d', r.index)}`]); }
 
       // chờ một giây cho máy kia chạy nốt rồi mới báo, vì báo xong là máy chủ thôi chuyển nút
       if (mode.online && overT >= 0 && overT < overAll - 1) { const w = roundsWon(combat.match); lobby.report(combat.match.winner === mode.online.side, [w.chung, w.hong]); }
       if (overT < 0 && combat.match.phase === 'over') { overT = overAll = combat.match.ko ? MEDIC_TIME : 4.6; ratedPts = null; if (menu.current === 'leave') menu.show(null); if (mode.career) career.report(combat.match.winner === side, roundsWon(combat.match)); }
       else if (overT >= 0 && (overT -= dt) < 0) {
+        if (mode.first && mode.type === 'train') {
+          if (FIRST[mode.lesson + 1]) return startMatch({ ...mode, lesson: mode.lesson + 1 });
+          setSetting('met', true);
+          return startMatch({ type: 'ai', difficulty: 'easy', first: true });
+        }
         touch.show(false);
         hud.show(false);
-        if (mode.type === 'train') { paused = true; menu.passed(mode.lesson); }
-        else { overT = 1e9; menu.result(combat.match, mode.career ? { career: true, side } : mode.online && { side: mode.online.side, room: !mode.online.ranked, cup: !!mode.online.title, foe: lobby.foe }); if (ratedPts !== null) menu.points(ratedPts); }
+        if (mode.type === 'train') { paused = true; menu.passed(mode.lesson, mode.gold); }
+        else { overT = 1e9; menu.result(combat.match, mode.career ? { career: true, side } : mode.online && { side: mode.online.side, room: !mode.online.ranked, cup: !!mode.online.title, foe: lobby.foe }, !mode.online && combat.match.winner === side ? purse.won(mode.difficulty) : 0); if (ratedPts !== null) menu.points(ratedPts); }
       }
     }
     rig.update(chung.root.position, hong.root.position, dt);
@@ -349,5 +366,5 @@ async function boot() {
 
 boot().catch((e) => {
   console.error(e);
-  loading.querySelector('.txt').textContent = 'Không tải được game. Kiểm tra mạng rồi mở lại trang.';
+  loading.querySelector('.txt').textContent = tr('Không tải được game. Kiểm tra mạng rồi mở lại trang.');
 });

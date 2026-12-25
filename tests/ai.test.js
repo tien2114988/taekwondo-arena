@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { AIController, AI_PRESETS, presetFor } from '../src/ai/aiController.js';
-import { Training, LESSONS, FREE } from '../src/ai/training.js';
+import { Training, FIRST, LESSONS, FREE } from '../src/ai/training.js';
 import { bout, DT } from './helpers.js';
-import { CFG, moveFor } from '../src/combat/config.js';
+import { CFG } from '../src/combat/config.js';
 import { NO_INTENT } from '../src/fighters/fighterCore.js';
 
 /** rng cố định để kết quả lặp lại được */
@@ -70,29 +70,29 @@ describe('AI', () => {
 
 describe('Tập luyện', () => {
   /** Học viên: lùi `lead` giây trước khi chân chạm, rồi bấm đúng nút gợi ý sau `lag` giây. */
-  function student(i, lead = 0.1, lag = 0) {
+  function student(i, lead = 0.1, lag = 0, list = LESSONS, cues = []) {
     const b = bout(2.4), done = [];
-    let show = {};
-    const hud = new Proxy({}, { get: (_, k) => (k === 'onLesson' || k === 'lesson' ? (x) => { show = x; } : () => {}) });
+    const hud = new Proxy({}, { get: (_, k) => (k === 'lesson' ? (x) => { if (x.cue) cues.push(x.cue); } : () => {}) });
     const t = new Training({ hud, onDone: (n) => done.push(n) });
     b.combat.training = b.chung.auto = true;
     b.combat.onEvent = (e) => t.onEvent(e);
-    t.start(i, b.hong);
-    const L = LESSONS[i];
-    let stepped = -1, wait = 0;
+    t.start(i, b.hong, list);
+    const L = list[i];
+    let stepped = -1, wait = 0, twice = -1;
     for (let k = 0; k < 90 / DT && !done.length; k++) {
       const me = { ...NO_INTENT }, h = b.hong, c = b.chung, gap = c.gapTo(h);
       wait -= DT;
       const btn = L.btn?.call ? L.btn(t.ok) : L.btn, head = !!L.head?.(t.ok);
-      if (h.phase === 'startup' && h.startup - h.t < lead && stepped !== h.attackNo) { stepped = h.attackNo; me.step = -1; }
-      else if (L.kicks.length) { if (t.dodged >= L.kicks.length && t.window > 0 && t.window <= 1.2 - lag && c.state !== 'attack') me.attack = moveFor(btn, head, gap); }
+      if (h.phase === 'startup' && h.startup - h.t < (L.gap === 1.6 ? Math.max(lead, 0.2) : lead) && stepped !== h.attackNo) { stepped = h.attackNo; me.step = L.close ? 1 : -1; twice = L.gap === 1.6 ? k + 4 : -1; }
+      else if (k === twice) me.step = -1; // đòn xa: kéo liền cái thứ hai
+      else if (L.kicks.length) { if (t.dodged >= L.kicks.length && t.window > 0 && t.window <= 1.2 - lag && c.canAct) { me.attack = btn; me.head = head; me.axis = L.fwd && !L.close ? 1 : 0; } }
       else if (L.leo) { // cú đầu vào bụng, chân đang vung thì giữ LÊN bấm một lần
-        if (c.canAct && h.canBeHit && wait <= 0) { if (gap > 1.6) me.axis = 1; else { me.attack = 'truoc'; wait = 1; } }
+        if (c.canAct && h.canBeHit && wait <= 0) { if (gap > 1.45) me.axis = 1; else { me.attack = 'truoc'; wait = 1; } }
         else if (t.up && !c.queued && c.t > 0.1 + lag / 2) { me.attack = 'sau'; me.head = true; }
       }
-      else if (i === 3) { if (c.canAct && wait <= 0) { me.step = 1; wait = 0.6; } if (t.pushed && c.state === 'attack' && c.move.id === 'day') me.attack = 'truoc'; } // chạm TỚI vào sát, chạm nữa để đẩy, rồi đá nối
+      else if (L.why) { if (c.canAct && wait <= 0) { me.step = 1; wait = 0.6; } if (t.pushed && c.state === 'attack' && c.move.id === 'day') me.attack = 'truoc'; } // chạm TỚI vào sát, chạm nữa để đẩy, rồi đá nối
       else if (c.canAct && h.canBeHit && wait <= 0) {
-        if (i === 4 && gap > CFG.clinch) { me.step = 1; wait = 0.6; }
+        if (L.btn?.call && gap > CFG.clinch) { me.step = 1; wait = 0.6; }
         else if (gap > 1.6 + (L.fwd ? 0.6 : 0)) me.axis = 1;
         else me.attack = btn, me.head = head, me.axis = L.fwd ? 1 : 0;
         if (me.attack) wait = 0.35;
@@ -102,6 +102,10 @@ describe('Tập luyện', () => {
     return done;
   }
   LESSONS.forEach((L, i) => it(`bài ${i + 1} (${L.title}) hoàn thành được`, () => expect(student(i)).toEqual([i])));
+  FIRST.forEach((L, i) => it(`dẫn người mới, bước ${i + 1} (${L.title}) hoàn thành được`, () => expect(student(i, 0.1, 0, FIRST)).toEqual([i])));
+  it('đối thủ vung chân thì có chữ nhắc lùi hoặc áp vào', () => {
+    LESSONS.forEach((L, i) => { if (L.kicks.length) { const cues = []; student(i, 0.1, 0, LESSONS, cues); expect(cues, L.title).toContain(L.close ? 'ÁP VÀO!' : 'LÙI!'); } });
+  });
   it('đá bao: bao đứng yên một chỗ, đếm cú trúng và liên hoàn, không bao giờ tự kết thúc', () => {
     const b = bout(1.4), done = [], spot = [b.hong.x, b.hong.z];
     let show = {};
@@ -144,6 +148,20 @@ describe('Tập luyện', () => {
     expect(play([[0, false]])).toEqual([0, expect.stringContaining('Chưa nối kịp')]);
     expect(play([[0, false], [0.5, true]])).toEqual([0, expect.stringContaining('Chưa nối kịp')]);
     for (const open of ['truoc', 'sau']) expect(play([[0, open === 'truoc'], [0.15, true]], open)).toEqual([0, expect.stringContaining('chân trước vào bụng')]);
+  });
+  it('bài 2: lùi sớm quá nên đá trả không tới thì báo đúng là lùi sớm, không báo chậm', () => {
+    const b = bout(1.6), said = [];
+    const t = new Training({ hud: new Proxy({}, { get: (_, k) => (k === 'toast' ? (x) => said.push(x) : () => {}) }), onDone: () => {} });
+    b.combat.training = b.chung.auto = true;
+    b.combat.onEvent = (e) => t.onEvent(e);
+    t.start(1, b.hong);
+    for (let k = 0; k < 4 / DT && !said.length; k++) {
+      const h = b.hong, me = { ...NO_INTENT }, left = h.startup - h.t;
+      if (h.phase === 'startup' && [0.4, 0.3].some((a) => left <= a && left + DT > a)) me.step = -1;
+      if (t.dodged && b.chung.canAct) { me.attack = 'sau'; me.head = true; }
+      b.combat.update(DT, { chung: me, hong: t.update(DT, b.chung) });
+    }
+    expect(said[0]).toContain('Lùi sớm');
   });
   LESSONS.forEach((L, i) => it(`bài ${i + 1} làm được với phản xạ người thường (0,25 giây, né không hoàn hảo)`, () => expect(student(i, 0.2, 0.25)).toEqual([i])));
 });

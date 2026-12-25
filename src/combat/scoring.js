@@ -4,6 +4,7 @@
  * CHỈ chứa dữ liệu & hàm thuần để unit-test được.
  */
 
+import { tr } from '../core/lang.js';
 import { RULES, POINTS } from './config.js';
 export { RULES, POINTS };
 
@@ -106,9 +107,9 @@ const NAME = { chung: 'Chung', hong: 'Hong' };
 export function checkRound(match) {
   const r = match.current;
   if (r.winner) return r.winner;
-  for (const s of ['chung', 'hong']) if (r.gamjeom[s] >= RULES.maxGamJeom) return decide(r, opponentOf(s), `${NAME[s]} bị ${RULES.maxGamJeom} gam-jeom`);
+  for (const s of ['chung', 'hong']) if (r.gamjeom[s] >= RULES.maxGamJeom) return decide(r, opponentOf(s), tr('%s bị %d gam-jeom', NAME[s], RULES.maxGamJeom));
   const gap = r.scores.chung - r.scores.hong;
-  if (!match.late && Math.abs(gap) >= RULES.pointGap) return decide(r, gap > 0 ? 'chung' : 'hong', `Chênh ${RULES.pointGap} điểm`);
+  if (!match.late && Math.abs(gap) >= RULES.pointGap) return decide(r, gap > 0 ? 'chung' : 'hong', tr('Chênh %d điểm', RULES.pointGap));
   return null;
 }
 function decide(r, winner, reason) { r.winner = winner; r.reason = reason; return winner; }
@@ -116,19 +117,19 @@ function decide(r, winner, reason) { r.winner = winner; r.reason = reason; retur
 /** Hòa điểm trong hiệp → xét ưu thế theo đúng thứ tự Điều 15.5. */
 export function superiority(r, rng = Math.random) {
   const steps = [
-    ['điểm đòn xoay', (s) => r.tech[s].spin],
-    ['điểm đá mặt', (s) => r.tech[s].head],
-    ['điểm đá giáp', (s) => r.tech[s].body],
-    ['điểm đấm', (s) => r.tech[s].punch],
-    ['điểm từ gam-jeom', (s) => r.gamjeom[opponentOf(s)]],
-    ['số lần trúng', (s) => r.tech[s].hits],
-    ['trọng tài chấm: chủ động hơn', (s) => r.tech[s].attacks],
+    [tr('điểm đòn xoay'), (s) => r.tech[s].spin],
+    [tr('điểm đá mặt'), (s) => r.tech[s].head],
+    [tr('điểm đá giáp'), (s) => r.tech[s].body],
+    [tr('điểm đấm'), (s) => r.tech[s].punch],
+    [tr('điểm từ gam-jeom'), (s) => r.gamjeom[opponentOf(s)]],
+    [tr('số lần trúng'), (s) => r.tech[s].hits],
+    [tr('trọng tài chấm: chủ động hơn'), (s) => r.tech[s].attacks],
   ];
   for (const [why, f] of steps) {
     const d = f('chung') - f('hong');
     if (d) return { winner: d > 0 ? 'chung' : 'hong', why };
   }
-  return { winner: rng() < 0.5 ? 'chung' : 'hong', why: 'trọng tài chấm' };
+  return { winner: rng() < 0.5 ? 'chung' : 'hong', why: tr('trọng tài chấm') };
 }
 
 /** Kết thúc hiệp (hết giờ hoặc đã phân định). @returns {'continue'|'over'} */
@@ -137,15 +138,15 @@ export function endRound(match, rng) {
   r.running = false;
   r.finished = true;
   if (!checkRound(match)) {
-    if (chung !== hong) decide(r, chung > hong ? 'chung' : 'hong', 'Hơn điểm');
-    else { const s = superiority(r, rng); decide(r, s.winner, `Hòa điểm, hơn ${s.why}`); }
+    if (chung !== hong) decide(r, chung > hong ? 'chung' : 'hong', tr('Hơn điểm'));
+    else { const s = superiority(r, rng); decide(r, s.winner, tr('Hòa điểm, hơn %s', s.why)); }
   }
   match.rounds.push(r);
   const w = roundsWon(match);
   if (w[r.winner] >= RULES.roundsToWin) {
     match.phase = 'over';
     match.winner = r.winner;
-    match.winReason = `Thắng ${w[r.winner]}–${w[opponentOf(r.winner)]} hiệp`;
+    match.winReason = tr('Thắng %d–%d hiệp', w[r.winner], w[opponentOf(r.winner)]);
     return 'over';
   }
   match.round += 1;
@@ -208,12 +209,12 @@ export function trackPassive(match, dt, attacking, x) {
     const back = ['chung', 'hong'].filter((s) => x[s] < match.stillX[s] - 0.3);
     match.still = 0;
     match.passive = both(() => 0);
-    for (const s of back.length === 1 ? back : ['chung', 'hong']) out.push({ side: s, reason: 'Né tránh, không ra đòn' });
+    for (const s of back.length === 1 ? back : ['chung', 'hong']) out.push({ side: s, reason: tr('Né tránh, không ra đòn') });
   }
   for (const s of ['chung', 'hong']) {
     if (match.passive[s] < RULES.passiveLimit) continue;
     match.passive[s] = 0;
-    out.push({ side: s, reason: `${RULES.passiveLimit} giây không ra đòn` });
+    out.push({ side: s, reason: tr('%d giây không ra đòn', RULES.passiveLimit) });
   }
   return out.length ? out : null;
 }

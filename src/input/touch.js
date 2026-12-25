@@ -4,14 +4,15 @@
  * Đang kéo lên mà bấm nút đá = đá MẶT.
  */
 import { settings, onSettings } from '../core/settings.js';
-import { vibrate } from './index.js';
-import { moveFor } from '../combat/config.js';
+import { tr } from '../core/lang.js';
+import { isTouchDevice, vibrate } from './index.js';
+import { MOVES, moveFor, spanOf } from '../combat/config.js';
 
 /** Bốn nút, xếp hai hàng; nút hay dùng nằm hàng dưới, gần ngón cái. */
 const PADS = [['che', 3], ['tuyt', 4], ['truoc', 1], ['sau', 2]];
 /** Chữ trên nút = đòn sẽ ra nếu bấm ngay lúc này. */
 const LABEL = { nhanh: 'TRƯỚC', tat: 'SAU', ap: 'TẠT', dam: 'ĐẤM', dap: 'ĐẠP', dap_sau: 'ĐẠP', che_truoc: 'CHẺ', che_sau: 'CHẺ', tuyt: 'TUÝT', lai: 'LÁI', xoay: '360' };
-const labelOf = (...a) => LABEL[moveFor(...a).replace('_mat', '')];
+const labelOf = (...a) => tr(LABEL[moveFor(...a).replace('_mat', '')]);
 
 /** Kéo trượt nhanh trên cần gạt = giật 1 nhịp. Tính theo quãng ngón tay lướt, nên đặt ngón ở đâu cũng được; đặt yên hay kéo chậm thì chỉ là đi. */
 export class Flick {
@@ -38,11 +39,11 @@ export class TouchPad {
   /** @param {HTMLElement} root */
   constructor(root) {
     this.el = document.createElement('div');
-    this.el.className = 'touch';
+    this.el.className = isTouchDevice() ? 'touch' : 'touch keys'; // máy tính: chỉ hiện lúc tập, kèm phím phải bấm
     this.el.innerHTML = `
-      <div class="zone stick-zone"><div class="stick"><i></i><b>MẶT</b><em>TỚI</em></div></div>
+      <div class="zone stick-zone"><div class="stick"><i></i><b>${tr('MẶT')}<kbd>W</kbd></b><em>${tr('TỚI')}<kbd>D</kbd></em><u>${tr('LÙI')}<kbd>A</kbd></u></div></div>
       <div class="zone act-zone"><div class="pads">${PADS.map(([k, n]) => `<div class="pad ${k}" data-k="${k}" role="button" aria-label="${labelOf(k)}"><small>${n}</small><span>${labelOf(k)}</span></div>`).join('')}</div>
-      <div class="swipe-hint">Chạm: vòng cầu trước · vuốt tới: vòng cầu sau (chéo lên: vào mặt) · lên: chẻ · xuống: đạp · chéo xuống trước: tuýt · chéo xuống sau: lái · vòng tròn: 360 · vuốt lùi: lùi</div></div>`;
+      <div class="swipe-hint">${tr('Chạm: vòng cầu trước · vuốt tới: vòng cầu sau (chéo lên: vào mặt) · lên: chẻ · xuống: đạp · chéo xuống trước: tuýt · chéo xuống sau: lái · vòng tròn: 360 · vuốt lùi: lùi')}</div></div>`;
     root.appendChild(this.el);
     this.stick = this.el.querySelector('.stick');
     this.knob = this.stick.querySelector('i');
@@ -63,18 +64,21 @@ export class TouchPad {
     this.stick.classList.remove('on', 'head');
     this.knob.style.transform = '';
   }
-  /** Chữ trên nút đổi theo cự ly và cần gạt. */
+  /** Chữ trên nút đổi theo cự ly và cần gạt; nút sáng lên khi đối thủ đang đứng vừa tầm của đúng đòn đó. */
   label(gap, { head, axis }) {
     for (const p of this.el.querySelectorAll('.pad')) {
       const v = labelOf(p.dataset.k, head, gap, false, axis * this.toward > 0), s = p.querySelector('span');
+      const fwd = axis * this.toward > 0, m = MOVES[moveFor(p.dataset.k, head, gap, false, fwd)], r = spanOf(m, fwd);
+      p.classList.toggle('good', gap >= r.near && gap <= r.far);
       if (s.textContent !== v) { s.textContent = v; p.classList.toggle('alt', v !== labelOf(p.dataset.k)); }
     }
   }
   /** Gợi ý nút cần bấm trong bài tập. */
-  hint(btn, head, fwd) {
+  hint(btn, head, fwd, back) {
     for (const p of this.el.querySelectorAll('.pad')) p.classList.toggle('hint', p.dataset.k === btn);
     this.stick.classList.toggle('want-head', !!head);
     this.stick.classList.toggle('want-fwd', !!fwd);
+    this.stick.classList.toggle('want-back', !!back);
   }
 
   bindStick(zone) {

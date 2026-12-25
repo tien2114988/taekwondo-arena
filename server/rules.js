@@ -30,6 +30,8 @@ export function cleanName(s) {
 const NAMES = ['Tuấn Kiệt', 'minhkhoa', 'Bảo Ngọc', 'Hoàng Long', 'thanhtam', 'Gia Bảo', 'Khánh Linh', 'ducanh', 'Quốc Huy', 'Phương Thảo', 'hainam', 'Nhật Minh', 'Trúc Anh', 'vietanh', 'Đăng Khoa', 'Hải Đăng', 'ngocmai', 'Thành Đạt', 'Mỹ Duyên', 'trunghieu', 'Anh Thư', 'Phúc Lâm', 'kimngan', 'Tiến Dũng', 'Hồng Phúc', 'baolong', 'Thu Hà', 'Công Vinh', 'lananh', 'Hữu Phước'];
 /** Gương mặt người chơi chọn: chỉ là mã ngắn để máy kia vẽ, lạ thì bỏ. */
 export const cleanLook = (s) => (/^[a-z]{2,10}$/.test(s) ? s : undefined);
+/** Đồ trang trí đang mặc, "võ phục.đai": máy kia tự vẽ, lạ thì bỏ. */
+export const cleanWear = (s) => (/^[a-z]{2,10}\.[a-z]{2,10}$/.test(s) ? s : undefined);
 /** Tên đơn vị in trên áo: chữ hoa, tối đa 10 ký tự, chỉ chữ, số, dấu cách, chấm, gạch nối. Trống = không có. */
 export const cleanUnit = (s) => [...String(s ?? '').normalize('NFC').toUpperCase().replace(/[^\p{L}\p{N} .-]/gu, '').replace(/ +/g, ' ').trim()].slice(0, 10).join('').trim();
 /** Tên và điểm cho đối thủ máy khi không có người: sát trình với người chơi, không trùng tên họ. */

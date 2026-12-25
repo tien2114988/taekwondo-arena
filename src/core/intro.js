@@ -2,6 +2,7 @@
  * Màn vào sân theo trình tự thi đấu WT (Điều 10): hai võ sĩ ôm mũ đi vào, đứng đối diện, nghiêm – chào,
  * đội mũ, rồi mới "Joon-bi". Chạm màn hình hoặc Enter để bỏ qua.
  */
+import { tr } from './lang.js';
 const START = 5.4, MARK = 1.2, SPEED = 1.35;
 const ease = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
 const mix = (a, b, k) => a + (b - a) * k;
@@ -24,8 +25,8 @@ export class Intro {
       [2.67, () => { chung.perform('walk'); this.follow(chung); hud.athlete(names, 'chung'); arena.cheer(1); }],
       [5.33, () => { hong.perform('walk'); this.follow(hong); hud.athlete(names, 'hong'); arena.cheer(1); }],
       [8, () => { hud.athlete(null); rig.play((t) => ({ pos: [mix(0.9, 0.3, ease(t / 5)), 1.25, 5.4], look: [0, 1.05, 0], fov: 40 })); }],
-      [8.9, () => { this.both('attention'); hud.announce('CHA-RYEOT', 'Nghiêm', 800); }],
-      [9.9, () => { this.both('bow'); hud.announce('KYEONG-RYE', 'Chào', 1000); }],
+      [8.9, () => { this.both('attention'); hud.announce('CHA-RYEOT', tr('Nghiêm'), 800); }],
+      [9.9, () => { this.both('bow'); hud.announce('KYEONG-RYE', tr('Chào'), 1000); }],
       [11.1, () => this.both('attention')],
       [11.6, () => this.both('helmet')],
       [12.35, () => { chung.wearHelmet(true); hong.wearHelmet(true); }],

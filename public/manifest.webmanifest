@@ -1,8 +1,8 @@
 {
   "name": "Taekwondo Tournament",
   "short_name": "Taekwondo",
-  "description": "Game đối kháng Taekwondo 3D — giữ nhịp, lùi nhịp né đòn, phản đòn.",
-  "lang": "vi",
+  "description": "3D Taekwondo fighting game: step back, dodge and counter.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

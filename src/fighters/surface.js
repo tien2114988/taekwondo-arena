@@ -1,8 +1,9 @@
 /** Vật liệu của người: vải và da, viết bằng TSL nên chạy được cả trên WebGPU lẫn WebGL 2. */
 import * as THREE from 'three';
 import { MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu';
-import { attribute, bitangentViewFrame, diffuseColor, materialColor, mix, normalMap, normalView, normalViewGeometry, positionLocal, positionGeometry, positionViewDirection, texture, uniform, uv, vec3 } from 'three/tsl';
+import { Fn, If, abs, atan, attribute, bitangentViewFrame, diffuseColor, dot, float, floor, fract, length, max, mod, select, sin, smoothstep, step, vec2, materialColor, mix, normalMap, normalView, normalViewGeometry, positionLocal, positionGeometry, positionViewDirection, texture, uniform, uv, vec3 } from 'three/tsl';
 import { weave, pores } from '../core/detail.js';
+import { BELTS, KITS } from './looks.js';
 
 /** Hướng bề mặt nướng từ Blender cộng thêm chi tiết lặp. */
 const layered = (base, detail, times, amount) => { const d = texture(detail, uv().mul(times)).xy.sub(0.5).mul(amount), b = base ? texture(base).xyz : vec3(0.5, 0.5, 1); return normalMap(vec3(b.xy.add(d), b.z)); };
@@ -31,21 +32,75 @@ export function dress(mesh, store, { wrinkle = 0, skin = 'cloth', ...opt }) {
   mesh.frustumCulled = false;
 }
 
+const rnd = (c) => { const q = fract(c.mul(vec3(0.1031, 0.103, 0.0973))), r = q.add(dot(q, q.yxz.add(33.33))); return fract(r.x.add(r.y).mul(r.z)); };
+const cloud = Fn(([at]) => {
+  const p = at.mul(8).add(30).toVar(), c = floor(p).toVar(), g = fract(p), f = g.mul(g).mul(g.mul(-2).add(3)).toVar(), h = (x, y, z) => rnd(c.add(vec3(x, y, z)));
+  return mix(mix(mix(h(0, 0, 0), h(1, 0, 0), f.x), mix(h(0, 1, 0), h(1, 1, 0), f.x), f.y), mix(mix(h(0, 0, 1), h(1, 0, 1), f.x), mix(h(0, 1, 1), h(1, 1, 1), f.x), f.y), f.z);
+});
+/** Hoạ tiết của võ phục, tô theo chỗ trên người ở dáng gốc. Cùng cách tính với art_color trong shaders/cloth.gdshader của app. */
+const paint = Fn(([art, p, col, fold]) => {
+  const x = abs(p.x).toVar(), arm = dot(vec2(x.sub(0.2), float(1.43).sub(p.y)), vec2(0.6, 0.8)).toVar(), sleeve = x.greaterThan(0.2).and(p.y.greaterThan(0.85)).and(arm.greaterThan(0)).toVar();
+  const up = select(sleeve, float(0.62).sub(arm), p.y).toVar(), out = col.toVar(); // up: cách gấu bao xa
+  const n = cloud(p.mul(vec3(2.6, 1.1, 2.6))).add(cloud(p.mul(5)).mul(0.5)).sub(0.75).toVar(), cut = (v, a, b) => smoothstep(b, a, v).oneMinus(); // giảm dần từ b tới a
+  If(art.lessThan(1.5), () => {
+    const h = up.add(n.mul(0.7)), k = select(sleeve, cut(h, 0.42, 0.3), cut(h, 0.6, 0.42));
+    out.assign(mix(col, mix(vec3(1, 0.62, 0.05), vec3(0.75, 0.05, 0.01), smoothstep(0.12, 0.5, h)).mul(fold), k));
+  }).ElseIf(art.lessThan(2.5), () => {
+    const sky = mix(mix(vec3(0.012, 0.014, 0.06), vec3(0.22, 0.05, 0.42), smoothstep(-0.12, 0.3, n)), vec3(0.05, 0.4, 0.62), smoothstep(0.12, 0.42, cloud(p.mul(1.7).add(0.4)).sub(0.45)).mul(0.8));
+    const q = p.mul(46), r = fract(sin(dot(floor(q), vec3(12.99, 78.23, 37.72))).mul(43758.55));
+    out.assign(sky.mul(fold.mul(0.6).add(0.4)).add(step(0.955, r).mul(cut(length(fract(q).sub(0.5)), 0.42, 0.1)).mul(vec3(0.9, 0.95, 1))));
+  }).ElseIf(art.lessThan(3.5), () => {
+    const side = select(sleeve, float(1), smoothstep(0.1, 0.17, x)), band = sin(up.mul(58).add(n.mul(9)).add(x.mul(16)));
+    out.assign(mix(col, mix(vec3(0.95, 0.38, 0.03).mul(fold), vec3(0.02, 0.018, 0.02), smoothstep(0.25, 0.45, band)), side.mul(cut(up, 0.75, 0.55))));
+  }).Else(() => { // vảy xếp so le, dày ở gấu quần, cổ tay rồi thưa dần lên người
+    const g = select(sleeve, vec2(p.z, up), vec2(atan(x.sub(0.12), p.z.add(0.012)).mul(0.09), p.y)).mul(vec2(30, 19)).toVar();
+    const c = fract(vec2(g.x.add(mod(floor(g.y), 2).mul(0.5)), g.y)).sub(vec2(0.5, 1)), d = length(c.mul(vec2(1, 0.95))).toVar(), h = up.add(n.mul(0.35)), k = select(sleeve, cut(h, 0.44, 0.2), cut(h, 0.78, 0.3));
+    const gold = mix(vec3(0.62, 0.26, 0.01), vec3(1, 0.7, 0.1), smoothstep(0.1, 0.85, d)).mul(fold.mul(0.75).add(0.45));
+    out.assign(mix(col, select(d.greaterThan(0.86), vec3(0.09, 0.04, 0.01), gold), k));
+  });
+  return out;
+});
+
 /**
- * Tên đơn vị in đen sau tà áo, dưới mép giáp (WT: chữ Verdana đậm, vùng 30 x 12 cm). Tên dài thì ép hẹp lại cho vừa.
- * @returns {(text:string)=>void} đổi chữ
+ * Võ phục, đai (looks.js) và tên đơn vị in sau tà áo, dưới mép giáp (WT: chữ Verdana đậm, vùng 30 x 12 cm; tên dài thì ép hẹp lại cho vừa).
+ * @returns {{print:(text:string)=>void, wear:(code:string)=>void}} đổi chữ, đổi đồ ("võ phục.đai", mã lạ hoặc trống thì đồ thường)
  */
-export function backPrint(...meshes) {
+export function costume(...meshes) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), t = new THREE.CanvasTexture(c), p = positionGeometry;
   c.width = 512; c.height = 205;
   t.anisotropy = 8;
-  const at = p.xy.sub(vec3(0.15, 0.8, 0).xy).div(vec3(-0.3, 0.12, 1).xy), ink = p.z.lessThan(0).select(texture(t, at).a, 0);
-  for (const m of meshes) m.material.colorNode = materialColor.mul(ink.mul(0.94).oneMinus());
-  return (text) => {
-    g.clearRect(0, 0, 512, 205);
-    g.font = '900 150px Verdana, "DejaVu Sans", sans-serif'; g.textAlign = 'center';
-    g.fillText(text, 256, 167, 490); // chừa chỗ cho dấu trên dưới
-    t.needsUpdate = true;
+  const tint = uniform(new THREE.Color(1, 1, 1)), light = uniform(0), art = uniform(0), [trim, belt, edge] = [0, 0, 0].map(() => uniform(new THREE.Vector4())); // w = 0: giữ màu đen có sẵn trong ảnh
+  const color = Fn(() => {
+    const pic = materialColor.rgb.toVar(), col = pic.mul(tint).toVar();
+    If(trim.w.add(belt.w).add(edge.w).greaterThan(0), () => {
+      const x = abs(p.x).toVar(), y = p.y, black = smoothstep(0.025, 0.06, max(pic.r, max(pic.g, pic.b))).oneMinus().toVar();
+      If(art.greaterThan(0.5), () => { col.assign(mix(paint(art, p, col, pic.g.mul(1.2)), col, black)); });
+      If(y.greaterThan(1.2), () => { col.assign(mix(col, trim.rgb, black.mul(trim.w))); }).ElseIf(y.greaterThan(0.7).and(x.lessThan(0.3)), () => {
+        const b = select(edge.w.greaterThan(0).and(select(y.greaterThan(0.93), y.lessThan(1), p.x.greaterThan(0))), edge, belt);
+        col.assign(mix(col, b.rgb, black.mul(b.w)));
+      });
+      const leg = x.sub(mix(0.185, 0.09, y.div(0.9))), arm = x.sub(0.2).mul(0.8).add(y.sub(1.43).mul(0.6)), onLeg = y.greaterThan(0.12).and(y.lessThan(0.9));
+      const stripe = abs(p.z.add(0.012)).lessThan(0.014).and(select(onLeg, leg.greaterThan(0), y.greaterThan(1).and(arm.greaterThan(0)).and(x.greaterThan(0.1)))).and(abs(art.sub(2)).greaterThan(0.5));
+      col.assign(mix(col, trim.rgb.mul(pic), select(stripe, trim.w, 0)));
+    });
+    const at = p.xy.sub(vec2(0.15, 0.8)).div(vec2(-0.3, 0.12));
+    return mix(col, vec3(light), select(p.z.lessThan(0), texture(t, at).a, 0).mul(0.94));
+  });
+  for (const m of meshes) m.material.colorNode = color();
+  const paintIn = (u, hex) => { const k = new THREE.Color(hex || 0); u.value.set(k.r, k.g, k.b, hex ? 1 : 0); };
+  return {
+    print(text) {
+      g.clearRect(0, 0, 512, 205);
+      g.font = '900 150px Verdana, "DejaVu Sans", sans-serif'; g.textAlign = 'center';
+      g.fillText(text, 256, 167, 490); // chừa chỗ cho dấu trên dưới
+      t.needsUpdate = true;
+    },
+    wear(code = '') {
+      const [k, b] = code.split('.'), kit = Object.hasOwn(KITS, k) ? KITS[k] : KITS.trang, sash = Object.hasOwn(BELTS, b) ? BELTS[b] : BELTS.den;
+      tint.value.set(kit[1]); paintIn(trim, kit[2]); art.value = kit[3] || 0;
+      paintIn(belt, sash[1]); paintIn(edge, sash[2]);
+      light.value = +(tint.value.g < 0.2); // áo tối thì chữ trắng
+    },
   };
 }
 

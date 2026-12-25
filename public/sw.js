@@ -5,7 +5,7 @@
    - Tài nguyên cùng nguồn (JS/CSS/ảnh/GLB/âm): cache-first, tải mới rồi cập nhật cache.
    Tăng số ở CACHE mỗi lần đưa bản mới lên. */
 
-const CACHE = 'tkd-arena-v30';
+const CACHE = 'tkd-arena-v31';
 const CORE = ['./manifest.webmanifest', './icon.svg', './icon-180.png'];
 
 /** JS/CSS/GLB/WebP có mã băm trong tên nên phải đọc từ trang chính; nhờ vậy mở 1 lần là chơi offline được. */
@@ -16,6 +16,10 @@ async function precache() {
   const html = await page.clone().text();
   const built = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css|glb|webp))"/g)].map((m) => m[1]);
   await cache.addAll([...CORE, ...built].map((u) => new Request(u, { cache: 'reload' })));
+  for (const u of built.filter((x) => x.endsWith('.js'))) { // các thứ tiếng nằm ở file riêng, tên chỉ có trong JS chính
+    const js = await (await cache.match(u)).text(), dir = new URL(u, self.location.href);
+    await cache.addAll([...js.matchAll(/import\([`"']\.\/([\w-]+\.js)[`"']\)/g)].map((m) => new Request(new URL(m[1], dir), { cache: 'reload' })));
+  }
   await cache.put('./', page);
 }
 

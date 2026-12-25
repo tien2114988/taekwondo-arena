@@ -16,11 +16,24 @@ const ROWS = 13, RISE = 0.44, DEPTH = 0.86, SEAT = 0.58;
 const FLOOR = -H;
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.9, ...o });
+/** Màu của từng kiểu sân (looks.js MATS và `violet` cho các trận lớn), theo VENUES trong view/arena.gd của app, nâng sáng cho hợp ánh sáng bên web. */
+const VENUES = {
+  violet: { inner: '#8b80e6', band: '#ecebfb', outer: '#3b2a9c', led: '#2a1d84', accent: '#6c54ff', seat: '#2c226e' },
+  blue: { inner: '#2350b8', band: '#e6b800', outer: '#163c98', led: '#0d1f9c', accent: '#2f6bff', seat: '#3a4150' },
+  ngoc: { inner: '#139b8e', band: '#f7cf45', outer: '#0b6b64', led: '#046a5f', accent: '#19d3b5', seat: '#2c4a45' },
+  cam: { inner: '#d95a28', band: '#ffe9c4', outer: '#8f2d1a', led: '#a8340c', accent: '#ff8a3c', seat: '#5a3324' },
+  dem: { inner: '#272d43', band: '#22c7ff', outer: '#171c2a', led: '#0b4a78', accent: '#22c7ff', seat: '#2a3040' },
+  tuyet: { inner: '#82bfe6', band: '#1f6fb8', outer: '#5896c0', led: '#2a7fc0', accent: '#9fe0ff', seat: '#40586c' },
+  kim: { inner: '#1f1b12', band: '#ffc21a', outer: '#7a5207', led: '#7a5200', accent: '#ffc94a', seat: '#4a3a18' },
+};
+const blend = (a, b, k) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
+
 function canvasTexture(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
+  t.userData.redraw = () => { draw(c.getContext('2d'), w, h); t.needsUpdate = true; };
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
@@ -37,6 +50,7 @@ export class Arena {
     this.excite = uniform(0.15);
     this.level = 0.15;
     this.rng = seeded(11);
+    this.v = VENUES[(this.venue = 'blue')];
     this.stage();
     this.lights();
     this.group = new THREE.Group();
@@ -46,6 +60,20 @@ export class Arena {
     this.stands();
     this.walls();
     this.roof();
+    this.tint();
+  }
+
+  /** Thay màu sân. @param {string} n mã trong VENUES */
+  dress(n) {
+    if (this.venue === n || !VENUES[n]) return;
+    this.v = VENUES[(this.venue = n)];
+    for (const t of [this.floor, this.led, this.wash]) t.userData.redraw();
+    this.tint();
+  }
+  tint() {
+    const { inner, outer, led, seat } = this.v;
+    this.skirt.color.set(blend(outer, '#000000', 0.35)); this.desk.color.set(blend(led, '#000000', 0.35)); this.seats.color.set(seat);
+    for (const h of this.bounce) h.groundColor.set(blend(inner, '#6a6a80', 0.35)); // sàn hắt màu ngược lên người
   }
 
   add(geo, mat, x = 0, y = 0, z = 0, ry = 0) {
@@ -62,23 +90,24 @@ export class Arena {
     /** Bát giác đều có khoảng cách tâm–cạnh h. */
     const oct = (g, h) => { const c = h * (Math.SQRT2 - 1); g.beginPath(); for (const [x, y] of [[h, -c], [h, c], [c, h], [-c, h], [-h, c], [-h, -c], [-c, -h], [c, -h]]) g.lineTo(q(x), q(y)); g.closePath(); };
     const word = (g, text, size, y, turn = 0) => { g.save(); g.translate(S / 2, S / 2); g.rotate(turn); g.font = `800 ${size * k}px "Avenir Next Condensed","Arial Narrow",sans-serif`; g.fillText(text, 0, y * k); g.restore(); };
-    const map = canvasTexture(S, S, (g) => {
-      g.fillStyle = '#3b2a9c'; g.fillRect(0, 0, S, S);
+    const map = this.floor = canvasTexture(S, S, (g) => {
+      const { inner, band, outer } = this.v, ink = blend(inner, '#ffffff', 0.62), rng = seeded(5);
+      g.fillStyle = outer; g.fillRect(0, 0, S, S);
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = 'rgba(214,208,255,.92)';
+      g.fillStyle = blend(outer, '#ffffff', 0.72);
       for (let i = 0; i < 4; i++) word(g, 'TAEKWONDO', 0.62, 5.0, (i * Math.PI) / 2);
-      oct(g, OCTAGON.half); g.fillStyle = '#ecebfb'; g.fill();            // dải vạch trắng 60 cm, mép ngoài là ranh giới
-      oct(g, OCTAGON.half - 0.6); g.fillStyle = '#8b80e6'; g.fill();
-      g.fillStyle = 'rgba(240,238,255,.5)'; word(g, '태권도', 0.62, 0.04); word(g, 'TAEKWONDO', 0.3, 0.72);
-      g.strokeStyle = 'rgba(240,238,255,.5)'; g.lineWidth = 0.04 * k; g.beginPath(); g.arc(S / 2, S / 2, 1.18 * k, 0, 7); g.stroke();
+      oct(g, OCTAGON.half); g.fillStyle = band; g.fill();            // dải vạch 60 cm, mép ngoài là ranh giới
+      oct(g, OCTAGON.half - 0.6); g.fillStyle = inner; g.fill();
+      g.fillStyle = ink; word(g, '태권도', 0.62, 0.04); word(g, 'TAEKWONDO', 0.3, 0.72);
+      g.strokeStyle = ink; g.lineWidth = 0.04 * k; g.beginPath(); g.arc(S / 2, S / 2, 1.18 * k, 0, 7); g.stroke();
       // mép các tấm thảm 1 m, vết chân mờ
-      g.strokeStyle = 'rgba(20,10,80,.1)'; g.lineWidth = 2;
+      g.strokeStyle = 'rgba(10,10,50,.1)'; g.lineWidth = 2;
       for (let i = 0; i <= STAGE; i++) for (const f of [0, 1]) { g.beginPath(); g.moveTo(f ? 0 : i * k, f ? i * k : 0); g.lineTo(f ? S : i * k, f ? i * k : S); g.stroke(); }
-      for (let i = 0; i < 900; i++) { const a = this.rng() * 7, r = Math.sqrt(this.rng()) * 3.6; g.fillStyle = `rgba(${this.rng() < 0.5 ? '255,255,255' : '30,18,110'},${0.02 + this.rng() * 0.035})`; g.beginPath(); g.ellipse(q(Math.cos(a) * r), q(Math.sin(a) * r), 4 + this.rng() * 22, 3 + this.rng() * 8, this.rng() * 7, 0, 7); g.fill(); }
+      for (let i = 0; i < 900; i++) { const a = rng() * 7, r = Math.sqrt(rng()) * 3.6; g.fillStyle = `rgba(${rng() < 0.5 ? '255,255,255' : '14,14,60'},${0.02 + rng() * 0.035})`; g.beginPath(); g.ellipse(q(Math.cos(a) * r), q(Math.sin(a) * r), 4 + rng() * 22, 3 + rng() * 8, rng() * 7, 0, 7); g.fill(); }
     });
     const mat = this.add(new THREE.PlaneGeometry(STAGE, STAGE).rotateX(-Math.PI / 2), std({ map, roughness: 0.62, envMapIntensity: 0.5 }), 0, 0.005);
     mat.receiveShadow = true;
-    this.add(new THREE.BoxGeometry(STAGE + 0.5, H, STAGE + 0.5), std({ color: 0x221a5c }), 0, -H / 2);
+    this.add(new THREE.BoxGeometry(STAGE + 0.5, H, STAGE + 0.5), (this.skirt = std({})), 0, -H / 2);
     // vệt đèn quanh sàn: bên xanh, bên đỏ
     for (const [c, s] of [[0x3f7dff, -1], [0xff3b52, 1]]) {
       const glow = new THREE.MeshBasicMaterial({ color: c }), half = (STAGE + 0.56) / 2;
@@ -92,12 +121,14 @@ export class Arena {
     this.add(new THREE.CircleGeometry(40, 40).rotateX(-Math.PI / 2), std({ color: 0x14112c, roughness: 0.45 }), 0, FLOOR);
     const top = new THREE.DirectionalLight(0xfffaf2, 2.6), front = new THREE.DirectionalLight(0xc9c4ff, 0.9);
     top.position.set(1.6, 12, 3.2); front.position.set(-3, 5, 6);
-    this.group.add(new THREE.HemisphereLight(0xe4e6ff, 0x6a5fc0, 0.7), top, front);
+    this.bounce.push(new THREE.HemisphereLight(0xe4e6ff, 0x6a5fc0, 0.7));
+    this.group.add(this.bounce[1], top, front);
   }
 
   /* ---------------- ánh sáng: đèn trắng truyền hình treo trên cao ---------------- */
   lights() {
-    this.group.add(new THREE.HemisphereLight(0xe4e6ff, 0x6a5fc0, 0.55)); // sàn tím hắt ngược lên
+    this.bounce = [new THREE.HemisphereLight(0xe4e6ff, 0x6a5fc0, 0.55)];
+    this.group.add(this.bounce[0]);
     const key = new THREE.DirectionalLight(0xfffaf2, 2.5);
     key.position.set(1.6, 12, 3.2);
     key.castShadow = true;
@@ -126,9 +157,9 @@ export class Arena {
   /* ---------------- bảng LED + bàn giám định ---------------- */
   boards() {
     const led = canvasTexture(2048, 128, (g, w, h) => {
-      const b = g.createLinearGradient(0, 0, w, 0); b.addColorStop(0, '#2a1d84'); b.addColorStop(0.5, '#4732b8'); b.addColorStop(1, '#2a1d84');
+      const { led, accent } = this.v, b = g.createLinearGradient(0, 0, w, 0); b.addColorStop(0, led); b.addColorStop(0.5, blend(led, accent, 0.3)); b.addColorStop(1, led);
       g.fillStyle = b; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 16; i++) { g.fillStyle = ['#6151da', '#38299f', '#1d1562'][i % 3]; g.beginPath(); g.arc(i * 128 + 64, i % 2 ? 0 : h, 64, 0, 7); g.fill(); }
+      for (let i = 0; i < 16; i++) { g.fillStyle = [blend(led, accent, 0.6), blend(led, accent, 0.15), blend(led, '#000000', 0.5)][i % 3]; g.beginPath(); g.arc(i * 128 + 64, i % 2 ? 0 : h, 64, 0, 7); g.fill(); }
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e9e6ff'; g.font = '800 66px "Avenir Next Condensed","Arial Narrow",sans-serif';
       ['TAEKWONDO', 'TOURNAMENT', 'TAEKWONDO', '태권도'].forEach((t, i) => g.fillText(t, (i + 0.5) * (w / 4), h / 2 + 4));
     });
@@ -141,7 +172,7 @@ export class Arena {
     this.led = led;
 
     // trước bảng LED: bàn giám định; hai bên: huấn luyện viên; sau bảng: phóng viên
-    const cloth = std({ color: 0x241d5c }), top = std({ color: 0xd9dcec, roughness: 0.6 }), screen = new THREE.MeshBasicMaterial({ color: 0x9ecbff });
+    const cloth = this.desk = std({}), top = std({ color: 0xd9dcec, roughness: 0.6 }), screen = new THREE.MeshBasicMaterial({ color: 0x9ecbff });
     const people = [];
     for (const x of [-3.4, 3.4]) {
       this.add(new THREE.BoxGeometry(3, 0.74, 0.7), cloth, x, FLOOR + 0.37, -7.4);
@@ -192,16 +223,17 @@ export class Arena {
       return m;
     };
     inst(step, std({ color: 0x1d1a3d }), blocks);
-    inst(step, std({ color: 0x2c226e, roughness: 0.7 }), seats);
+    inst(step, (this.seats = std({ roughness: 0.7 })), seats);
     this.cameras(flashes);
     inst(step, std({ color: 0x8d92b8, roughness: 0.4, metalness: 0.5 }), rails);
   }
 
   /** Tường nhà thi đấu hắt sáng từ dưới lên, và hàng quốc kỳ treo phía trên khán đài. */
   walls() {
-    const wash = canvasTexture(512, 256, (g, w, h) => {
+    const wash = this.wash = canvasTexture(512, 256, (g, w, h) => {
+      const { accent, led } = this.v;
       g.fillStyle = '#0a0818'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 4; i++) { const x = (i + 0.5) * (w / 4), b = g.createRadialGradient(x, h, 4, x, h, h * 0.95); b.addColorStop(0, i % 2 ? 'rgba(108,84,255,.85)' : 'rgba(58,104,255,.8)'); b.addColorStop(0.5, 'rgba(70,58,190,.28)'); b.addColorStop(1, 'rgba(20,16,60,0)'); g.fillStyle = b; g.fillRect(0, 0, w, h); }
+      for (let i = 0; i < 4; i++) { const x = (i + 0.5) * (w / 4), b = g.createRadialGradient(x, h, 4, x, h, h * 0.95); b.addColorStop(0, (i % 2 ? accent : blend(accent, led, 0.4)) + 'd9'); b.addColorStop(0.5, led + '47'); b.addColorStop(1, led + '00'); g.fillStyle = b; g.fillRect(0, 0, w, h); }
     });
     wash.wrapS = THREE.RepeatWrapping; wash.repeat.set(8, 1);
     this.add(new THREE.CylinderGeometry(27, 27, 13, 48, 1, true), new THREE.MeshBasicMaterial({ map: wash, side: THREE.BackSide, fog: false }), 0, 12.2);

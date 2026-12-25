@@ -7,6 +7,9 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 
 ## Có gì
 
+- **9 thứ tiếng**: Anh, Tây Ban Nha, Bồ Đào Nha, Pháp, Thổ Nhĩ Kỳ, Hàn, Trung giản thể, Trung phồn thể, Việt. Theo ngôn ngữ trình duyệt, không có thì tiếng Anh; đổi trong Cài đặt.
+- **Người mới**: 3 bước tập ngắn rồi một trận thử, bỏ qua lúc nào cũng được. **Cách chơi** dạy bằng hình.
+- **Xu và cửa hàng**: thắng trận, học xong bài, đoạt huy chương thì được xu; đổi lấy võ phục, đai, sàn đấu, hiệu ứng trúng đòn. Chỉ để đẹp, không làm đòn mạnh hơn. Bản web chỉ kiếm xu bằng chơi.
 - **Đấu online**: nhập tên là chơi, tự ghép trận, tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm. Tên tục bị chặn; bấm lá cờ cạnh tên để báo cáo hoặc chặn; xoá dữ liệu trong Cài đặt.
 - **Giải đấu** (với máy): chọn một trong 76 nước (Việt Nam thì chọn thêm 1 trong 34 tỉnh thành, Công an, Quân đội), mỗi mùa đi từ Đại hội toàn quốc qua Cúp Rồng Vàng, Cúp Đông Nam Á, Cúp Bạch Hổ, Vô địch châu Á, Đại hội châu Á, Masters, Siêu Cúp rồi Đại hội Thế giới (tên giải tự đặt, tránh nhãn hiệu của giải thật). Đối thủ có tên (ghép ngẫu nhiên), điểm theo hệ số giải, bốc thăm, nhánh đấu loại trực tiếp; giải càng lớn máy càng mạnh. Lưu trên máy người chơi.
 - **Giải của nhóm bạn**: Phòng → Tạo giải, mời bằng mã hoặc link; 3–16 người loại trực tiếp hoặc 3–8 người vòng tròn, các cặp đấu cùng lúc, xong thì trao huy chương. Ô trên giáp xanh, ô dưới giáp đỏ.
@@ -66,7 +69,7 @@ Trang game và máy chủ là hai Worker riêng trên Cloudflare, nối với re
 
 ### Đăng nhập Google, Facebook, Apple
 
-Mở game lần đầu thì hiện màn đăng nhập, có nút Chơi khách; đăng nhập để đổi máy vẫn còn tên và điểm. Xong là tự về game: web quay lại trang, iPhone dùng cửa sổ đăng nhập của iOS, Android dùng thẻ trình duyệt trong app gọi về một cổng trên chính máy đó. Chưa đặt đủ khoá của bên nào thì game không hiện nút bên đó.
+Mở game lần đầu thì hiện màn đăng nhập: có nút Chơi khách. Trên app iPhone và Android, khách chỉ đấu máy, tập luyện, chơi Giải đấu; đấu online, xếp hạng, mua xu phải đăng nhập. Đăng nhập để đổi máy vẫn còn tên và điểm. Xong là tự về game: web quay lại trang, iPhone dùng cửa sổ đăng nhập của iOS, Android dùng thẻ trình duyệt trong app gọi về một cổng trên chính máy đó. Chưa đặt đủ khoá của bên nào thì game không hiện nút bên đó.
 
 **Google** (<https://console.cloud.google.com/auth/clients>): tạo project → Branding: tên game, email hỗ trợ, trang chủ, link `quyen-rieng-tu.html` → Audience: External rồi **Publish app** → Clients: tạo loại **Web application**, Authorized redirect URI:
 
@@ -99,6 +102,22 @@ npx wrangler secret put APPLE_KEY -c server/wrangler.toml       # Key ID, 10 ký
 npx wrangler secret put APPLE_SECRET -c server/wrangler.toml < AuthKey_XXXX.p8   # cả file .p8
 ```
 
+### Bán xu (chỉ trong app)
+
+Ví xu nằm ở máy chủ theo từng người chơi (`server/shop.js`). App mua xong gửi mã giao dịch, máy chủ hỏi lại Apple hoặc Google rồi mới cộng. Chưa đặt đủ khoá của store nào thì app không hiện chỗ mua trên máy đó.
+
+**App Store Connect** → Users and Access → Integrations → **In-App Purchase** → tạo khoá, tải `.p8` (chỉ tải được một lần). **Google Cloud** → bật Google Play Android Developer API → tạo Service account, tải khoá JSON → **Play Console** → Users and permissions → mời email của service account, cho quyền xem đơn hàng và quản lý đơn hàng.
+
+```bash
+npx wrangler secret put IAP_ISSUER -c server/wrangler.toml    # Issuer ID
+npx wrangler secret put IAP_KEY -c server/wrangler.toml       # Key ID
+npx wrangler secret put IAP_SECRET -c server/wrangler.toml < SubscriptionKey_XXXX.p8
+npx wrangler secret put PLAY_EMAIL -c server/wrangler.toml    # client_email trong file JSON
+npx wrangler secret put PLAY_SECRET -c server/wrangler.toml   # private_key trong file JSON
+```
+
+Chưa làm: tự trừ xu khi store hoàn tiền.
+
 ### Xử lý báo cáo
 
 Đặt khoá một lần: `npx wrangler secret put ADMIN_KEY -c server/wrangler.toml` (chuỗi ngẫu nhiên dài). Chưa đặt thì `/admin` trả 404.
@@ -115,16 +134,17 @@ curl -X POST -H "Authorization: Bearer $ADMIN_KEY" "$A?done=<id>"   # bỏ qua
 
 ```
 src/
-  core/      engine (xoá phông), arena, màn vào sân, trọng tài, camera, cài đặt
+  core/      engine (xoá phông), arena, màn vào sân, trọng tài, camera, cài đặt, lang (đổi tiếng), purse (ví xu, đồ đang mặc)
   combat/    config (mọi thông số), combat (trọng tài), scoring (luật), fx
-  fighters/  fighterCore (logic, không đồ hoạ), poses + rig (dáng, IK), face (khuôn mặt, tóc), fighter (hiển thị), looks (ai mang gương mặt nào)
+  fighters/  fighterCore (logic, không đồ hoạ), poses + rig (dáng, IK), face (khuôn mặt, tóc), fighter (hiển thị), looks (ai mang gương mặt nào, danh sách đồ), surface (vải, da, võ phục)
   career/    luật chế độ Giải đấu: lịch, điểm, điều kiện dự, bốc thăm, nhánh đấu
   ai/        aiController (các mức máy), training (9 bài tập, đá bao)
   input/     keyboard (+ tay cầm), touch
   net/       lockstep (hai máy cùng chạy một trận), ahead (hình đi trước trận thật cho kịp tay), online (WebSocket + WebRTC)
   ui/        hud, menu, lobby (đấu online), cup (giải của nhóm bạn), career (giải đấu), award (trao huy chương), shell (xoay ngang, PWA)
+  lang/      chữ dịch từng thứ tiếng; câu gốc tiếng Việt nằm ngay trong mã, bọc bằng tr('…'), thiếu câu nào thì npm test báo
   audio/     sfx (tổng hợp Web Audio)
-server/      máy chủ ghép trận, phòng, xếp hạng (Cloudflare Worker + Durable Object); rules.js tính điểm, login.js đăng nhập Google và Facebook, cup.js bốc thăm và xếp hạng giải của nhóm bạn
+server/      máy chủ ghép trận, phòng, xếp hạng (Cloudflare Worker + Durable Object); rules.js tính điểm, login.js đăng nhập, shop.js ví xu và cửa hàng, cup.js bốc thăm và xếp hạng giải của nhóm bạn
 scripts/     dựng lại nhân vật: blender/build.sh (người, võ phục, giáp, ảnh bề mặt bằng Blender), model.mjs (khớp, trọng số da), build-character.mjs (gắn xương, xuất GLB), bake-motion.mjs (mocap → motion.json), video/ (quay video demo)
 ```
 

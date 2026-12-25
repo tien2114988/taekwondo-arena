@@ -4,8 +4,9 @@
  * Trận đấu chạy trên máy người chơi; máy chủ chỉ tin kết quả khi hai bên báo giống nhau hoặc một bên bỏ đi.
  */
 import { DurableObject } from 'cloudflare:workers';
-import { START, change, stranger, cleanName, cleanLook, cleanUnit, cleanCode, roomCode, rude, verdict } from './rules.js';
+import { START, change, stranger, cleanName, cleanLook, cleanWear, cleanUnit, cleanCode, roomCode, rude, verdict } from './rules.js';
 import { askUrl, lastPage, logins, unlinkApple, whoIs } from './login.js';
+import { GOODS, PACK, apply, fresh, refill, stores, verify, worn } from './shop.js';
 import { MIN, MAX, draw, late, open, over, sweep, table, walkover, win as advance } from './cup.js';
 
 const WAIT = () => 4000 + Math.random() * 2000; // chờ người chừng 5 giây, không có thì ghép máy
@@ -67,7 +68,12 @@ export class Lobby extends DurableObject {
       CREATE TABLE IF NOT EXISTS apple (who TEXT PRIMARY KEY, token TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS devices (dev TEXT PRIMARY KEY, id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS logins (state TEXT PRIMARY KEY, dev TEXT NOT NULL UNIQUE, via TEXT NOT NULL, origin TEXT NOT NULL, who TEXT, code TEXT, tries INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS wallets (id TEXT PRIMARY KEY, gold INTEGER NOT NULL, room INTEGER NOT NULL, at INTEGER NOT NULL, owned TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS told (dev TEXT PRIMARY KEY, n INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS bought (tx TEXT PRIMARY KEY, id TEXT, sku TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS bought_by ON bought (id);
       CREATE TABLE IF NOT EXISTS banned (id TEXT PRIMARY KEY, name TEXT);`); // banned.name: chỉ cấm tên đó; null = khoá hẳn
+    this.paying = new Set(); // đang hỏi store về hoá đơn của ai
     this.queue = []; // đang tìm trận; có người chờ thì luôn có hẹn giờ nên object không bị cho ngủ
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -114,6 +120,8 @@ export class Lobby extends DurableObject {
     if (m.t === 'login') return this.login(ws, m);
     if (m.t === 'code') return this.claim(ws, m.code);
     if (m.t === 'logout') return this.logout(ws);
+    if (m.t === 'purse') return this.showPurse(ws, m);
+    if (m.t === 'bought') return this.bought(ws, m);
     if (!me.name) return;
     if (m.t === 'find') return this.find(ws);
     if (m.t === 'room') return this.openRoom(ws, !!m.cup);
@@ -135,8 +143,10 @@ export class Lobby extends DurableObject {
     const live = this.one('SELECT id, a, b, na, nb FROM matches WHERE (a = ? OR b = ?) AND b IS NOT NULL', id, id), sent = cleanName(m.name), name = sent && sent === ban?.name ? null : sent, p = this.player(id), unit = cleanUnit(m.unit), badUnit = rude(unit);
     if (name && p.name && name !== p.name) this.sql.exec('UPDATE players SET name = ? WHERE id = ?', name, id);
     const seat = this.one('DELETE FROM away WHERE id = ? RETURNING room, host, wins, secs', id); // còn chỗ trong phòng thì ngồi lại
-    this.put(ws, { id, dev, name, v: String(m.v).slice(0, 40), look: cleanLook(m.look), unit: (!badUnit && unit) || undefined, match: live?.id, ...(live && { foe: live.a === id ? { id: live.b, name: live.nb } : { id: live.a, name: live.na } }), ...(seat && { ...seat, host: !!seat.host, ready: false }) });
+    if (m.purse) this.take(id, dev, m.purse);
+    this.put(ws, { id, dev, name, v: String(m.v).slice(0, 40), look: cleanLook(m.look), wear: worn(cleanWear(m.wear), this.wallet(id).owned), unit: (!badUnit && unit) || undefined, match: live?.id, ...(live && { foe: live.a === id ? { id: live.b, name: live.nb } : { id: live.a, name: live.na } }), ...(seat && { ...seat, host: !!seat.host, ready: false }) });
     this.greet(ws, badUnit);
+    if (m.purse) this.showPurse(ws);
     if (seat) await this.roomChanged(seat.room);
   }
   greet(ws, badUnit) {
@@ -173,12 +183,14 @@ export class Lobby extends DurableObject {
   async claim(ws, code) {
     const { id, dev } = this.info(ws), no = (c) => this.tell(ws, { t: 'error', code: c });
     const l = this.one('SELECT who, via, code FROM logins WHERE dev = ? AND who IS NOT NULL AND tries < ? AND due > ?', dev, TRIES, Date.now());
-    if (l?.code !== String(code)) { this.sql.exec('UPDATE logins SET tries = tries + 1 WHERE dev = ?', dev); return no('code'); }
+    // Google, Facebook hay gắn thêm # vào cuối địa chỉ, iPhone gửi mã kèm cả đuôi đó
+    if (l?.code !== String(code).split('#')[0]) { this.sql.exec('UPDATE logins SET tries = tries + 1 WHERE dev = ?', dev); return no('code'); }
     if (this.inCup(ws)) return no('busy');
     this.sql.exec('DELETE FROM logins WHERE dev = ?', dev);
     if (this.via(id)) return no('login');
     const own = this.one('SELECT id FROM links WHERE who = ?', l.who)?.id;
     if (own && this.one('SELECT 1 AS x FROM banned WHERE id = ? AND name IS NULL', own)) return no('banned');
+    if (own && own !== id) this.pour(id, own);
     this.unqueue(ws);
     await this.forfeit(id); // máy chủ còn giữ chỗ trong phòng, trận bỏ dở từ lần mở game trước
     await this.exitRoom(ws);
@@ -198,6 +210,56 @@ export class Lobby extends DurableObject {
     this.sql.exec('DELETE FROM devices WHERE dev = ?', dev);
     this.put(ws, { id: null, name: null });
     this.tell(ws, { t: 'out', fresh: id === dev });
+  }
+
+  /* ---------------------------------------------- ví xu: xu chơi được máy tự ghi rồi báo lên, xu mua bằng tiền chỉ máy chủ cộng */
+  wallet(id) {
+    const w = this.one('SELECT gold, room, at, owned FROM wallets WHERE id = ?', id), now = Date.now(), pack = this.one("SELECT 1 AS x FROM bought WHERE id = ? AND sku = 'supporter'", id);
+    const all = w ? refill({ ...w, owned: JSON.parse(w.owned) }, now) : fresh(now);
+    if (pack) all.owned.push(...PACK);
+    return all;
+  }
+  keep(id, { gold, room, at, owned }) { this.sql.exec('INSERT OR REPLACE INTO wallets (id, gold, room, at, owned) VALUES (?, ?, ?, ?, ?)', id, gold, room, at, JSON.stringify(owned.filter((k) => !PACK.includes(k)))); }
+  /** Máy gửi `ops` kèm `n` = số việc máy chủ đã nhận trước đó, nên gửi lại sau khi rớt mạng cũng không cộng hai lần. */
+  take(id, dev, { n, ops }) {
+    if (!Number.isSafeInteger(n) || n < 0 || !Array.isArray(ops) || !ops.length || ops.length > 500) return;
+    const had = this.one('SELECT n FROM told WHERE dev = ?', dev)?.n ?? n, news = ops.slice(Math.max(0, had - n));
+    if (news.length) this.keep(id, news.reduce(apply, this.wallet(id)));
+    this.sql.exec('INSERT OR REPLACE INTO told (dev, n) VALUES (?, ?)', dev, Math.max(had, n + ops.length));
+  }
+  showPurse(ws, m, tx) {
+    const { id, dev } = this.info(ws);
+    if (m) this.take(id, dev, m);
+    const { gold, owned } = this.wallet(id);
+    this.tell(ws, { t: 'purse', n: this.one('SELECT n FROM told WHERE dev = ?', dev)?.n ?? null, gold, owned, pay: stores(this.env), tx });
+  }
+  /** Khách vừa đăng nhập vào tài khoản có sẵn: xu và đồ của khách dồn sang. */
+  pour(from, to) {
+    this.sql.exec('UPDATE bought SET id = ? WHERE id = ?', to, from);
+    const old = this.one('DELETE FROM wallets WHERE id = ? RETURNING gold, owned', from);
+    if (!old) return;
+    const w = this.wallet(to);
+    this.keep(to, { ...w, gold: w.gold + old.gold, owned: [...new Set([...w.owned, ...JSON.parse(old.owned)])] });
+  }
+  /** Vừa mua xong trên store. Mỗi hoá đơn chỉ cộng xu một lần; gói ủng hộ thì theo người khôi phục sau cùng.
+      shortcut: chưa trừ lại khi store hoàn tiền; cần thì nhận thông báo hoàn tiền của Apple, Google rồi trừ theo bảng bought. */
+  async bought(ws, { via, sku, tx }) {
+    const { id } = this.info(ws);
+    if (this.paying.has(id)) return this.tell(ws, { t: 'bought', tx, later: true });
+    this.paying.add(id);
+    try {
+      const p = await verify(this.env, via, sku, String(tx));
+      if (this.info(ws).id !== id) return; // vừa đổi tài khoản: máy sẽ báo lại
+      if (!p) return this.tell(ws, { t: 'bought', tx, bad: true });
+      const old = this.one('SELECT id FROM bought WHERE tx = ?', p.key);
+      if (!old) {
+        this.sql.exec('INSERT INTO bought (tx, id, sku, at) VALUES (?, ?, ?, ?)', p.key, id, sku, Date.now());
+        const w = this.wallet(id);
+        if (GOODS[sku]) this.keep(id, { ...w, gold: w.gold + GOODS[sku] });
+      } else if (!GOODS[sku]) this.sql.exec('UPDATE bought SET id = ? WHERE tx = ?', id, p.key);
+      await p.close?.();
+      this.showPurse(ws, null, tx);
+    } catch (e) { console.error('hoá đơn', via, e.message); this.tell(ws, { t: 'bought', tx, later: true }); } finally { this.paying.delete(id); }
   }
 
   top(ws) {
@@ -244,6 +306,8 @@ export class Lobby extends DurableObject {
     this.sql.exec('DELETE FROM players WHERE id = ?', id); this.sql.exec('DELETE FROM away WHERE id = ?', id);
     this.sql.exec('DELETE FROM blocks WHERE by = ? OR target = ?', id, id); this.sql.exec('DELETE FROM reports WHERE by = ? OR target = ?', id, id);
     this.sql.exec('DELETE FROM links WHERE id = ?', id); this.sql.exec('DELETE FROM devices WHERE id = ? OR dev = ?', id, dev); this.sql.exec('DELETE FROM logins WHERE dev = ?', dev);
+    for (const x of [id, dev]) { this.sql.exec('DELETE FROM wallets WHERE id = ?', x); this.sql.exec('UPDATE bought SET id = NULL WHERE id = ?', x); } // hoá đơn giữ lại không kèm người mua, để không dùng lại lấy xu lần nữa
+    this.sql.exec('DELETE FROM told WHERE dev = ?', dev);
     if (dev !== id) this.sql.exec('DELETE FROM players WHERE id = ?', dev); // điểm chơi trên máy này trước khi đăng nhập
     ws.serializeAttachment({});
     this.tell(ws, { t: 'forgot' });
@@ -283,7 +347,7 @@ export class Lobby extends DurableObject {
   async begin(a, b, { ranked, secs, room = null, title, late }) {
     const id = crypto.randomUUID(), now = Date.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0], A = this.info(a), B = b && this.info(b), pa = this.player(A.id).pts, bot = b ? null : stranger(A.name, pa), pb = b ? this.player(B.id).pts : bot.pts;
     this.sql.exec('INSERT INTO matches (id, a, b, na, nb, foe, ranked, room, started, due) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, A.id, B?.id ?? null, A.name, B?.name ?? null, pb, ranked ? 1 : 0, room, now, now + LONGEST);
-    const names = { chung: { name: A.name, pts: pa, look: A.look, unit: A.unit }, hong: bot || { name: B.name, pts: pb, look: B.look, unit: B.unit } };
+    const names = { chung: { name: A.name, pts: pa, look: A.look, wear: A.wear, unit: A.unit }, hong: bot || { name: B.name, pts: pb, look: B.look, wear: B.wear, unit: B.unit } };
     this.put(a, { match: id, ready: false, foe: B ? { id: B.id, name: B.name, unit: B.unit } : null });
     this.tell(a, { t: 'match', id, side: 'chung', bot: !b, secs, seed, ranked, names, title, late });
     if (b) { this.put(b, { match: id, ready: false, foe: { id: A.id, name: A.name, unit: A.unit } }); this.tell(b, { t: 'match', id, side: 'hong', bot: false, secs, seed, ranked, names, title, late }); }
