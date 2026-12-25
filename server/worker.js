@@ -41,7 +41,7 @@ async function signIn(url, env, via, lobby) {
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url), { pathname } = url, lobby = () => env.LOBBY.get(env.LOBBY.idFromName('main'), { locationHint: 'apac' });
+    const url = new URL(req.url), { pathname } = url, lobby = () => env.LOBBY.get(env.LOBBY.idFromName('main-2'), { locationHint: 'apac' });
     if (pathname === '/admin') return admin(req, env, lobby());
     const via = logins(env).find((v) => pathname === `/auth/${v}`);
     if (via) return signIn(url, env, via, lobby());
