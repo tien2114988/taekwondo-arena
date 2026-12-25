@@ -27,7 +27,7 @@ export function cleanName(s) {
   return [...n].length >= 2 && !rude(n) ? n : null;
 }
 
-const NAMES = ['Tuấn Kiệt', 'minhkhoa', 'Bảo Ngọc', 'Hoàng Long', 'thanhtam', 'Gia Bảo', 'Khánh Linh', 'ducanh', 'Quốc Huy', 'Phương Thảo', 'hainam', 'Nhật Minh', 'Trúc Anh', 'vietanh', 'Đăng Khoa', 'Hải Đăng', 'ngocmai', 'Thành Đạt', 'Mỹ Duyên', 'trunghieu', 'Anh Thư', 'Phúc Lâm', 'kimngan', 'Tiến Dũng', 'Hồng Phúc', 'baolong', 'Thu Hà', 'Công Vinh', 'lananh', 'Hữu Phước'];
+const NAMES = ['Alex', 'samkick', 'Noah', 'Mateo', 'luca', 'Leo', 'Emre', 'denizz', 'Can', 'Jisoo', 'minjae', 'Haneul', 'Yuna', 'Kai', 'Robin', 'charlie', 'Jordan', 'Rafa', 'thiago', 'Gabi', 'Nico', 'sofi', 'Camille', 'theo', 'Maxime', 'Ariel', 'dani', 'Andrea', 'Reza', 'Amir', 'Sasha', 'Timur', 'Wei', 'xiaoyu', 'Ming', 'haruki', 'Ren', 'Arjun', 'Bao', 'minhkhoa']; // nhiều nước, phần lớn nam nữ đều dùng vì mặt đối thủ theo giới của người chơi
 /** Gương mặt người chơi chọn: chỉ là mã ngắn để máy kia vẽ, lạ thì bỏ. */
 export const cleanLook = (s) => (/^[a-z]{2,10}$/.test(s) ? s : undefined);
 /** Đồ trang trí đang mặc, "võ phục.đai": máy kia tự vẽ, lạ thì bỏ. */
