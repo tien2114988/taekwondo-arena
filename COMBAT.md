@@ -22,7 +22,7 @@ Thời gian tính bằng giây, khoảng cách bằng mét. Mô phỏng chạy b
 
 Tự động cho người chơi (`assist()` trong `fighterCore.js`, máy không dùng):
 
-- Buông cần: tự đỡ cú đang tới. Đỡ xong một cú thì 0,74 giây sau mới đỡ được tiếp (`guardGap`, áp dụng cho cả máy).
+- Buông cần: tự đỡ cú đang tới. Đỡ xong một cú thì 0,8 giây sau mới đỡ được tiếp (`guardGap`, áp dụng cho cả máy).
 - Giữ cần tới: đi tới rồi dừng ở cự ly đá vừa tầm (`holdGap` 1,25 m), không tự dính vào người.
 - Vừa kéo tới để đẩy mà đối thủ ra đòn: rút tay về, khỏi bị phạt.
 
@@ -120,7 +120,9 @@ Trong bài tập, đối thủ ra đòn chậm hơn (×1,75) và hồi đòn lâ
 
 - Không trượt thì cả hai cùng có điểm.
 - Trúng đòn đúng lúc vừa đá hụt thì choáng thêm 0,1 giây (`stun`).
-- Đá bị đỡ thì hồi đòn lâu thêm 0,1 giây (`blockExtra`), người đỡ trả đòn được.
+- Đá bị đỡ thì hồi đòn lâu thêm 0,15 giây (`blockExtra`), người đỡ trả đòn được.
+- Bắt bài (`read`): đối thủ vừa nếm đòn nào (trúng hay đỡ) trong 2,5 giây mà ra lại đúng đòn đó thì khi bị đỡ hở thêm 0,15 giây nữa, tức 0,3. Để không ai lặp mãi một kiểu nhích tới rồi đá trước hoặc đấm.
+- Đấm trúng chỉ làm khựng 0,2 giây, đá thì 0,28 (thân) và 0,395 (mặt).
 
 Vòng khắc chế theo khoảng cách: xem mục Khoảng cách.
 
@@ -153,17 +155,20 @@ Tất cả nhân với độ mệt theo giờ thi đấu (`fatigue`: 0,75 đầu
 
 Máy chỉ thấy đòn của bạn sau một khoảng trễ (`react`), không đọc nút bấm. Đòn nào khởi động nhanh hơn khoảng đó thì máy không kịp né. Thông số ở `AI_PRESETS` trong `src/ai/aiController.js`.
 
-| | Dễ | Vừa | Khó | Đỉnh cao |
-|---|---|---|---|---|
-| Trễ phản xạ (giây) | 0,28 | 0,2 | 0,16 | 0,12 |
-| Chọn đúng cách tránh đòn xa, đòn gần (`read`) | 25% | 65% | 88% | 97% |
-| Khởi động đòn | ×1,25 | ×1,05 | ×1 | ×1 |
-| Né / đỡ khi thấy đòn | 30% / 50% | 45% / 42% | 52% / 38% | 66% / 32% |
-| Trả đòn khi bạn đá hụt | 30% | 60% | 70% | 95% |
-| Chờ bạn đứng yên mới đá (`aim`) | 0% | 30% | 50% | 95% |
-| Nghỉ giữa hai lần ra đòn (giây) | 1,6–2,85 | 0,95–1,9 | 0,7–1,6 | 0,52–1,15 |
+| | Dễ | Vừa | Khó | Đỉnh cao | Vô địch |
+|---|---|---|---|---|---|
+| Trễ phản xạ (giây) | 0,28 | 0,2 | 0,16 | 0,12 | 0,1 |
+| Chọn đúng cách tránh đòn xa, đòn gần (`read`) | 25% | 65% | 88% | 97% | 100% |
+| Khởi động đòn | ×1,25 | ×1,05 | ×1 | ×1 | ×1 |
+| Né / đỡ khi thấy đòn | 30% / 50% | 45% / 42% | 52% / 38% | 66% / 32% | 64% / 36% |
+| Trả đòn khi bạn đá hụt | 30% | 60% | 70% | 95% | 100% |
+| Đỡ xong đá trả, bị đỡ thì nối cú khác, không xoay vào người thủ sẵn (`punish`) | 0% | 15% | 50% | 90% | 100% |
+| Chờ bạn đứng yên mới đá (`aim`) | 0% | 30% | 50% | 95% | 100% |
+| Nghỉ giữa hai lần ra đòn (giây) | 1,6–2,85 | 0,95–1,9 | 0,7–1,6 | 0,52–1,15 | 0,32–0,8 |
 
-Trong Giải đấu, mức máy = 65% theo giải và vòng + 35% theo sức của đối thủ (`levelOf` trong `src/career/career.js`), nên bán kết, chung kết của giải nhỏ có thể khó hơn vòng ngoài của giải lớn.
+"Vô địch" chỉ gặp ở các giải lớn nhất và ở máy đấu thay trong online trên 2000 điểm, không chọn được trong Đấu máy.
+
+Trong Giải đấu, mức máy = sức của đối thủ + `up` của giải (`levelOf` trong `src/career/career.js`): Vô địch châu lục +100, Đại hội châu lục +150, Masters và vòng loại Thế giới +200, Masters Final +300, Siêu Cúp +350, Đại hội Thế giới +400. Điểm mức máy: 800 Dễ, 1150 Vừa, 1600 Khó, 2000 Đỉnh cao, 2400 Vô địch.
 
 ## Di chuyển
 

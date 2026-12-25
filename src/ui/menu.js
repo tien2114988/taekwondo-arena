@@ -74,7 +74,7 @@ export class Menu {
         <span>${tr('Độ rõ của nút')}</span><div>${range('btnOpacity', 20, 100, '%')}</div>
         <span>${tr('Rung máy')}</span>${seg('vibrate', [[true, tr('Bật')], [false, tr('Tắt')]])}${IPHONE ? `<span>${tr('Toàn màn hình')}</span><p>${tr('Safari: Chia sẻ → Thêm vào MH chính')}</p>` : ''}</div>${SERVER ? `<h3>${tr('Đấu online')}</h3><div class="links">${btn('blocked', tr('Người đã chặn'), 'ghost')}${btn('forget', tr('Xoá dữ liệu online'), 'ghost')}</div>` : ''}<h3>${tr('Về game')}</h3><div class="links">${doc('dieu-khoan', tr('Điều khoản'), 'btn ghost')}${doc('quyen-rieng-tu', tr('Quyền riêng tư'), 'btn ghost')}${doc('ho-tro', tr('Hỗ trợ'), 'btn ghost')}</div></div>`, 'page'),
       screen('pause', `<h2>${tr('Tạm dừng')}</h2><nav>${btn('resume', tr('TIẾP TỤC'), 'primary')}${btn('restart', tr('Đánh lại từ đầu'))}${btn('help', tr('Cách chơi'))}${btn('quit', tr('Về sảnh'), 'ghost')}</nav>`),
-      screen('result', `<h2 id="res-title"></h2><p class="note" id="res-reason"></p><div class="final"><b class="chung"></b><span></span><b class="hong"></b></div><p id="res-pts" hidden></p><p class="won" id="res-gold" hidden></p><details data-allow-scroll><summary>${tr('Thống kê')}</summary><div id="res-stats"></div></details><div class="pair">${btn('quit', tr('Về sảnh'), 'ghost')}${btn('restart', tr('ĐẤU LẠI'), 'gold')}</div><button class="btn ghost foe" data-act="foe">${icon('flag')} ${tr('Báo cáo, chặn')}</button>`, 'result'),
+      screen('result', `<div class="res"><section><h2 id="res-title"></h2><p class="note" id="res-reason"></p><div class="final"><div><b class="chung"></b><small></small></div><div><b class="hong"></b><small></small></div></div><ol id="res-rounds"></ol><div class="res-gain"><p id="res-pts" hidden></p><p class="won" id="res-gold" hidden></p></div></section><div id="res-stats"></div></div><nav><button class="btn ghost foe" data-act="foe">${icon('flag')} ${tr('Báo cáo, chặn')}</button>${btn('quit', tr('Về sảnh'), 'ghost')}${btn('restart', tr('ĐẤU LẠI'), 'gold')}</nav>`, 'result'),
       ...[...LOBBY_SCREENS, ...CUP_SCREENS, AWARD_SCREEN].map((s) => screen(...s)), ...CAREER_SCREENS.map((s) => screen(...s)),
       screen('passed', `<h2 id="pas-title"></h2><p class="won" id="pas-note"></p><nav>${btn('next', tr('Bài tiếp theo'), 'primary')}${btn('restart', tr('Tập lại'))}${btn('quit', tr('Về sảnh'), 'ghost')}</nav>`, 'result win'),
     ].join(''));
@@ -175,17 +175,15 @@ export class Menu {
     this.show('passed'); this.screens.passed.querySelector('[data-act="next"]').hidden = i + 1 >= LESSONS.length;
   }
 
-  /** @param {{side:string, room:boolean, foe:string}|{career:boolean, side:string}|null} net trận online: mình là bên nào, có đang trong phòng không, tên đối thủ nếu là người; hoặc trận của giải đấu */
-  result(match, net = null, gold = 0) {
+  /** @param {{side:string, room:boolean, foe:string}|{career:boolean, side:string}|null} net trận online: mình là bên nào, có đang trong phòng không, tên đối thủ nếu là người; hoặc trận của giải đấu  @param {{chung:string, hong:string}} names */
+  result(match, net = null, gold = 0, names = {}) {
     const t = roundsWon(match), g = (s) => match.rounds.reduce((n, x) => n + x.gamjeom[s], 0), r = this.screens.result, st = match.stats;
     this.outcome(match.winner === (net?.side || 'chung'), net);
     this.resultButtons(net);
-    r.querySelector('#res-reason').textContent = match.rounds.at(-1).reason;
-    r.querySelector('.final').hidden = false;
-    r.querySelector('.final .chung').textContent = t.chung;
-    r.querySelector('.final .hong').textContent = t.hong;
-    r.querySelector('.final span').replaceChildren(...match.rounds.map((x) => Object.assign(document.createElement('i'), { textContent: `${x.scores.chung} – ${x.scores.hong}` })));
-    r.querySelector('details').hidden = false;
+    r.classList.remove('bare');
+    r.querySelector('#res-reason').textContent = '';
+    for (const s of ['chung', 'hong']) { const b = r.querySelector(`.final .${s}`); b.textContent = t[s]; b.nextSibling.textContent = names[s] || ''; }
+    r.querySelector('#res-rounds').innerHTML = match.rounds.map((x) => `<li><span>${tr('Hiệp %d', x.index)}</span><b class="${x.winner}">${x.scores.chung} – ${x.scores.hong}</b><span>${x.reason}</span></li>`).join('');
     // cộng thông số các hiệp
     const sum = (s) => match.rounds.reduce((a, { tech: { [s]: k } }) => { a.attacks += k.attacks; a.hits += k.hits; for (const n in k.n) a.n[n] += k.n[n]; return a; }, { attacks: 0, hits: 0, n: { spin: 0, head: 0, body: 0, punch: 0 } });
     const line = (l, a, b) => `<div class="st"><b>${a}</b><span>${l}</span><b>${b}</b></div>`;
@@ -203,7 +201,7 @@ export class Menu {
     r.classList.toggle('win', !!win);
   }
   resultButtons(net) {
-    const b = this.screens.result.querySelector('.pair .gold');
+    const b = this.screens.result.querySelector('nav .gold');
     [b.dataset.act, b.textContent] = !net ? ['restart', tr('ĐẤU LẠI')] : net.career ? ['bracket', tr('NHÁNH ĐẤU')] : net.room ? ['backroom', net.cup ? tr('Về giải') : tr('Về phòng')] : ['find', tr('Đấu tiếp')];
     this.screens.result.querySelector('.foe').hidden = !net?.foe;
     this.points(net && !net.room && !net.career ? '…' : '');
@@ -215,8 +213,7 @@ export class Menu {
     const r = this.screens.result;
     this.outcome(win, net, win === null ? tr('TRẬN BỊ HUỶ') : undefined);
     r.querySelector('#res-reason').textContent = reason;
-    r.querySelector('.final').hidden = true;
-    r.querySelector('details').hidden = true;
+    r.classList.add('bare');
     this.gold(0);
     this.resultButtons(net);
     this.show('result');

@@ -19,7 +19,7 @@ export const CFG = {
   stepAgain: 0.5,         // kéo lùi 2 cái nhanh: xong bấy nhiêu phần nhịp đầu thì nối luôn nhịp sau → thoát được đòn xa đang đuổi
   stepCancel: 0.45,       // sau bao nhiêu phần bước lùi thì được ra đòn
   clinch: 1.05,           // gần hơn mức này là đang áp sát: đẩy được, vòng cầu thành đá tạt
-  guardGap: 0.74,          // đỡ xong một cú thì tay chưa kịp về: cú liền sau trong khoảng này là trúng
+  guardGap: 0.8,           // đỡ xong một cú thì tay chưa kịp về: cú liền sau trong khoảng này là trúng
   holdGap: 1.25,          // người chơi giữ cần tới thì dừng ở cự ly đá vừa tầm này; muốn áp sát hẳn thì kéo trượt TỚI
   minGap: 0.75,           // hai người không áp sát hơn mức này
   startGap: 2.4,          // khoảng cách khi vào hiệp
@@ -34,7 +34,8 @@ export const CFG = {
   // Đón đòn: đang thủ mà tung tuýt / lái / đạp đúng lúc đối thủ ra đòn. Phải nghỉ ra đòn `ready` giây trước đó (bấm loạn thì không có).
   // Khởi động nhân với số của từng đòn. Tuýt / lái thì người đã xoay nghiêng, đầu ngả ra xa nên cú đang tới có thể trượt (`slip`), không trượt thì hai bên cùng có điểm
   counter: { ready: 0.33, tuyt: 0.95, lai: 1.1, dap: 0.6, dap_sau: 0.6, slip: { body: 0.1, head: 0.5 }, stun: 0.1 }, // stun: trúng đòn đúng lúc vừa đá hụt thì choáng thêm bấy nhiêu giây
-  blockExtra: 0.1,        // đá bị đỡ thì hồi đòn lâu thêm → người đỡ trả đòn được
+  blockExtra: 0.15,       // đá bị đỡ thì hồi đòn lâu thêm → người đỡ trả đòn được
+  read: { time: 2.5, extra: 0.15 }, // bắt bài: ra lại đúng đòn mà đối thủ vừa nếm trong `time` giây, họ đỡ được thì mình hở lâu thêm `extra` nữa
 
   // --- đòn ---
   commit: 0.5,            // sau phần này của pha khởi động, đòn hết đuổi theo mục tiêu
@@ -60,7 +61,7 @@ export const CFG = {
   tired: { from: 0.35, startup: 0.4, recovery: 0.5, walk: 0.3 }, // dưới mức `from` thì bắt đầu chậm; các số sau là chậm thêm bao nhiêu phần khi cạn sạch
 
   // --- trúng đòn ---
-  stun: { body: 0.28, head: 0.395, block: 0.17, shove: 0.285 },
+  stun: { punch: 0.2, body: 0.28, head: 0.395, block: 0.17, shove: 0.285 },
   push: { body: 0.6, head: 0.7, block: 0.3, trade: 0.14, shove: 0.85, graze: 0.4 }, // trade: trúng đòn khi chính mình cũng đang đá; graze: cú sượt thì đẩy lùi ít hơn
   invuln: 0.205,
   downTime: 1.6,

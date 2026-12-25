@@ -7,15 +7,17 @@
 import { CFG, RULES, MOVES, spanOf } from '../combat/config.js';
 import { len, outBy } from '../combat/geometry.js';
 
-/** `read`: nhìn ra đòn tầm xa hay tầm gần để chọn cách tránh; `sloppy`: ước lượng cự ly và nhịp lệch bao nhiêu. */
+/** `read`: nhìn ra đòn tầm xa hay tầm gần để chọn cách tránh; `punish`: đỡ xong thì đá trả; `sloppy`: ước lượng cự ly và nhịp lệch bao nhiêu. */
 export const AI_PRESETS = {
-  easy:   { label: 'Dễ', tempo: 1.25, react: 0.28, read: 0.25, dodge: 0.3, block: 0.5, counter: 0.3, attack: 0.5, combo: [0.2, 2], head: 0.15, spin: 0.08, feint: 0, think: [1.6, 2.85], sloppy: 0.16, aim: 0 },
-  normal: { label: 'Vừa', tempo: 1.05, react: 0.2, read: 0.65, dodge: 0.45, block: 0.42, counter: 0.6, attack: 0.65, combo: [0.45, 3], head: 0.3, spin: 0.18, feint: 0.08, think: [0.95, 1.9], sloppy: 0.08, aim: 0.3 },
-  hard:   { label: 'Khó', tempo: 1, react: 0.16, read: 0.88, dodge: 0.52, block: 0.38, counter: 0.7, attack: 0.72, combo: [0.6, 3], head: 0.4, spin: 0.26, feint: 0.18, think: [0.7, 1.6], sloppy: 0.03, aim: 0.5 },
-  elite:  { label: 'Đỉnh cao', tempo: 1, react: 0.12, read: 0.97, dodge: 0.66, block: 0.32, counter: 0.95, attack: 0.9, combo: [0.7, 3], head: 0.45, spin: 0.3, feint: 0.22, think: [0.52, 1.15], sloppy: 0.015, aim: 0.95 },
+  easy:   { label: 'Dễ', tempo: 1.25, react: 0.28, read: 0.25, dodge: 0.3, block: 0.5, counter: 0.3, punish: 0, attack: 0.5, combo: [0.2, 2], head: 0.15, spin: 0.08, feint: 0, think: [1.6, 2.85], sloppy: 0.16, aim: 0 },
+  normal: { label: 'Vừa', tempo: 1.05, react: 0.2, read: 0.65, dodge: 0.45, block: 0.42, counter: 0.6, punish: 0.15, attack: 0.65, combo: [0.45, 3], head: 0.3, spin: 0.18, feint: 0.08, think: [0.95, 1.9], sloppy: 0.08, aim: 0.3 },
+  hard:   { label: 'Khó', tempo: 1, react: 0.16, read: 0.88, dodge: 0.52, block: 0.38, counter: 0.7, punish: 0.5, attack: 0.72, combo: [0.6, 3], head: 0.4, spin: 0.26, feint: 0.18, think: [0.7, 1.6], sloppy: 0.03, aim: 0.5 },
+  elite:  { label: 'Đỉnh cao', tempo: 1, react: 0.12, read: 0.97, dodge: 0.66, block: 0.32, counter: 0.95, punish: 0.9, attack: 0.9, combo: [0.7, 3], head: 0.45, spin: 0.3, feint: 0.22, think: [0.52, 1.15], sloppy: 0.015, aim: 0.95 },
+  master: { tempo: 1, react: 0.1, read: 1, dodge: 0.64, block: 0.36, counter: 1, punish: 1, attack: 0.97, combo: [0.85, 3], head: 0.5, spin: 0.32, feint: 0.22, think: [0.32, 0.8], sloppy: 0.01, aim: 1 }, // chỉ gặp ở các giải lớn nhất, không có trong Đấu máy
 };
 
-const RUNGS = [[800, 'easy'], [1150, 'normal'], [1600, 'hard'], [2000, 'elite']]; // điểm xếp hạng ứng với từng mức
+const SLOW = 0.28; // thu chân lâu hơn chừng này thì đối thủ kịp đá trả
+const RUNGS = [[800, 'easy'], [1150, 'normal'], [1600, 'hard'], [2000, 'elite'], [2400, 'master']]; // điểm xếp hạng ứng với từng mức
 /** Mức máy cùng trình với người có `pts` điểm: pha giữa hai mức gần nhất. */
 export function presetFor(pts) {
   let i = RUNGS.length - 2;
@@ -44,6 +46,8 @@ export class AIController {
     this.seen = [];
     this.handled = -1;    // cú đá đã quyết định cách xử lý
     this.punished = -1;   // cú hụt đã phản
+    this.guarded = 0;     // lần đỡ gần nhất đã xét đá trả (theo guardAt)
+    this.stopped = 0;     // lần gần nhất đòn của mình bị đỡ (theo guardAt của họ)
     this.stepAt = 0;
     this.rushAt = -9;
     this.blockTo = 0;
@@ -79,7 +83,7 @@ export class AIController {
     while (this.seen.length > 1 && this.seen[1].at <= now - c.react) this.seen.shift();
     const s = this.seen[0].at <= now - c.react ? this.seen[0] : null;
 
-    if (me.state === 'attack') return this.duringAttack(it, now);
+    if (me.state === 'attack') return this.duringAttack(it, now, opp);
     if (me.state === 'hit' || (me.struck && this.lastLanded !== me.attackNo)) { // vừa có điểm → tách ra lấy lại nhịp
       this.lastLanded = me.attackNo;
       this.nextThink = Math.max(now + 0.25, Math.min(now + this.rand(...c.think) * 0.8, this.lastAttack + this.limit + 0.6)); // đừng để quá luật 5 giây
@@ -117,6 +121,12 @@ export class AIController {
         if (id) { this.blockTo = 0; return this.attack(it, id, now); }
       }
     }
+    // vừa đỡ được, họ đang thu chân: đá trả
+    if (s && s.phase === 'recovery' && me.guardAt !== this.guarded && me.guardAt > me.clock && me.canAct) {
+      this.guarded = me.guardAt;
+      const id = this.chance(c.punish) && this.chooseCounter(gap);
+      if (id) { this.blockTo = 0; return this.attack(it, id, now); }
+    }
     if (now < this.blockTo) { it.block = true; return it; }
 
     // --- 3. chủ động ---
@@ -131,7 +141,7 @@ export class AIController {
       const cornered = me.roomBehind < 1.1, pressing = opp.roomBehind < 1.4;
       const [p, q] = this.seen, drift = q ? len(q.x - p.x, q.z - p.z) / (q.at - p.at) : 0;
       if (drift > 0.5 && !must && this.chance(c.aim)) { this.nextThink = now + 0.08; return it; } // đối thủ đang di chuyển thì đá dễ sượt: chờ họ đứng lại
-      const id = gap < CFG.clinch ? this.chooseClose(opp) : this.chooseAttack(gap);
+      const id = gap < CFG.clinch ? this.chooseClose(opp) : this.chooseAttack(gap, opp);
       if (id && this.chance(must ? 0.9 : gap < CFG.clinch ? 0.7 : c.attack + (cornered || pressing || opp.gas < 0.3 ? 0.15 : 0))) return this.attack(it, id, now);
       if (gap > 2.3 || must) { // áp sát
         if (this.chance(0.35)) it.step = dir;
@@ -184,18 +194,22 @@ export class AIController {
     return it;
   }
 
-  duringAttack(it, now) {
+  duringAttack(it, now, opp) {
     const me = this.self;
     this.nextThink = Math.max(this.nextThink, now + 0.12);
     if (me.move.id === 'day') { // đẩy xong đá theo
       if (me.phase === 'active' && me.attackNo !== this.chainNo) { this.chainNo = me.attackNo; if (this.chance(0.6)) { it.attack = 'sau'; it.head = this.chance(this.cfg.head); this.lastAttack = now; } }
       return it;
     }
+    if (opp.guardAt > opp.clock && opp.guardAt !== this.stopped) { // bị đỡ: tay họ chưa kịp về, nối ngay cú khác thay vì đứng chờ ăn đòn trả
+      this.stopped = opp.guardAt;
+      if (me.move.kind !== 'punch' && me.gas > 0.3 && this.chance(this.cfg.punish)) this.chain = Math.max(this.chain, 1);
+    }
     if (this.feinting && me.t > me.startup * 0.3) { // nhấc chân rồi rút về để dụ lùi
       this.feinting = false;
       this.nextThink = now + 0.25;
       it.block = true;
-    } else if (this.chain > 0 && me.attackNo !== this.chainNo && me.phase === 'active') {
+    } else if (this.chain > 0 && me.attackNo !== this.chainNo && (me.phase === 'active' || me.phase === 'recovery')) {
       this.chain--;
       this.chainNo = me.attackNo;
       it.attack = this.chance(this.cfg.head) ? 'tat_mat' : 'tat';
@@ -216,9 +230,12 @@ export class AIController {
     return list.filter(([id, w]) => { const far = id.endsWith('+'), r = spanOf(MOVES[far ? id.slice(0, -1) : id], far); return w > 0 && g >= r.near + 0.04 && g <= r.far - slack; });
   }
 
-  chooseAttack(gap) {
-    const c = this.cfg, L = this.inReach(gap, [['nhanh', 2], ['tat', 2], ['dap', 1], ['dap_sau', 1], ['nhanh_mat', 2.6 * c.head], ['tat_mat', 2.6 * c.head], ['che_truoc', 1.2 * c.head], ['che_sau', 1.2 * c.head],
-      ['tuyt', 1.2 * c.spin], ['tuyt+', 1.6 * c.spin], ['lai', 0.8 * c.spin], ['lai+', 1.1 * c.spin], ['xoay', 0.9 * c.spin], ['xoay_mat', 0.6 * c.spin]], 0.12);
+  chooseAttack(gap, opp) {
+    const c = this.cfg, stale = (id) => opp.clock - (opp.known[id.replace('+', '')] ?? -9) < CFG.read.time; // họ vừa nếm đòn này rồi: ra nữa dễ bị bắt bài
+    const set = opp.canAct && opp.clock >= opp.guardAt; // họ đang thủ sẵn: đòn thu chân chậm mà bị đỡ là ăn đá trả
+    const wise = ([id, w]) => [id, w * (stale(id) ? 1 - 0.9 * c.read : 1) * (set && MOVES[id.replace('+', '')].recovery > SLOW ? 1 - 0.85 * c.punish : 1)];
+    const L = this.inReach(gap, [['nhanh', 2], ['tat', 2], ['dap', 1], ['dap_sau', 1], ['nhanh_mat', 2.6 * c.head], ['tat_mat', 2.6 * c.head], ['che_truoc', 1.2 * c.head], ['che_sau', 1.2 * c.head],
+      ['tuyt', 1.2 * c.spin], ['tuyt+', 1.6 * c.spin], ['lai', 0.8 * c.spin], ['lai+', 1.1 * c.spin], ['xoay', 0.9 * c.spin], ['xoay_mat', 0.6 * c.spin]].map(wise), 0.12);
     if (gap < 1.4) L.push(['dam', 0.4]);
     if (gap < 1.7) L.push(['day', 0.6]); // lao vào áp sát
     return L.length ? this.pick(L) : null;

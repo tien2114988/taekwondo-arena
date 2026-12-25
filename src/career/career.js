@@ -33,22 +33,22 @@ export const TEAMS = [tr('Miền Tây'), tr('Miền Đông'), tr('Miền Nam'), 
 
 const CONT_NAME = { as: tr('châu Á'), eu: tr('châu Âu'), am: tr('châu Mỹ'), af: tr('châu Phi'), oc: tr('châu Đại Dương') };
 const GAMES_NAME = { as: tr('Đại hội châu Á'), eu: tr('Đại hội châu Âu'), am: tr('Đại hội châu Mỹ'), af: tr('Đại hội châu Phi'), oc: tr('Đại hội Thái Bình Dương') };
-/** Tên giải tự đặt, đừng dùng tên giải thật (Olympic, SEA Games, Grand Prix…) vì là nhãn hiệu. g = hệ số giải (G-1…G-20); hạng nhất được g × 10 điểm. */
+/** Tên giải tự đặt, đừng dùng tên giải thật (Olympic, SEA Games, Grand Prix…) vì là nhãn hiệu. g = hệ số giải (G-1…G-20); hạng nhất được g × 10 điểm; up = mức máy cộng thêm ở giải đó (xem levelOf). */
 export const EVENTS = {
   nat: { name: () => tr('Đại hội toàn quốc'), g: 0 },
   open1: { name: () => tr('Cúp Rồng Vàng'), g: 1 },
   open2: { name: () => tr('Cúp Bạch Hổ'), g: 2 },
   region: { name: (n) => (n.region === 'sea' ? tr('Cúp Đông Nam Á') : tr('Cúp khu vực')), g: 1 },
-  cont: { name: (n) => tr('Vô địch %s', CONT_NAME[n.cont]), g: 4 },
-  games: { name: (n) => GAMES_NAME[n.cont], g: 4 },
-  gp1: { name: () => 'Masters Rome', g: 6 },
-  gp2: { name: () => 'Masters Busan', g: 6 },
-  gp3: { name: () => 'Masters Paris', g: 6 },
-  final: { name: () => 'Masters Final', g: 10 },
-  chal: { name: () => tr('Vòng loại Siêu Cúp'), g: 2 },
-  slam: { name: () => tr('Siêu Cúp'), g: 0 },
-  qual: { name: () => tr('Vòng loại Thế giới'), g: 0 },
-  oly: { name: () => tr('Đại hội Thế giới'), g: 20 },
+  cont: { name: (n) => tr('Vô địch %s', CONT_NAME[n.cont]), g: 4, up: 100 },
+  games: { name: (n) => GAMES_NAME[n.cont], g: 4, up: 150 },
+  gp1: { name: () => 'Masters Rome', g: 6, up: 200 },
+  gp2: { name: () => 'Masters Busan', g: 6, up: 200 },
+  gp3: { name: () => 'Masters Paris', g: 6, up: 200 },
+  final: { name: () => 'Masters Final', g: 10, up: 300 },
+  chal: { name: () => tr('Vòng loại Siêu Cúp'), g: 2, up: 150 },
+  slam: { name: () => tr('Siêu Cúp'), g: 0, up: 350 },
+  qual: { name: () => tr('Vòng loại Thế giới'), g: 0, up: 200 },
+  oly: { name: () => tr('Đại hội Thế giới'), g: 20, up: 400 },
 };
 /** Một mùa. Ngoài đời các đại hội cách nhau 2–4 năm; dồn vào một mùa để thấy trọn đường lên Olympic. */
 export const CALENDAR = ['nat', 'open1', 'region', 'open2', 'cont', 'games', 'gp1', 'gp2', 'gp3', 'final', 'chal', 'slam', 'qual', 'oly'];
@@ -281,8 +281,10 @@ export function finish(C, rng = Math.random) {
   return last;
 }
 
-/** Sức của một võ sĩ, cũng là mức máy khi gặp họ: gặp Hàn Quốc ở ASIAD vẫn khó hơn gặp đội yếu ở Olympic. Đối thủ trong nước mạnh dần theo từng mùa. */
+/** Sức của một võ sĩ. Đối thủ trong nước mạnh dần theo từng mùa. */
 export const strength = (C, c) => (c[0] !== '#' ? C.str[c] : (UNITS[c.slice(1)]?.str ?? 800 + 60 * c[1]) + 40 * Math.min(6, C.year - 1));
+/** Mức máy khi gặp `c` ở giải `id`: sức của họ cộng `up` của giải. Giải càng lớn thì ai cũng ở phong độ cao nhất, đội yếu ở Đại hội Thế giới cũng ngang mức Khó trở lên. */
+export const levelOf = (C, c, id) => strength(C, c) + (EVENTS[id].up || 0);
 /** Từ bán kết trở lên không có luật chênh 15 điểm. */
 export const LATE = ['sf', 'br', 'f'];
 /** Tên võ sĩ, tên gọi ngắn, đoàn, cờ (tỉnh thành thì là mã). Của mình thì tên do người chơi đặt. */

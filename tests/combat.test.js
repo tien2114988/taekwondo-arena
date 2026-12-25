@@ -258,10 +258,21 @@ describe('Tự đỡ, tự áp sát, tự đẩy (người chơi)', () => {
   it('buông cần thì đỡ được một cú, cú liền sau thì trúng, nghỉ 1 giây lại đỡ được', () => {
     const b = human(1.6).run(0.6, {}, { attack: 'tat' });
     expect([b.count('block', 'chung'), b.count('hit', 'hong')]).toEqual([1, 0]);
-    b.run(0.7, {}, { attack: 'tat' });
+    b.run(0.7, {}, { attack: 'nhanh' });
     expect([b.count('block', 'chung'), b.count('hit', 'hong')]).toEqual([1, 1]);
     b.run(1).run(0.7, {}, { attack: 'tat' });
     expect(b.count('block', 'chung')).toBe(2);
+  });
+
+  it('bắt bài: lặp lại đúng đòn vừa bị đỡ thì hở lâu, người đỡ thấy rồi mới bấm vẫn đá trả kịp; đổi đòn thì không', () => {
+    const answer = (...moves) => { // đỡ từng cú, 0,28 giây sau cú đỡ cuối mới đá trả
+      const b = human(1.4); b.hong.auto = true;
+      for (const [i, attack] of moves.entries()) { b.hong.x = b.chung.x + 1.4; const n = b.count('block', 'chung'); b.run(0, {}, {}); for (let t = 0; b.count('block', 'chung') === n; t++) { if (t > 99) throw new Error('không đỡ được cú ' + attack); b.run(DT, {}, t ? {} : { attack }); } if (i < moves.length - 1) b.run(1.2); }
+      const open = b.hong.recovery; b.run(0.28).run(0.5, { attack: 'nhanh' });
+      return [+open.toFixed(3), b.count('hit', 'chung')];
+    };
+    expect(answer('nhanh', 'nhanh')).toEqual([0.515, 1]);
+    expect(answer('dap', 'nhanh')).toEqual([0.365, 0]);
   });
 
   it('đang giữ cần, đang ra đòn, hoặc là máy thì không tự đỡ', () => {

@@ -339,7 +339,7 @@ async function boot() {
         touch.show(false);
         hud.show(false);
         if (mode.type === 'train') { paused = true; menu.passed(mode.lesson, mode.gold); }
-        else { overT = 1e9; menu.result(combat.match, mode.career ? { career: true, side } : mode.online && { side: mode.online.side, room: !mode.online.ranked, cup: !!mode.online.title, foe: lobby.foe }, !mode.online && combat.match.winner === side ? purse.won(mode.difficulty) : 0); if (ratedPts !== null) menu.points(ratedPts); }
+        else { overT = 1e9; menu.result(combat.match, mode.career ? { career: true, side } : mode.online && { side: mode.online.side, room: !mode.online.ranked, cup: !!mode.online.title, foe: lobby.foe }, !mode.online && combat.match.winner === side ? purse.won(mode.difficulty) : 0, { chung: hud.el.name.chung.textContent, hong: hud.el.name.hong.textContent }); if (ratedPts !== null) menu.points(ratedPts); }
       }
     }
     rig.update(chung.root.position, hong.root.position, dt);

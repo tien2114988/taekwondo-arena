@@ -27,8 +27,8 @@ describe('AI', () => {
   });
 
   it('mức máy theo điểm: đúng ở từng bậc, càng nhiều điểm càng nhanh, bậc cao nhất hơn Khó', () => {
-    for (const [p, d] of [[500, 'easy'], [800, 'easy'], [1150, 'normal'], [1600, 'hard'], [2000, 'elite'], [2500, 'elite']]) expect(presetFor(p).react, d).toBeCloseTo(AI_PRESETS[d].react);
-    for (let p = 850; p <= 2000; p += 50) expect(presetFor(p).react).toBeLessThan(presetFor(p - 50).react);
+    for (const [p, d] of [[500, 'easy'], [800, 'easy'], [1150, 'normal'], [1600, 'hard'], [2000, 'elite'], [2400, 'master'], [2700, 'master']]) expect(presetFor(p).react, d).toBeCloseTo(AI_PRESETS[d].react);
+    for (let p = 850; p <= 2400; p += 50) expect(presetFor(p).react).toBeLessThan(presetFor(p - 50).react);
     let top = 0, hard = 0;
     for (let s = 1; s <= 12; s++) { const b = fight(presetFor(2000), 'hard', 60, s); top += b.m.current.scores.chung; hard += b.m.current.scores.hong; }
     expect(top).toBeGreaterThan(hard);

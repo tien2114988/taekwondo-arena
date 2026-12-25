@@ -46,6 +46,8 @@ export class FighterCore {
     this.shovedAt = -9;   // lúc vừa bị đẩy…
     this.shovedNo = 0;    // …và số cú của người đẩy lúc đó: tăng tức là đẩy xong có đá theo
     this.blockHeld = false;
+    this.known = {};      // đòn đã nếm gần đây: id → lúc nào
+    this.read = false;    // cú vừa chạm người là đòn đã nếm (CFG.read)
     this.guardAt = 0;     // từ lúc này mới đỡ được cú tiếp theo
     this.move = null;     // đòn đang đánh
     this.struck = false;  // đòn này đã chạm (trúng/bị đỡ)
@@ -359,6 +361,8 @@ export class FighterCore {
       this.to('hit');
       return 'shoved';
     }
+    this.read = this.clock - (this.known[move.id] ?? -9) < CFG.read.time;
+    this.known = { ...this.known, [move.id]: this.clock };
     if (this.state === 'block' && this.clock >= this.guardAt) {
       this.guardAt = this.clock + CFG.guardGap;
       this.buffered = null;
@@ -379,7 +383,7 @@ export class FighterCore {
     this.move = null;
     this.combo = 0;
     if (fall || falls) { this.to('down'); return fall ? 'fall' : 'down'; }
-    this.stun = CFG.stun[move.zone] + (caught ? CFG.counter.stun : 0);
+    this.stun = CFG.stun[move.kind === 'punch' ? 'punch' : move.zone] + (caught ? CFG.counter.stun : 0);
     this.to('hit');
     return 'hit';
   }

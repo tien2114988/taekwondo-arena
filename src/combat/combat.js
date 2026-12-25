@@ -242,7 +242,7 @@ export class Combat {
     const attacking = def.phase === 'active' || (def.phase === 'startup' && def.t > def.startup * 0.35 && def.move.kind === 'kick');
     const st = m.stats[att.side], trip = def.move?.leg === 'back' ? RULES.trip.heel : RULES.trip.turn;
     const out = def.receiveHit(move, att, this.rng() < (graze ? 0 : downChance(m, def.side, move)), this.rng() < trip);
-    if (out === 'blocked') att.extraRec = CFG.blockExtra;
+    if (out === 'blocked') att.extraRec = CFG.blockExtra + (def.read ? CFG.read.extra : 0);
     else att.gas = Math.min(1, att.gas + att.cost * CFG.gas.touch); // trúng người là đánh thật; đá vào tay đỡ hay đá gió thì mất sức
     if (out === 'shoved') return this.shove(att, def, hit, attacking);
 
@@ -250,6 +250,7 @@ export class Combat {
       m.stats[def.side].blocked++;
       resetCombo(m, att.side);
       this.cue(att, def, hit, out, 0);
+      if (def.read) this.hud.callout(tr('BẮT BÀI!'), def.side);
       this.onEvent({ type: 'block', side: def.side, move });
       return;
     }

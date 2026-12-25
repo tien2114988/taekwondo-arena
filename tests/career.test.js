@@ -1,6 +1,6 @@
 import { describe as group, it, expect } from 'vitest';
 import { nameOf } from '../src/career/names.js';
-import { NATIONS, UNITS, CALENDAR, award, advance, newCareer, migrate, table, who, entrants, enter, played, bout, finish, need, eventNow, draw, places, rankOf, points, strength, LATE, ranking, season, lands } from '../src/career/career.js';
+import { NATIONS, UNITS, CALENDAR, award, advance, newCareer, migrate, table, who, entrants, enter, played, bout, finish, need, eventNow, draw, places, rankOf, points, strength, levelOf, LATE, ranking, season, lands } from '../src/career/career.js';
 
 const seeded = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 /** Đánh `n` giải; `win(foe)` quyết định thắng thua. */
@@ -120,11 +120,14 @@ group('Giải đấu', () => {
     expect(C.year).toBeGreaterThan(3);
   });
 
-  it('gặp ai khó tới đâu là do nước đó, không do giải: Hàn Quốc ở ASIAD khó hơn đội yếu ở Olympic', () => {
+  it('mức máy = sức của nước đó + mức của giải: cùng một nước thì giải càng lớn càng khó, ở Đại hội Thế giới ai cũng từ mức Khó', () => {
     const C = newCareer('VN', '', seeded(4)), order = ['KR', 'IR', 'UZ', 'JO', 'VN', 'SG', 'KH'].map((c) => strength(C, c));
     expect(order).toEqual([...order].sort((a, b) => b - a));
     expect(entrants(C, 'games')).toContain('KR');
-    expect(Math.min(...entrants(C, 'oly').map((c) => strength(C, c)))).toBeLessThan(strength(C, 'KR') - 300);
+    const path = ['region', 'cont', 'games', 'gp1', 'final', 'slam', 'oly'].map((id) => levelOf(C, 'KR', id));
+    expect(path).toEqual([...new Set(path)].sort((a, b) => a - b));
+    expect(levelOf(C, 'KR', 'nat')).toBe(strength(C, 'KR'));
+    expect(Math.min(...entrants(C, 'oly').filter((c) => c !== 'VN').map((c) => levelOf(C, c, 'oly')))).toBeGreaterThan(1600);
     expect(ranking(C).slice(0, 3).map((r) => r.c)).toEqual(['KR', 'IR', 'CN']);
     expect(LATE).toEqual(['sf', 'br', 'f']);
   });

@@ -76,7 +76,7 @@ export class CareerScreens {
   fight() {
     const { C } = this, { k, foe, side } = bout(C), stage = STAGE[k], [chung, hong] = (side === 'chung' ? [C.me, foe] : [foe, C.me]).map((c) => this.card(c));
     this.live = true;
-    this.menu.start({ type: 'ai', career: { foe: [this.who(foe).name, foe[0] === '#' ? C.me : foe], id: C.cup.id, title: `${eventNow(C).name} · ${stage}`, board: [eventNow(C).name.toUpperCase(), stage.toUpperCase()], side, chung, hong, level: strength(C, foe), late: LATE.includes(k) } });
+    this.menu.start({ type: 'ai', career: { foe: [this.who(foe).name, foe[0] === '#' ? C.me : foe], id: C.cup.id, title: `${eventNow(C).name} · ${stage}`, board: [eventNow(C).name.toUpperCase(), stage.toUpperCase()], side, chung, hong, level: levelOf(C, foe, C.cup.id), late: LATE.includes(k) } });
     this.side = side;
   }
   /** Trận vừa ngã ngũ: ghi ngay, để tải lại trang không đánh lại được trận đã thua. */
