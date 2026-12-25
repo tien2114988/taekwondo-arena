@@ -124,6 +124,11 @@ export class FighterCore {
     if (it.attack) this.buffer({ attack: it.attack, head: it.head });
     else if (it.step) this.buffer({ step: Math.sign(it.step) });
 
+    // cần đang giữ hướng nào thì theo hướng đó ngay: bỏ nhịp ngược còn nhớ, cắt bước nhảy ngược đang dở
+    if (this.axis) {
+      if (this.buffered?.step === -this.axis) this.buffered = null;
+      if (this.state === 'step' && this.stepDir === -this.axis) { this.brake(); this.to('idle'); }
+    }
     // nhấc chân rồi rút về (giả đòn): bấm ĐỠ khi đòn mới khởi động
     if (this.state === 'attack' && it.block && this.move.kind === 'kick' && !this.combo && this.t < this.startup * 0.5) {
       this.feints++;

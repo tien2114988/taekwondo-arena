@@ -359,6 +359,13 @@ describe('thể lực và bước chân', () => {
     expect(Math.max(...v.map(Math.abs))).toBeLessThan(5);
     expect(Math.min(...v.slice(-30).map(Math.abs))).toBeGreaterThan(0.8); // hết bước lùi thì đi lùi tiếp, không khựng
   });
+  it('đang nhảy bước mà kéo ngược lại thì đổi hướng ngay, nhịp cũ còn nhớ cũng bỏ', () => {
+    for (const d of [1, -1]) {
+      const b = bout(3).run(0.1, { step: d, axis: d }), c = b.chung; b.run(DT, { step: d, axis: d }).run(0.12, { axis: -d });
+      const x = c.x; b.run(0.1, { axis: -d });
+      expect((c.x - x) * d, `${d}`).toBeLessThan(-0.05);
+    }
+  });
   it('đang đi mà ra đòn hay nhảy bước thì giữ đà, không khựng lại rồi mới lao; vẫn trúng như đứng yên', () => {
     for (const [axis, side] of [[1, 0], [-1, 0], [0, 1]]) for (const it of [...Object.keys(MOVES).map((attack) => ({ attack })), { step: 1 }, { step: -1 }]) {
       const b = bout(2.6).run(0.3, { axis, side }), c = b.chung, v = [[c.va, c.vl]], x = c.x, z = c.z;

@@ -39,6 +39,10 @@ describe('Kéo trượt cần gạt', () => {
   it('đang giữ mũi tên mà kéo trượt thêm thì vẫn giật', () => expect(drag([40, 0], [40, 500], [90, 580])).toEqual([1]));
   it('không nhấc ngón: kéo về rồi kéo ra lần nữa là 2 nhịp, đường kéo về không tính là giật tới', () => expect(drag([0, 0], [-50, 80], [-8, 160], [-55, 240])).toEqual([-1, -1]));
   it('lùi rồi kéo thẳng sang phía kia thì áp sát', () => expect(drag([0, 0], [-50, 80], [50, 200])).toEqual([-1, 1]));
+  it('đang giữ tới mà giật về sau là lùi ngay', () => expect(drag([0, 0], [20, 200], [40, 700], [-40, 800])).toEqual([-1]));
+  it('kéo qua kéo lại thì mỗi lần kéo là một bước theo ngón, không sót không ngược', () => {
+    for (const half of [100, 150, 200]) expect(drag([0, 0], ...Array.from({ length: 12 }, (_, i) => [i % 2 ? 50 : -50, (i + 1) * half])), `${half} ms`).toEqual(Array.from({ length: 12 }, (_, i) => (i % 2 ? 1 : -1)));
+  });
   it('ấn mũi tên tới 2 lần liền thì lao vào, ấn chậm thì không', () => {
     const tap = (f, t) => { f.start(45, t); return f.move(45, 45, t, -1); }, f = new Flick(52);
     expect([tap(f, 0), tap(f, 200), tap(f, 900)]).toEqual([0, 1, 0]);

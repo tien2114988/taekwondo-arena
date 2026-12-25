@@ -26,7 +26,7 @@ Tự động cho người chơi (`assist()` trong `fighterCore.js`, máy không 
 - Giữ cần tới: đi tới rồi dừng ở cự ly đá vừa tầm (`holdGap` 1,25 m), không tự dính vào người.
 - Vừa kéo tới để đẩy mà đối thủ ra đòn: rút tay về, khỏi bị phạt.
 
-Nhịp bước (`Flick` trong `touch.js`, xử lý ở `flush()`), cảm ứng và bàn phím như nhau. Gốc cần đi theo ngón nên đổi hướng là ăn ngay:
+Nhịp bước (`Flick` trong `touch.js`, xử lý ở `flush()`), cảm ứng và bàn phím như nhau. Gốc cần đi theo ngón nên đổi hướng là ăn ngay; đang nhảy bước mà giữ ngược lại thì bước đó bị cắt. Kéo qua kéo lại thì mỗi lần kéo là một bước nhảy theo ngón:
 
 - Ra sau: ấn hoặc kéo là lùi ngay 1 nhịp, giữ thì đi lùi tiếp; đang đá dở hay choáng mà vẫn giữ thì xong là lùi. Kéo 2 lần là 2 nhịp, né được 2 cú liền. Nhịp thứ 3, hoặc giữ lùi quá lâu, là phạm lỗi.
 - Tới: giữ là đi; kéo trượt nhanh hoặc ấn 2 lần liền thì nhảy bước, nếu bước đó đã tới gần thì vào sát hẳn, đòn tầm xa đang tới sẽ dư chân (đòn chân trước đá kịp thì chặn được). Đang sát mà kéo tới nữa: đẩy ra.
