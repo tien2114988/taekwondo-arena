@@ -145,11 +145,13 @@ export class Lobby extends DurableObject {
 
   /* ---------------------------------------------- đăng nhập: một tài khoản Google, Facebook hoặc Apple gắn với một người chơi */
   via(id) { return this.one('SELECT via FROM links WHERE id = ?', id)?.via; }
+  /** Đang đấu dở giải của nhóm bạn: rời phòng là thua cả giải nên không tự rời giúp. */
+  inCup(ws) { const c = this.cup(this.info(ws).room); return !!c?.run && !over(c.ms); }
   /** `at`: app nhận kết quả ở đâu; 'ios' = cửa sổ đăng nhập của iOS, số = cổng game đang nghe trên chính máy đó. */
   login(ws, { via, at }) {
-    const { id, dev, from, base, match, room } = this.info(ws), state = crypto.randomUUID(), now = Date.now();
+    const { id, dev, from, base } = this.info(ws), state = crypto.randomUUID(), now = Date.now();
     if (!logins(this.env).includes(via) || this.via(id)) return this.tell(ws, { t: 'error', code: 'login' });
-    if (match || room) return this.tell(ws, { t: 'error', code: 'busy' });
+    if (this.inCup(ws)) return this.tell(ws, { t: 'error', code: 'busy' });
     const back = from.startsWith('http') ? `${from}/#login=` : at === 'ios' ? `${APP}:/?ma=` : Number.isInteger(at) && at > 1023 && at < 65536 ? `http://127.0.0.1:${at}${LOOP}` : '';
     this.sql.exec('DELETE FROM logins WHERE dev = ? OR due < ?', dev, now);
     this.sql.exec('INSERT INTO logins (state, dev, via, origin, due) VALUES (?, ?, ?, ?, ?)', state, dev, via, back, now + LOGIN);
@@ -165,16 +167,18 @@ export class Lobby extends DurableObject {
     return { back: l.origin, code };
   }
   /** Nhập mã: tài khoản mới thì gắn vào người chơi hiện tại, tài khoản cũ thì máy này chuyển sang người chơi của nó. Sau đó máy phải chào lại. */
-  claim(ws, code) {
-    const { id, dev, match, room } = this.info(ws), no = (c) => this.tell(ws, { t: 'error', code: c });
+  async claim(ws, code) {
+    const { id, dev } = this.info(ws), no = (c) => this.tell(ws, { t: 'error', code: c });
     const l = this.one('SELECT who, via, code FROM logins WHERE dev = ? AND who IS NOT NULL AND tries < ? AND due > ?', dev, TRIES, Date.now());
     if (l?.code !== String(code)) { this.sql.exec('UPDATE logins SET tries = tries + 1 WHERE dev = ?', dev); return no('code'); }
-    if (match || room) return no('busy');
+    if (this.inCup(ws)) return no('busy');
     this.sql.exec('DELETE FROM logins WHERE dev = ?', dev);
     if (this.via(id)) return no('login');
     const own = this.one('SELECT id FROM links WHERE who = ?', l.who)?.id;
     if (own && this.one('SELECT 1 AS x FROM banned WHERE id = ? AND name IS NULL', own)) return no('banned');
     this.unqueue(ws);
+    await this.forfeit(id); // máy chủ còn giữ chỗ trong phòng, trận bỏ dở từ lần mở game trước
+    await this.exitRoom(ws);
     if (!own) this.sql.exec('INSERT INTO links (who, via, id) VALUES (?, ?, ?)', l.who, l.via, id);
     else if (own === dev) this.sql.exec('DELETE FROM devices WHERE dev = ?', dev);
     else this.sql.exec('INSERT OR REPLACE INTO devices (dev, id) VALUES (?, ?)', dev, own);

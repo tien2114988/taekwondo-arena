@@ -57,9 +57,14 @@ const tests = {
     const khac = await new P('Người khác').open(); assert.equal(await khac.err({ t: 'code', code }), 'code', 'mã chỉ dùng trên máy đã bấm');
     for (let i = 0; i < 5; i++) assert.equal(await gian.err({ t: 'code', code: sai }), 'code'); assert.equal(await gian.err({ t: 'code', code }), 'code', 'dò sai 5 lần là hỏng');
   },
-  async 'đã đăng nhập, đang trong phòng, nơi lạ thì từ chối'() {
-    const a = await new P('Dũng').open(); assert.equal(await a.err({ t: 'login', via: 'constructor' }), 'login'); a.say({ t: 'room' }); await a.get('room'); assert.equal(await a.err({ t: 'login', via: 'google' }), 'busy');
-    a.say({ t: 'exit' }); await a.login('google', 'dung' + tag); assert.equal(await a.err({ t: 'login', via: 'facebook' }), 'login');
+  async 'nơi lạ, đã đăng nhập, đang đấu dở giải thì từ chối; còn giữ phòng, trận bỏ dở thì tự rời'() {
+    const a = await new P('Dũng').open(); assert.equal(await a.err({ t: 'login', via: 'constructor' }), 'login'); a.say({ t: 'room' }); const { code } = await a.get('room');
+    const b = await new P('Bạn', app).open(); b.v = a.v = tag; await b.hello(); await a.hello(); b.say({ t: 'join', code }); await b.get('room'); a.ws.close(); await nap(100); await a.open(); assert.equal(a.me.room, code, 'tắt game mở lại vẫn giữ phòng');
+    await a.login('google', 'dung' + tag); assert.equal(a.me.room, null); await nap(100); assert.equal(b.log.filter((m) => m.t === 'room').at(-1).players.length, 1, 'bạn cùng phòng thấy đã rời'); assert.equal(await a.err({ t: 'login', via: 'facebook' }), 'login');
+    b.say({ t: 'exit' }); const c = await new P('Khoa').open(); c.v = tag + 'c'; await c.hello(); b.v = c.v; await b.hello(); b.say({ t: 'find' }); await b.get('searching'); c.say({ t: 'find' }); await b.get('match'); await c.get('match'); c.ws.close(); await nap(50); await c.open();
+    await c.login('google', 'khoa' + tag); assert.equal(c.me.loss, 1, 'trận bỏ dở tính thua'); assert.equal((await b.get('rated')).win, true);
+    const cup = await Promise.all(['Một', 'Hai', 'Ba'].map((n) => new P(n).open())); for (const p of cup) { p.v = tag; await p.hello(); } cup[0].say({ t: 'room', cup: true }); const r = await cup[0].get('room'); for (const p of cup.slice(1)) { p.say({ t: 'join', code: r.code }); await p.get('room'); }
+    cup[0].say({ t: 'start' }); await nap(150); assert.equal(await cup[1].err({ t: 'login', via: 'google' }), 'busy');
   },
   async 'xoá dữ liệu thì gỡ luôn đăng nhập; người bị khoá không vào được bằng máy khác'() {
     const a = await new P('Giang').open(); await a.login('google', 'giang' + tag); await win(a); const b = await new P('Giang 2').open(); await b.login('google', 'giang' + tag); assert.equal(b.me.win, 1);
