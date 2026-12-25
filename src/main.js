@@ -276,7 +276,7 @@ async function boot() {
 
   engine.onUpdate((dt) => {
     soundtrack();
-    engine.renderer.toneMappingExposure = mode.type === 'demo' ? 1.5 : 1; // sân sau sảnh sáng lên cho hợp giao diện
+    engine.renderer.toneMappingExposure = mode.type === 'demo' ? 1.2 : 1; // sân sau sảnh sáng lên cho hợp giao diện
     fx.update(dt);
     if (ceremony.on) {
       ceremony.update(dt);

@@ -1,4 +1,4 @@
-/** Thử đăng nhập: npx wrangler dev server/try-login.js -c server/wrangler.toml --port 5191 --var GOOGLE_ID:g GOOGLE_SECRET:s FACEBOOK_ID:f FACEBOOK_SECRET:s ADMIN_KEY:thu --persist-to <thư mục trống>, rồi node --experimental-websocket server/try-login.mjs */
+/** Thử đăng nhập: npx wrangler dev server/try-login.js -c server/wrangler.toml --port 5191 --var GOOGLE_ID:g GOOGLE_SECRET:s FACEBOOK_ID:f FACEBOOK_SECRET:s APPLE_ID:a APPLE_TEAM:t APPLE_KEY:k APPLE_SECRET:$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | sed /---/d | tr -d '\n') ADMIN_KEY:thu --persist-to <thư mục trống>, rồi node --experimental-websocket server/try-login.mjs */
 import assert from 'node:assert/strict';
 const http = 'http://127.0.0.1:5191', web = 'http://127.0.0.1:5173', app = 'app://taekwondo', nap = (t) => new Promise((r) => setTimeout(r, t));
 class P {
@@ -14,7 +14,7 @@ class P {
   say(m) { this.ws.send(JSON.stringify(m)); }
   async get(t, ms = 3000) { for (const end = Date.now() + ms; Date.now() < end; await nap(5)) { const i = this.log.findIndex((m) => m.t === t); if (i >= 0) return this.log.splice(0, i + 1).at(-1); } throw new Error(`${this.name}: chờ "${t}" không thấy; đang có ${JSON.stringify(this.log)}`); }
   async err(m) { this.say(m); return (await this.get('error')).code; }
-  async ask(via) { this.say({ t: 'login', via }); return new URL((await this.get('login')).url); }
+  async ask(via, at) { this.say({ t: 'login', via, at }); return new URL((await this.get('login')).url); }
   /** Bấm đăng nhập, qua trang của Google hoặc Facebook, trả về mã. */
   async code(via, user) { return codeOf(await back(await this.ask(via), user)); }
   async login(via, user) { this.say({ t: 'code', code: await this.code(via, user) }); const r = await this.get('logged'); if (r.name) this.name = r.name; await this.hello(); return r; }
@@ -27,8 +27,8 @@ async function win(a) { const b = await new P('Thua', app).open(); b.v = a.v = c
 const tag = crypto.randomUUID(); // chạy lại nhiều lần không vướng người cũ
 const tests = {
   async 'đổi máy: đăng nhập là có lại tên và điểm; đăng xuất thì về như cũ'() {
-    for (const via of ['google', 'facebook']) {
-      const a = await new P('An').open(); await win(a); assert.deepEqual([a.me.via, a.me.logins], [undefined, ['google', 'facebook']]);
+    for (const via of ['google', 'facebook', 'apple']) {
+      const a = await new P('An').open(); await win(a); assert.deepEqual([a.me.via, a.me.logins], [undefined, ['google', 'facebook', 'apple']]);
       const u = crypto.randomUUID(); assert.equal((await a.login(via, u)).name, 'An'); assert.equal(a.me.via, via); assert.ok(a.me.pts > 1000, 'giữ điểm đang có');
       const b = await new P('Máy mới').open(); assert.equal((await b.login(via, u)).name, 'An'); assert.deepEqual([b.me.pts, b.me.win, b.me.via], [a.me.pts, 1, via]); await nap(50); assert.equal(a.closed, 4001, 'một người chơi chỉ mở ở một máy');
       b.say({ t: 'logout' }); assert.equal((await b.get('out')).fresh, false); b.name = 'Máy mới'; await b.hello(); assert.deepEqual([b.me.pts, b.me.via], [1000, undefined]);
@@ -42,6 +42,14 @@ const tests = {
     const b = await new P('Chi', web).open(); assert.equal(await b.code('google', 'hong'), ''); assert.equal(await b.err({ t: 'code', code: 'null' }), 'code');
     const c = await b.ask('facebook'), no = await fetch(`${http}/auth/facebook?error=access_denied&state=${c.searchParams.get('state')}`, { redirect: 'manual' }); assert.equal(no.headers.get('location'), web + '/#login=');
     assert.equal((await fetch(`${http}/auth/google?code=x&state=bia`)).status, 400);
+  },
+  async 'app: kết quả về thẳng máy vừa bấm, không phải nhập mã'() {
+    const a = await new P('Em').open(), to = (await back(await a.ask('apple', 'ios'), 'ios' + tag)).headers.get('location'); assert.match(to, /^io\.github\.tien2114988\.taekwondo:\/\?ma=\d{6}$/);
+    a.say({ t: 'code', code: to.slice(-6) }); await a.get('logged');
+    const b = await new P('Phúc').open(), page = async (at, user) => (await back(await b.ask('google', at), user)).text(), go = /url=http:\/\/127\.0\.0\.1:45678\/ma\/(\d*)"/;
+    assert.equal((await page(45678, 'hong')).match(go)[1], '', 'bấm huỷ cũng về game'); const code = (await page(45678, 'and' + tag)).match(go)[1]; assert.equal(code.length, 6); b.say({ t: 'code', code }); await b.get('logged');
+    const c = await new P('Lạ').open(); for (const at of [80, 70000, 45678.5, '45678', 'http://xau.vn', { ios: 1 }]) assert.doesNotMatch(await (await back(await c.ask('google', at), 'la' + tag)).text(), /url=/, 'chỗ quay về lạ thì chỉ hiện mã');
+    const w = await new P('Web', web).open(); assert.match((await back(await w.ask('google', 45678), 'w' + tag)).headers.get('location'), /^http:\/\/127\.0\.0\.1:5173\/#login=\d{6}$/);
   },
   async 'gửi link lừa người khác bấm cũng không lấy được tài khoản'() {
     const nan = await new P('Nạn nhân').open(); await nan.login('google', 'nan' + tag);

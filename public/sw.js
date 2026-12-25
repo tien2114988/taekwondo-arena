@@ -5,7 +5,7 @@
    - Tài nguyên cùng nguồn (JS/CSS/ảnh/GLB/âm): cache-first, tải mới rồi cập nhật cache.
    Tăng số ở CACHE mỗi lần đưa bản mới lên. */
 
-const CACHE = 'tkd-arena-v29';
+const CACHE = 'tkd-arena-v30';
 const CORE = ['./manifest.webmanifest', './icon.svg', './icon-180.png'];
 
 /** JS/CSS/GLB/WebP có mã băm trong tên nên phải đọc từ trang chính; nhờ vậy mở 1 lần là chơi offline được. */

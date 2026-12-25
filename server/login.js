@@ -1,13 +1,15 @@
-/** Đăng nhập Google, Facebook (OAuth). Chỉ xin mã người dùng, không xin tên hay email; mã và token không lưu lại, chỉ giữ bản băm. */
+/** Đăng nhập Google, Facebook, Apple (OAuth). Chỉ xin mã người dùng, không xin tên hay email; mã và token không lưu lại, chỉ giữ bản băm. */
 const FB = 'v27.0';
 const VIA = {
   google: { page: 'https://accounts.google.com/o/oauth2/v2/auth', scope: 'openid', extra: { prompt: 'select_account' } },
   facebook: { page: `https://www.facebook.com/${FB}/dialog/oauth`, scope: 'public_profile' },
+  apple: { page: 'https://appleid.apple.com/auth/authorize', scope: '', extra: { response_mode: 'query' } }, // không xin gì thì Apple mới cho trả về bằng GET
 };
+const TOKEN = { google: 'https://oauth2.googleapis.com/token', apple: 'https://appleid.apple.com/auth/token' };
 const keys = (env, via) => ({ id: env[`${via.toUpperCase()}_ID`], secret: env[`${via.toUpperCase()}_SECRET`] });
 
 /** Những nơi đã đặt đủ khoá; chưa đặt thì game không hiện nút. */
-export const logins = (env) => Object.keys(VIA).filter((v) => { const k = keys(env, v); return k.id && k.secret; });
+export const logins = (env) => Object.keys(VIA).filter((v) => { const k = keys(env, v); return k.id && k.secret && (v !== 'apple' || (env.APPLE_TEAM && env.APPLE_KEY)); });
 export const backTo = (host, via) => `${host}/auth/${via}`;
 
 export function askUrl(env, via, host, state) {
@@ -21,14 +23,24 @@ async function json(url, init) {
   return r.json();
 }
 
+const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+/** Apple không cấp mật khẩu sẵn mà cấp khoá riêng (.p8) để tự ký một mật khẩu ngắn hạn mỗi lần dùng. */
+async function appleSecret(env) {
+  const { id, secret } = keys(env, 'apple'), now = Math.floor(Date.now() / 1000), alg = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' };
+  const pem = atob(secret.replace(/-----[^-]+-----|\s/g, '')), key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(pem, (c) => c.charCodeAt(0)), alg, false, ['sign']);
+  const text = [{ alg: 'ES256', kid: env.APPLE_KEY }, { iss: env.APPLE_TEAM, iat: now, exp: now + 300, aud: 'https://appleid.apple.com', sub: id }].map((o) => b64(new TextEncoder().encode(JSON.stringify(o)))).join('.');
+  return `${text}.${b64(await crypto.subtle.sign(alg, key, new TextEncoder().encode(text)))}`;
+}
+
 /** Đổi mã lấy từ trang đăng nhập thành bản băm của người dùng. @returns {Promise<string|null>} */
 export async function whoIs(env, via, host, code) {
-  const { id, secret } = keys(env, via), ask = { client_id: id, client_secret: secret, redirect_uri: backTo(host, via), code };
+  const { id, secret } = keys(env, via);
   let user;
   try {
-    if (via === 'google') {
-      const { id_token: t } = await json('https://oauth2.googleapis.com/token', { method: 'POST', body: new URLSearchParams({ ...ask, grant_type: 'authorization_code' }) });
-      const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); // nhận thẳng từ Google qua HTTPS nên không cần kiểm chữ ký
+    const ask = { client_id: id, client_secret: via === 'apple' ? await appleSecret(env) : secret, redirect_uri: backTo(host, via), code };
+    if (TOKEN[via]) {
+      const { id_token: t } = await json(TOKEN[via], { method: 'POST', body: new URLSearchParams({ ...ask, grant_type: 'authorization_code' }) });
+      const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); // nhận thẳng từ Google, Apple qua HTTPS nên không cần kiểm chữ ký
       user = p.aud === id && p.sub;
     } else {
       const { access_token: t } = await json(`https://graph.facebook.com/${FB}/oauth/access_token?${new URLSearchParams(ask)}`);
@@ -40,10 +52,10 @@ export async function whoIs(env, via, host, code) {
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Trang cuối cho bản iPhone, Android: hiện mã để nhập vào game. */
-export const codePage = (code) => new Response(`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Taekwondo Tournament</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;font:18px/1.5 system-ui;color:#14213d;background:#eef4ff}b{font-size:56px;letter-spacing:.15em}p{margin:0;max-width:22em}</style>
-${code ? `<p>Quay lại game và nhập mã</p><b>${code}</b><p>Chỉ nhập vào game trên máy của bạn. Ai hỏi xin mã này cũng đừng đưa.</p>` : '<p>Chưa đăng nhập được. Quay lại game và thử lại nhé.</p>'}`, {
-  status: code ? 200 : 400,
+/** Trang cuối cho bản app. `go`: địa chỉ đưa mã thẳng về game (Android); không có thì hiện mã để nhập (app 1.9 trở về trước). */
+export const lastPage = (code, go) => new Response(`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${go ? `<meta http-equiv="refresh" content="0;url=${go}">` : ''}<title>Taekwondo Tournament</title>
+<style>:root{color-scheme:only light}body{margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;font:18px/1.5 system-ui;color:#14213d;background:#d0ddf1}b{font-size:56px;letter-spacing:.15em}p{margin:0;max-width:22em}</style>
+${go ? '<p>Đang quay lại game…</p><p>Chờ lâu không thấy gì thì đóng trang này.</p>' : code ? `<p>Quay lại game và nhập mã</p><b>${code}</b><p>Chỉ nhập vào game trên máy của bạn. Ai hỏi xin mã này cũng đừng đưa.</p>` : '<p>Chưa đăng nhập được. Quay lại game và thử lại nhé.</p>'}`, {
+  status: code || go ? 200 : 400,
   headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" },
 });

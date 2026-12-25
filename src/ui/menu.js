@@ -8,7 +8,7 @@ import { settings, setSetting } from '../core/settings.js';
 import { FACES } from '../fighters/looks.js';
 import { SERVER } from '../net/online.js';
 import { LOBBY_SCREENS } from './lobby.js';
-import { btn, head, doc } from './parts.js';
+import { btn, head, doc, TITLE } from './parts.js';
 import { CAREER_SCREENS } from './career.js';
 import { CUP_SCREENS } from './cup.js';
 import { AWARD_SCREEN } from './award.js';
@@ -28,7 +28,7 @@ export class Menu {
     this.mode = { type: 'ai', difficulty: 'normal' };
     const screen = (id, html, cls = '') => `<section class="screen ${cls} hidden" id="menu-${id}">${html}</section>`;
     root.insertAdjacentHTML('beforeend', [
-      screen('main', `<div class="top">${SERVER ? '<button class="chip" data-act="name" aria-label="Đổi tên"></button>' : ''}<h1><span class="logo1">Taekwondo</span> <span class="logo2">Tournament</span></h1><button class="ico me-face" data-act="faces" aria-label="Chọn nhân vật"><img alt=""></button><button class="ico" data-act="help" aria-label="Hướng dẫn">${icon('help')}</button><button class="ico" data-act="settings" aria-label="Cài đặt">${icon('gear')}</button></div>
+      screen('main', `<div class="top">${SERVER ? '<button class="chip" data-act="name" aria-label="Đổi tên"></button>' : ''}${TITLE}<button class="ico me-face" data-act="faces" aria-label="Chọn nhân vật"><img alt=""></button><button class="ico" data-act="help" aria-label="Hướng dẫn">${icon('help')}</button><button class="ico" data-act="settings" aria-label="Cài đặt">${icon('gear')}</button></div>
         <div class="dock">${SERVER ? tile('top', 'trophy', 'Xếp hạng') + tile('friend', 'friends', 'Phòng') : ''}${tile('career', 'medal', 'Giải đấu')}${SERVER ? tile('diff', 'bot', 'Đấu máy') : ''}${tile('train', 'target', 'Tập luyện')}<button class="btn gold play" data-act="${SERVER ? 'find' : 'diff'}">Đấu</button></div>`, 'home'),
       screen('diff', `${head('Đấu với máy')}<div class="choice">${[['easy', 'Dễ'], ['normal', 'Vừa'], ['hard', 'Khó']].map(([d, l]) => `<button class="big ${d}" data-diff="${d}"><i class="belt"></i><b>${l}</b></button>`).join('')}</div>`, 'page'),
       screen('faces', `${head('Chọn nhân vật')}<div class="seg faces" data-set="look" data-allow-scroll>${Object.entries(FACES).map(([id, [name]]) => `<button data-v="${id}"><img src="${pic(id)}" alt="" loading="lazy"><b>${name}</b></button>`).join('')}</div><p class="note">Chọn võ sĩ nữ thì đối thủ cũng là nữ, như thi đấu thật.</p>`, 'page'),

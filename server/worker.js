@@ -5,7 +5,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import { START, change, stranger, cleanName, cleanLook, cleanUnit, cleanCode, roomCode, rude, verdict } from './rules.js';
-import { askUrl, codePage, logins, whoIs } from './login.js';
+import { askUrl, lastPage, logins, whoIs } from './login.js';
 import { MIN, MAX, draw, late, open, over, sweep, table, walkover, win as advance } from './cup.js';
 
 const WAIT = () => 4000 + Math.random() * 2000; // chờ người chừng 5 giây, không có thì ghép máy
@@ -17,6 +17,7 @@ const KEEP = 10 * 60_000;    // rớt mạng hoặc sang app khác gửi mã th�
 const CALL = 180_000, LATE = 60_000; // gọi vào sân: 3 phút; một người đã sẵn sàng thì người kia còn 1 phút
 const MAX_TEXT = 16_384, MAX_BIN = 512;
 const LOGIN = 10 * 60_000, TRIES = 5; // đăng nhập dở dang giữ 10 phút; nhập sai mã 5 lần là làm lại
+const APP = 'io.github.tien2114988.taekwondo', LOOP = '/ma/'; // đường quay về của bản iPhone, Android
 const WHY = ['name', 'cheat', 'other'], REPORTS = 20, BLOCKS = 200; // lý do báo cáo; số báo cáo mỗi người mỗi ngày; số người chặn được
 
 const shown = (name) => (rude(name) ? 'Võ sĩ' : name); // tên tục đặt từ trước khi có bộ lọc
@@ -29,12 +30,13 @@ async function admin(req, env, lobby) {
   return Response.json(await lobby.reports());
 }
 
-/** Google, Facebook trả người chơi về đây. Web thì quay thẳng lại game, app thì hiện mã để nhập. */
+/** Google, Facebook, Apple trả người chơi về đây, rồi về thẳng game trên máy đang cầm. */
 async function signIn(url, env, via, lobby) {
   const q = url.searchParams, code = q.get('code');
   const r = await lobby.signed(q.get('state') || '', via, code && await whoIs(env, via, url.origin, code));
-  if (!r?.from.startsWith('http')) return codePage(r?.code);
-  return new Response(null, { status: 302, headers: { Location: `${r.from}/#login=${r.code ?? ''}`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  const go = r?.back && r.back + (r.code ?? '');
+  if (!go || r.back.endsWith(LOOP)) return lastPage(r?.code, go);
+  return new Response(null, { status: 302, headers: { Location: go, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
 }
 
 export default {
@@ -108,7 +110,7 @@ export class Lobby extends DurableObject {
     if (m.t === 'unblock') this.sql.exec('DELETE FROM blocks WHERE rowid = ? AND by = ?', Number(m.key) || 0, me.id);
     if (m.t === 'unblock' || m.t === 'blocks') return this.tell(ws, { t: 'blocks', rows: this.sql.exec('SELECT rowid AS key, name FROM blocks WHERE by = ? ORDER BY name', me.id).toArray() });
     if (m.t === 'forget') return this.forget(ws);
-    if (m.t === 'login') return this.login(ws, m.via);
+    if (m.t === 'login') return this.login(ws, m);
     if (m.t === 'code') return this.claim(ws, m.code);
     if (m.t === 'logout') return this.logout(ws);
     if (!me.name) return;
@@ -141,24 +143,26 @@ export class Lobby extends DurableObject {
     this.tell(ws, { t: 'me', room: room ?? null, name, pts: p.pts, win: p.win, loss: p.loss, rank: p.win + p.loss ? this.rank(p.pts) : null, badUnit: badUnit || undefined, via: this.via(id), logins: logins(this.env) });
   }
 
-  /* ---------------------------------------------- đăng nhập: một tài khoản Google hoặc Facebook gắn với một người chơi */
+  /* ---------------------------------------------- đăng nhập: một tài khoản Google, Facebook hoặc Apple gắn với một người chơi */
   via(id) { return this.one('SELECT via FROM links WHERE id = ?', id)?.via; }
-  login(ws, via) {
+  /** `at`: app nhận kết quả ở đâu; 'ios' = cửa sổ đăng nhập của iOS, số = cổng game đang nghe trên chính máy đó. */
+  login(ws, { via, at }) {
     const { id, dev, from, base, match, room } = this.info(ws), state = crypto.randomUUID(), now = Date.now();
     if (!logins(this.env).includes(via) || this.via(id)) return this.tell(ws, { t: 'error', code: 'login' });
     if (match || room) return this.tell(ws, { t: 'error', code: 'busy' });
+    const back = from.startsWith('http') ? `${from}/#login=` : at === 'ios' ? `${APP}:/?ma=` : Number.isInteger(at) && at > 1023 && at < 65536 ? `http://127.0.0.1:${at}${LOOP}` : '';
     this.sql.exec('DELETE FROM logins WHERE dev = ? OR due < ?', dev, now);
-    this.sql.exec('INSERT INTO logins (state, dev, via, origin, due) VALUES (?, ?, ?, ?, ?)', state, dev, via, from, now + LOGIN);
+    this.sql.exec('INSERT INTO logins (state, dev, via, origin, due) VALUES (?, ?, ?, ?, ?)', state, dev, via, back, now + LOGIN);
     this.tell(ws, { t: 'login', url: askUrl(this.env, via, base, state) });
   }
-  /** Gọi từ signIn() ở trên. Mã chỉ dùng được trên máy đã bấm đăng nhập, nên gửi link cho người khác bấm cũng không lấy được tài khoản của họ. */
+  /** Gọi từ signIn() ở trên. `origin` là chỗ quay về. Mã chỉ dùng được trên máy đã bấm đăng nhập, nên gửi link cho người khác bấm cũng không lấy được tài khoản của họ. */
   signed(state, via, who) {
     const l = this.one('SELECT origin FROM logins WHERE state = ? AND via = ? AND who IS NULL AND due > ?', state, via, Date.now());
     if (!l) return null;
-    if (!who) { this.sql.exec('DELETE FROM logins WHERE state = ?', state); return { from: l.origin, code: null }; }
+    if (!who) { this.sql.exec('DELETE FROM logins WHERE state = ?', state); return { back: l.origin, code: null }; }
     const code = String(100_000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900_000);
     this.sql.exec('UPDATE logins SET who = ?, code = ? WHERE state = ?', who, code, state);
-    return { from: l.origin, code };
+    return { back: l.origin, code };
   }
   /** Nhập mã: tài khoản mới thì gắn vào người chơi hiện tại, tài khoản cũ thì máy này chuyển sang người chơi của nó. Sau đó máy phải chào lại. */
   claim(ws, code) {

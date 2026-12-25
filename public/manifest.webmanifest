@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#eef5ff",
-  "theme_color": "#eef5ff",
+  "background_color": "#d0ddf1",
+  "theme_color": "#d0ddf1",
   "categories": ["games", "sports"],
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },

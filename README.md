@@ -64,9 +64,9 @@ Trang game và máy chủ là hai Worker riêng trên Cloudflare, nối với re
 
 Điều khoản, quyền riêng tư, hỗ trợ là ba trang tĩnh trong `public/`; game và hai store trỏ tới đó.
 
-### Đăng nhập Google, Facebook
+### Đăng nhập Google, Facebook, Apple
 
-Không bắt buộc đăng nhập; đăng nhập để đổi máy vẫn còn tên và điểm. Chưa đặt đủ khoá của bên nào thì game không hiện nút bên đó.
+Mở game lần đầu thì hiện màn đăng nhập, có nút Chơi khách; đăng nhập để đổi máy vẫn còn tên và điểm. Xong là tự về game: web quay lại trang, iPhone dùng cửa sổ đăng nhập của iOS, Android dùng thẻ trình duyệt trong app gọi về một cổng trên chính máy đó. Chưa đặt đủ khoá của bên nào thì game không hiện nút bên đó.
 
 **Google** (<https://console.cloud.google.com/auth/clients>): tạo project → Branding: tên game, email hỗ trợ, trang chủ, link `quyen-rieng-tu.html` → Audience: External rồi **Publish app** → Clients: tạo loại **Web application**, Authorized redirect URI:
 
@@ -80,6 +80,12 @@ https://taekwondo-arena.tiennguyen2283.workers.dev/auth/google
 https://taekwondo-arena.tiennguyen2283.workers.dev/auth/facebook
 ```
 
+**Apple** (<https://developer.apple.com/account/resources/identifiers>, cần tài khoản nhà phát triển trả phí): bật **Sign in with Apple** cho App ID `io.github.tien2114988.taekwondo` → tạo **Services ID**, gắn vào App ID đó, Domain `taekwondo-arena.tiennguyen2283.workers.dev`, Return URL ở dưới → tạo **Key** có Sign in with Apple, tải file `.p8` (chỉ tải được một lần).
+
+```
+https://taekwondo-arena.tiennguyen2283.workers.dev/auth/apple
+```
+
 Đặt khoá, mỗi lệnh sẽ hỏi giá trị để dán vào:
 
 ```bash
@@ -87,6 +93,10 @@ npx wrangler secret put GOOGLE_ID -c server/wrangler.toml       # Client ID
 npx wrangler secret put GOOGLE_SECRET -c server/wrangler.toml   # Client secret
 npx wrangler secret put FACEBOOK_ID -c server/wrangler.toml     # App ID
 npx wrangler secret put FACEBOOK_SECRET -c server/wrangler.toml # App secret
+npx wrangler secret put APPLE_ID -c server/wrangler.toml        # Services ID
+npx wrangler secret put APPLE_TEAM -c server/wrangler.toml      # Team ID, 10 ký tự
+npx wrangler secret put APPLE_KEY -c server/wrangler.toml       # Key ID, 10 ký tự
+npx wrangler secret put APPLE_SECRET -c server/wrangler.toml < AuthKey_XXXX.p8   # cả file .p8
 ```
 
 ### Xử lý báo cáo
