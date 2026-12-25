@@ -579,5 +579,14 @@
  "ĐẠP": "側踢",
  "CHẺ": "下壓",
  "TUÝT": "後踢",
- "LÁI": "後旋"
+ "LÁI": "後旋",
+ "Điểm tuyệt đối": "分差獲勝",
+ "Không": "關閉",
+ "Xoá người": "移除選手",
+ "Xoá %s khỏi giải?": "將%s移出比賽？",
+ "Xoá khỏi giải": "移除",
+ "Người bị xoá thua các trận còn lại": "被移除的選手剩餘比賽均判負",
+ "Có mã phòng thì vẫn vào lại được": "對方仍可用房間碼重新加入",
+ "Người này đang đấu, đợi xong trận nhé": "該選手正在比賽，請等比賽結束",
+ "Bạn đã bị xoá khỏi giải": "你已被移出比賽"
 }

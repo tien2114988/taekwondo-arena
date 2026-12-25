@@ -579,5 +579,14 @@
  "ĐẠP": "LATÉRAL",
  "CHẺ": "MARTEAU",
  "TUÝT": "RETOUR",
- "LÁI": "CROCHET"
+ "LÁI": "CROCHET",
+ "Điểm tuyệt đối": "Écart de points",
+ "Không": "Non",
+ "Xoá người": "Retirer des joueurs",
+ "Xoá %s khỏi giải?": "Retirer %s du tournoi ?",
+ "Xoá khỏi giải": "Retirer",
+ "Người bị xoá thua các trận còn lại": "Un joueur retiré perd ses combats restants",
+ "Có mã phòng thì vẫn vào lại được": "Il peut revenir avec le code de la salle",
+ "Người này đang đấu, đợi xong trận nhé": "Ce joueur est en combat, attends la fin",
+ "Bạn đã bị xoá khỏi giải": "Tu as été retiré du tournoi"
 }

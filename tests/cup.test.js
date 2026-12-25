@@ -56,7 +56,7 @@ describe('giải của nhóm bạn', () => {
     walkover(c, 1, false, false); expect(c.ms[1].w).toBe(-1); expect(table(c).reduce((s, r) => s + r.pts, 0)).toBe(3);
     walkover(k, 0, false, false); expect(k.ms[2].a).toBe(k.ms[0].a);
   });
-  it('bán kết, chung kết không có luật chênh điểm; vòng tròn thì vẫn có', () => {
+  it('bán kết, chung kết đấu trên sàn tím; vòng tròn thì không có trận nào như vậy', () => {
     const n = (k, fmt) => { const c = cup(k, fmt); return c.ms.filter((m) => late(c, m)).length; };
     expect([n(16, 'ko'), n(8, 'ko'), n(4, 'ko'), n(5, 'league')]).toEqual([3, 3, 3, 0]);
   });

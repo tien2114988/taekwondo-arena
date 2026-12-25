@@ -24,7 +24,7 @@ export function stateHash({ f, match, clock }) {
   return fnv(new Uint8Array(Float64Array.from(v).buffer));
 }
 /** Hai máy khác thông số đòn hoặc luật thì không được ghép với nhau. Đổi cách tính trong lõi trận thì tăng số đầu. */
-export const VERSION = '11-' + fnv(new TextEncoder().encode(JSON.stringify([CFG, MOVES, POINTS, { ...RULES, roundDuration: 0 }]))).toString(36);
+export const VERSION = '12-' + fnv(new TextEncoder().encode(JSON.stringify([CFG, MOVES, POINTS, { ...RULES, roundDuration: 0 }]))).toString(36);
 
 export class Lockstep {
   /** @param {{send:(b:Uint8Array, urgent:boolean)=>void, now?:()=>number}} d */

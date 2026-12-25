@@ -579,5 +579,14 @@
  "ĐẠP": "YAN",
  "CHẺ": "BALTA",
  "TUÝT": "DÖNÜŞ",
- "LÁI": "KANCA"
+ "LÁI": "KANCA",
+ "Điểm tuyệt đối": "Puan farkı",
+ "Không": "Yok",
+ "Xoá người": "Oyuncu çıkar",
+ "Xoá %s khỏi giải?": "%s turnuvadan çıkarılsın mı?",
+ "Xoá khỏi giải": "Çıkar",
+ "Người bị xoá thua các trận còn lại": "Çıkarılan oyuncu kalan maçlarını kaybeder",
+ "Có mã phòng thì vẫn vào lại được": "Oda koduyla yeniden girebilir",
+ "Người này đang đấu, đợi xong trận nhé": "Bu oyuncu maçta, bitmesini bekle",
+ "Bạn đã bị xoá khỏi giải": "Turnuvadan çıkarıldın"
 }

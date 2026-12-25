@@ -28,10 +28,10 @@ export class Combat {
     this.rng = Math.random; // đấu online thay bằng số do máy chủ phát, hai máy như nhau
   }
 
-  /** Trận mới. `late`: bán kết trở lên, không có luật chênh điểm. `intro`: chờ màn vào sân xong mới gọi enterReady(). */
-  reset(fighters, { training = false, intro = false, late = false } = {}) {
+  /** Trận mới. `gap`: chênh bấy nhiêu điểm thì dừng hiệp, 0 = không dừng, bỏ trống = theo luật chung. `intro`: chờ màn vào sân xong mới gọi enterReady(). */
+  reset(fighters, { training = false, intro = false, gap } = {}) {
     this.training = training;
-    this.match = createMatch(late);
+    this.match = createMatch(gap);
     this.f = fighters;
     this.halted = null;
     this.clinchT = 0;

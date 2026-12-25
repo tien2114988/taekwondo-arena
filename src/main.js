@@ -184,7 +184,7 @@ async function boot() {
     rig.play(null);
     kb.drain(); player.reset();
     chung.tempo = hong.tempo = 1;
-    combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train', late: !!c?.late });
+    combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train', gap: c?.late ? 0 : undefined });
     chung.auto = side === 'chung'; hong.auto = side === 'hong';
     if (m.type !== 'train') intro.start({ title, chung: c ? c.chung : [settings.name || tr('BẠN'), tr('%s · Giáp xanh (Chung)', units[0])], hong: c ? c.hong : [tr('MÁY'), tr('%s · Giáp đỏ (Hong)', units[1])] });
     if (m.type === 'ai') bot().setDifficulty(c ? presetFor(c.level) : m.difficulty);
@@ -211,7 +211,7 @@ async function boot() {
     let s = m.seed; // số ngẫu nhiên duy nhất trong trận (hoà mọi mặt) phải giống nhau ở hai máy
     combat.rng = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
     chung.tempo = hong.tempo = 1;
-    combat.reset({ chung, hong }, { intro: true, late: !!m.late });
+    combat.reset({ chung, hong }, { intro: true, gap: m.gap ?? (m.late ? 0 : undefined) }); // giải của nhóm bạn: chủ giải chọn
     chung.auto = true; hong.auto = !m.bot;
     if (m.bot) ai.setDifficulty(presetFor(m.names.chung.pts));
     chung.ring.visible = false; hong.ring.visible = side === 'hong';

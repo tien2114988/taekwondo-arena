@@ -13,7 +13,7 @@ const WAIT = () => 4000 + Math.random() * 2000; // chờ người chừng 5 giâ
 const ANSWER = 12_000;       // một bên đã báo kết quả, chờ bên kia
 const LONGEST = 20 * 60_000; // trận bỏ dở
 const BOT_MIN = 20_000;      // thắng máy nhanh hơn mức này là bịa
-const SECS = [60, 90, 120];
+const SECS = [60, 90, 120], GAPS = [12, 15, 20, 0]; // giây mỗi hiệp; điểm tuyệt đối trong giải của nhóm bạn, 0 = không dùng
 const KEEP = 10 * 60_000;    // rớt mạng hoặc sang app khác gửi mã thì giữ chỗ trong phòng
 const CALL = 180_000, LATE = 60_000; // gọi vào sân: 3 phút; một người đã sẵn sàng thì người kia còn 1 phút
 const MAX_TEXT = 16_384, MAX_BIN = 512;
@@ -344,13 +344,13 @@ export class Lobby extends DurableObject {
   unqueue(ws) { this.queue = this.queue.filter((q) => { if (q.ws === ws) clearTimeout(q.timer); return q.ws !== ws; }); }
 
   /** Vào trận. `b` = null: đấu với máy cùng trình, mang tên và điểm như một người chơi. */
-  async begin(a, b, { ranked, secs, room = null, title, late }) {
+  async begin(a, b, { ranked, secs, room = null, title, late, gap }) {
     const id = crypto.randomUUID(), now = Date.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0], A = this.info(a), B = b && this.info(b), pa = this.player(A.id).pts, bot = b ? null : stranger(A.name, pa), pb = b ? this.player(B.id).pts : bot.pts;
     this.sql.exec('INSERT INTO matches (id, a, b, na, nb, foe, ranked, room, started, due) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, A.id, B?.id ?? null, A.name, B?.name ?? null, pb, ranked ? 1 : 0, room, now, now + LONGEST);
     const names = { chung: { name: A.name, pts: pa, look: A.look, wear: A.wear, unit: A.unit }, hong: bot || { name: B.name, pts: pb, look: B.look, wear: B.wear, unit: B.unit } };
     this.put(a, { match: id, ready: false, foe: B ? { id: B.id, name: B.name, unit: B.unit } : null });
-    this.tell(a, { t: 'match', id, side: 'chung', bot: !b, secs, seed, ranked, names, title, late });
-    if (b) { this.put(b, { match: id, ready: false, foe: { id: A.id, name: A.name, unit: A.unit } }); this.tell(b, { t: 'match', id, side: 'hong', bot: false, secs, seed, ranked, names, title, late }); }
+    this.tell(a, { t: 'match', id, side: 'chung', bot: !b, secs, seed, ranked, names, title, late, gap });
+    if (b) { this.put(b, { match: id, ready: false, foe: { id: A.id, name: A.name, unit: A.unit } }); this.tell(b, { t: 'match', id, side: 'hong', bot: false, secs, seed, ranked, names, title, late, gap }); }
     if (!room) for (const w of [A.room, B?.room]) await this.roomChanged(w);
     await this.wake();
     return id;
@@ -367,7 +367,7 @@ export class Lobby extends DurableObject {
     this.unqueue(ws); await this.exitRoom(ws);
     let code; do code = roomCode(); while (this.seats(code).length);
     this.put(ws, { room: code, host: true, ready: false, wins: 0, secs: 60 });
-    if (cup) await this.saveCup(code, { name: `Giải của ${this.info(ws).name}`, fmt: 'ko', run: false, p: [], ms: [] }); else await this.roomChanged(code);
+    if (cup) await this.saveCup(code, { name: `Giải của ${this.info(ws).name}`, fmt: 'ko', gap: 15, run: false, p: [], ms: [] }); else await this.roomChanged(code);
   }
   async joinRoom(ws, code) {
     const me = this.info(ws), inside = this.seats(code), host = inside.find((i) => i.host);
@@ -418,7 +418,7 @@ export class Lobby extends DurableObject {
       m.due ??= now + CALL;
       const [a, b] = [at(m.a), at(m.b)];
       if (!m.ra || !m.rb || !a?.ws || !b?.ws || a.match || b.match) continue;
-      m.on = await this.begin(a.ws, b.ws, { ranked: false, secs: all[0].secs, room: code, title: c.name, late: late(c, m) });
+      m.on = await this.begin(a.ws, b.ws, { ranked: false, secs: all[0].secs, room: code, title: c.name, late: late(c, m), gap: c.gap });
     }
     const [due = null] = c.ms.filter((m) => m.due && !m.on && m.w === null).map((m) => m.due).sort((x, y) => x - y);
     this.sql.exec('INSERT OR REPLACE INTO cups (code, data, due) VALUES (?, ?, ?)', code, JSON.stringify(c), due);
@@ -426,7 +426,7 @@ export class Lobby extends DurableObject {
     await this.wake();
   }
 
-  /** Việc trong phòng giải. Chỉ chủ phòng chỉnh thể thức, bốc thăm, mở giải mới. */
+  /** Việc trong phòng giải. Chỉ chủ phòng chỉnh thể thức, bốc thăm, xoá người, mở giải mới. */
   async cupMessage(ws, m, c) {
     const me = this.info(ws), code = me.room, all = this.seats(code);
     if (m.t === 'ready') {
@@ -438,13 +438,25 @@ export class Lobby extends DurableObject {
       return this.saveCup(code, c);
     }
     if (!me.host) return;
+    if (m.t === 'kick') return this.kick(ws, m, c, all);
     if (m.t === 'again' && c.run && over(c.ms)) Object.assign(c, { run: false, p: [], ms: [] });
     else if (c.run) return;
     else if (m.t === 'secs' && SECS.includes(m.secs)) for (const s of all) { if (s.ws) this.put(s.ws, { secs: m.secs }); else this.sql.exec('UPDATE away SET secs = ? WHERE id = ?', m.secs, s.id); }
     else if (m.t === 'fmt' && MAX[m.fmt] >= all.length) c.fmt = m.fmt;
+    else if (m.t === 'gap' && GAPS.includes(m.gap)) c.gap = m.gap;
     else if (m.t === 'start' && all.length >= MIN) Object.assign(c, { run: true, p: all.map(({ id, name }) => ({ id, name })), ms: draw(all.length, c.fmt) });
     else return;
     await this.saveCup(code, c);
+  }
+  /** Chủ phòng xoá người khỏi giải; đang đấu giải thì người đó thua các trận còn lại. Đang trong sân thì đợi xong trận. */
+  async kick(ws, m, c, all) {
+    const { room } = this.info(ws), p = this.whom(ws, { ...m, at: 'seat' }), s = p && all.find((x) => x.id === p.id);
+    if (!s) return this.tell(ws, { t: 'error', code: 'nobody' });
+    if (c.ms.some((x) => x.on && [x.a, x.b].some((i) => c.p[i].id === p.id))) return this.tell(ws, { t: 'error', code: 'playing' });
+    if (s.ws) { await this.exitRoom(s.ws); this.greet(s.ws); return this.tell(s.ws, { t: 'error', code: 'kicked' }); }
+    this.sql.exec('DELETE FROM away WHERE id = ?', p.id);
+    await this.quitCup(room, p.id);
+    await this.roomChanged(room);
   }
   /** Trận đang gọi tên người này. */
   turn(c, id) { return c.ms.find((m, i) => !m.on && open(c.ms, i) && [m.a, m.b].some((x) => c.p[x].id === id)); }
@@ -465,7 +477,7 @@ export class Lobby extends DurableObject {
     const list = c.run ? c.p : all, now = Date.now(), rows = c.run ? table(c) : [];
     const players = list.map((p) => { const s = all.find((x) => x.id === p.id); return { name: p.name, pts: this.player(p.id).pts, busy: !!s?.match, away: !s?.ws, out: !!p.out }; });
     const ms = c.ms.map((m, i) => ({ r: m.r, a: m.a, b: m.b, w: m.w, s: m.s, on: !!m.on, ra: !!m.ra, rb: !!m.rb, left: !m.on && open(c.ms, i) ? Math.max(0, m.due - now) : null }));
-    for (const s of all) this.tell(s.ws, { t: 'room', code, me: list.findIndex((p) => p.id === s.id), host: !!s.host, secs: all[0].secs, players, cup: { name: c.name, fmt: c.fmt, min: MIN, max: MAX, run: c.run, over: c.run && over(c.ms), ms, rows } });
+    for (const s of all) this.tell(s.ws, { t: 'room', code, me: list.findIndex((p) => p.id === s.id), host: !!s.host, secs: all[0].secs, players, cup: { name: c.name, fmt: c.fmt, gap: c.gap ?? 15, min: MIN, max: MAX, run: c.run, over: c.run && over(c.ms), ms, rows } });
   }
 
   /* ---------------------------------------------- kết quả */

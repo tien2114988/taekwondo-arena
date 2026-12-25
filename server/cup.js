@@ -49,7 +49,7 @@ export function walkover(c, i, hereA, hereB) {
   const m = c.ms[i];
   if (hereA === hereB) win(c.ms, i, c.fmt === 'league' ? -1 : m.a, [0, 0]); else win(c.ms, i, hereA ? m.a : m.b, hereA ? [2, 0] : [0, 2]);
 }
-/** Bán kết hoặc chung kết: không có luật chênh 15 điểm. */
+/** Bán kết hoặc chung kết: đấu trên sàn tím. */
 export const late = (c, m) => c.fmt === 'ko' && m.r >= c.ms.at(-1).r - 1;
 export const over = (ms) => ms.every((m) => m.w !== null);
 

@@ -579,5 +579,14 @@
  "ĐẠP": "LATERAL",
  "CHẺ": "MACHADO",
  "TUÝT": "GIRO",
- "LÁI": "GANCHO"
+ "LÁI": "GANCHO",
+ "Điểm tuyệt đối": "Diferença de pontos",
+ "Không": "Não",
+ "Xoá người": "Remover jogadores",
+ "Xoá %s khỏi giải?": "Remover %s do torneio?",
+ "Xoá khỏi giải": "Remover",
+ "Người bị xoá thua các trận còn lại": "Quem for removido perde as lutas restantes",
+ "Có mã phòng thì vẫn vào lại được": "Pode voltar com o código da sala",
+ "Người này đang đấu, đợi xong trận nhé": "Este jogador está lutando, espere terminar",
+ "Bạn đã bị xoá khỏi giải": "Você foi removido do torneio"
 }

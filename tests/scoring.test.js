@@ -126,11 +126,16 @@ describe('thắng 2/3 hiệp', () => {
     expect(m).toMatchObject({ winner: 'chung', phase: 'over', winReason: 'Thắng 2–1 hiệp' });
   });
   it('bán kết trở lên: chênh bao nhiêu cũng đánh hết giờ', () => {
-    const m = createMatch(true);
+    const m = createMatch(0);
     hits(m, 'hong', ...Array(6).fill('head'));
     expect([m.current.scores.hong, m.current.winner]).toEqual([18, null]);
     expect(endRound(m)).toBe('continue');
     expect(m.rounds[0].winner).toBe('hong');
+  });
+  it('giải của nhóm bạn: chủ giải chọn chênh 12 điểm là dừng hiệp', () => {
+    const m = createMatch(12);
+    hits(m, 'hong', ...Array(3).fill('head')); expect(m.current.winner).toBe(null);
+    hits(m, 'hong', 'head'); expect([m.current.winner, m.current.reason]).toEqual(['hong', 'Chênh 12 điểm']);
   });
   it('thắng 2–0 thì không đấu hiệp 3', () => {
     const m = createMatch();

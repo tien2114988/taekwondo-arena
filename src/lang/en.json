@@ -579,5 +579,14 @@
  "ĐẠP": "CUT",
  "CHẺ": "AXE",
  "TUÝT": "SPIN",
- "LÁI": "HOOK"
+ "LÁI": "HOOK",
+ "Điểm tuyệt đối": "Point gap",
+ "Không": "Off",
+ "Xoá người": "Remove players",
+ "Xoá %s khỏi giải?": "Remove %s from the cup?",
+ "Xoá khỏi giải": "Remove",
+ "Người bị xoá thua các trận còn lại": "Removed players lose their remaining matches",
+ "Có mã phòng thì vẫn vào lại được": "They can rejoin with the room code",
+ "Người này đang đấu, đợi xong trận nhé": "This player is in a match, wait until it ends",
+ "Bạn đã bị xoá khỏi giải": "You were removed from the cup"
 }
