@@ -11,7 +11,8 @@ import { roomTo, outBy, len } from '../combat/geometry.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-const spring = (u) => 1 - (1 - u) * (1 - u) * (1 - u) * (1 + 3 * u); // đạp sàn: tăng tốc nhanh nhưng không tức thì, rồi hãm dần
+const spring = (u) => u * u * (3.9 - 3.8 * u + 0.9 * u * u); // nhún rồi lướt: vào bước và dừng bước đều êm, nửa đầu đi nhanh hơn chút để kịp né
+const coast = (u) => { u = clamp(u, 0, 1); return u * (1 - u) * (1 - u); }; // đà mang theo từ động tác trước: lúc đầu đúng vận tốc cũ, tới cuối thì không làm lệch đích
 
 export const STEP = 1 / 120; // bước mô phỏng cố định: khung hình tụt cũng không đổi kết quả né/trúng
 export const NO_INTENT = Object.freeze({ axis: 0, side: 0, step: 0, block: false, attack: null, head: false });
@@ -37,6 +38,7 @@ export class FighterCore {
     this.evade = 0;       // mét đã tự lùi liền mà chưa ra đòn
     this.feints = 0;      // số lần nhấc chân doạ liên tiếp
     this.va = this.vl = 0; // đang đi tới / đi ngang nhanh bao nhiêu (m/s)
+    this.v0 = 0;          // vận tốc lúc bắt đầu bước hoặc ra đòn (coast)
     this.gas = 1;         // thể lực còn lại
     this.cost = 0;        // cú vừa ra tốn bao nhiêu
     this.ox = this.x; this.oz = this.z;
@@ -126,6 +128,7 @@ export class FighterCore {
     if (this.state === 'attack' && it.block && this.move.kind === 'kick' && !this.combo && this.t < this.startup * 0.5) {
       this.feints++;
       this.move = null; this.queued = null; this.buffered = null;
+      this.brake();
       this.to('idle');
     }
     this.flush(opp);
@@ -133,7 +136,7 @@ export class FighterCore {
 
   buffer(b) {
     this.buffered = b; this.bufT = CFG.buffer;
-    if (this.state === 'attack' && ++this.presses > 1) this.queued = null; // bấm dồn thì mất nhịp, không nối được liên hoàn
+    if (this.state === 'attack' && b.step !== -this.facing && ++this.presses > 1) this.queued = null; // bấm dồn thì mất nhịp, không nối được liên hoàn
   }
   /** Nút trong bộ đệm → đòn cụ thể, chọn theo cự ly đúng lúc ra đòn. Id đòn (máy, bài tập) giữ nguyên. */
   resolve(b, opp, combo) {
@@ -184,8 +187,12 @@ export class FighterCore {
     this.far = !combo && (!!m.chase || (fwd && !!m.long));
     this.glide = link?.late || 0;
     this.want0 = opp ? this.wants(opp) : 0;
+    this.brake();
     this.to('attack');
   }
+
+  /** Đổi động tác giữa chừng: giữ lại đà đang có, tối đa bằng tốc độ đi. */
+  brake() { this.v0 = this.va = clamp(this.va, -CFG.walk, CFG.walk); }
 
   /** Phải lướt bao xa thì bàn chân nằm gọn trên người đối thủ. */
   wants(opp) { return this.gapTo(opp) + this.moved - Math.max(CFG.minGap, reachOf(this.move) - CFG.overshoot); }
@@ -199,6 +206,7 @@ export class FighterCore {
     this.stepTime = Math.max(s.time, dist / CFG.closeSpeed);
     this.stepped = 0;
     this.spend(CFG.gas.step);
+    this.brake();
     if (back) this.prevBackStep = this.lastBackStep;
     if (back) this.lastBackStep = { t: this.clock, x: this.x, z: this.z };
     this.to('step');
@@ -209,7 +217,7 @@ export class FighterCore {
    */
   assist(opp) {
     const kicking = opp.state === 'attack' && opp.move.kind !== 'push' && opp.phase !== 'recovery';
-    if (this.state === 'attack' && this.move.id === 'day' && this.phase === 'startup' && kicking) { this.move = null; this.to('idle'); }
+    if (this.state === 'attack' && this.move.id === 'day' && this.phase === 'startup' && kicking) { this.move = null; this.brake(); this.to('idle'); }
     if (!this.axis && !this.lat && kicking) this.blockHeld = true;
   }
 
@@ -227,12 +235,15 @@ export class FighterCore {
     this.clock += dt;
     this.t += dt;
     this.invuln = Math.max(0, this.invuln - dt);
-    if (this.buffered && !(this.state === 'step' && this.buffered.step) && (this.bufT -= dt) <= 0) this.buffered = null; // đang giật 1 nhịp mà kéo nhịp nữa thì nhớ tới khi xong
+    if (this.buffered && !(this.buffered.step && (this.state === 'step' || this.axis === this.buffered.step)) && (this.bufT -= dt) <= 0) this.buffered = null; // đang giật 1 nhịp mà kéo nhịp nữa, hoặc còn giữ cần, thì nhớ tới khi làm được
     // đòn đã tung thì bay thẳng theo hướng đã nhắm, không bẻ theo đối thủ nữa
     if (this.phase !== 'active' && !(this.phase === 'startup' && this.t > this.startup * CFG.commit)) this.face(opp);
 
     if (this.state === 'attack') this.busyAt = this.clock;
-    if (this.state === 'attack' || this.state === 'hit') this.va = this.vl = 0;
+    if (this.state === 'attack' || this.state === 'step') { // đang đi vòng thì trôi thêm chút rồi mới đứng
+      this.vl -= clamp(this.vl, -CFG.accel * dt, CFG.accel * dt);
+      this.go(0, this.vl * dt);
+    } else if (!this.canAct) this.va = this.vl = 0;
     if (this.state !== 'attack' && this.state !== 'step') this.gas = Math.min(1, this.gas + (this.va || this.vl ? CFG.gas.move : CFG.gas.rest) * dt);
     if (this.push) {
       const d = this.push * dt * 9;
@@ -262,10 +273,10 @@ export class FighterCore {
         break;
       }
       case 'step': {
-        const u = Math.min(1, this.t / this.stepTime), s = this.stepBack ? -1 : 1, keep = this.axis === this.stepDir ? this.walkSpeed(s) * dt : 0;
-        let d = this.stepDist * spring(u) - this.stepped;
-        if (d * s < keep) d = keep * s; // còn giữ cần thì cuối bước đi tiếp luôn, không dừng lại rồi mới đi
-        this.va = d / dt; this.vl = 0;
+        const u = Math.min(1, this.t / this.stepTime), s = this.stepBack ? -1 : 1, keep = u > 0.5 && this.axis === this.stepDir ? this.walkSpeed(s) * dt : 0;
+        let d = this.stepDist * spring(u) + this.v0 * this.stepTime * coast(u) - this.stepped;
+        if (keep && d * s < keep) d = keep * s; // còn giữ cần thì cuối bước đi tiếp luôn, không dừng lại rồi mới đi
+        this.va = d / dt;
         this.stepped += d;
         this.go(d);
         this.retreat(-d);
@@ -296,9 +307,10 @@ export class FighterCore {
       this.glide += this.t - this.startup;
       this.lunge = this.moved;
     }
-    const st = this.startup;
-    if (this.t < st || this.t - dt < st) {
-      let d = this.lunge * ease(this.t / st) - this.moved;
+    const st = this.startup, x = this.x, z = this.z, u0 = (this.t - dt) / st, e0 = ease(u0);
+    if (e0 < 1) { // đi phần đường CÒN LẠI: đổi đích giữa chừng thì chỉ nhanh chậm dần, không nhảy chỗ
+      const was = this.v0 * st * coast(u0);
+      let d = (this.lunge - this.moved + was) * (ease(this.t / st) - e0) / (1 - e0) + this.v0 * st * coast(this.t / st) - was;
       if (this.far && this.glide > 0) d = Math.max(0, d); // đang đuổi thì không giật lùi
       this.moved += d;
       this.go(d);
@@ -308,6 +320,7 @@ export class FighterCore {
       const u = (t) => ease((t - st - m.active * 0.5) / 0.16), room = this.gapTo(opp) - CFG.minGap;
       this.go(Math.min(Math.max(0, room), CFG.carry * (u(this.t) - u(this.t - dt))));
     }
+    this.va = ((this.x - x) * this.fx + (this.z - z) * this.fz) / dt;
     if (this.queued && this.t >= st + m.active + CFG.comboGap) {
       const id = this.queued;
       this.queued = null;

@@ -37,7 +37,7 @@ export class Training {
     this.lesson = list[i] || BAG;
     this.need = this.lesson.need ?? NEED;
     this.dummy = dummy;
-    dummy.tempo = 1.6; // tín hiệu ra đòn rõ hơn
+    dummy.tempo = 1.75; // tín hiệu ra đòn rõ hơn
     this.ok = 0;
     this.done = this.up = false;
     this.hits = this.run = this.best = 0;

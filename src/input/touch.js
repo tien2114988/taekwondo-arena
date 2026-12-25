@@ -1,6 +1,6 @@
 /**
  * Điều khiển cảm ứng: joystick ảo + nút (hoặc vuốt). Xuất cùng kiểu ý định với bàn phím.
- * Joystick: giữ = đi, giữ lên/xuống = đi vòng quanh đối thủ; kéo trượt nhanh ra sau = lùi 1 nhịp, tới = lao vào sát, đã sát thì đẩy ra.
+ * Joystick: giữ = đi, giữ lên/xuống = đi vòng quanh đối thủ; ấn hoặc kéo ra sau = lùi ngay 1 nhịp; kéo trượt nhanh tới = lao vào sát, đã sát thì đẩy ra.
  * Đang kéo lên mà bấm nút đá = đá MẶT.
  */
 import { settings, onSettings } from '../core/settings.js';
@@ -14,22 +14,31 @@ const PADS = [['che', 3], ['tuyt', 4], ['truoc', 1], ['sau', 2]];
 const LABEL = { nhanh: 'TRƯỚC', tat: 'SAU', ap: 'TẠT', dam: 'ĐẤM', dap: 'ĐẠP', dap_sau: 'ĐẠP', che_truoc: 'CHẺ', che_sau: 'CHẺ', tuyt: 'TUÝT', lai: 'LÁI', xoay: '360' };
 const labelOf = (...a) => tr(LABEL[moveFor(...a).replace('_mat', '')]);
 
-/** Kéo trượt nhanh trên cần gạt = giật 1 nhịp. Tính theo quãng ngón tay lướt, nên đặt ngón ở đâu cũng được; đặt yên hay kéo chậm thì chỉ là đi. */
+/**
+ * Cần gạt → nhịp bước. LÙI: ấn mũi tên lùi, hay kéo cần sang phía lùi, là lùi ngay 1 nhịp (như bàn phím); giữ thì đi lùi tiếp.
+ * TỚI: kéo trượt nhanh hoặc ấn 2 lần liền mới lao vào, giữ hay kéo chậm chỉ là đi. Tính theo quãng ngón tay lướt nên đặt ngón ở đâu cũng được.
+ */
+const TAP = 300; // ms: ấn tới hai lần trong khoảng này = lao vào
 export class Flick {
-  constructor(r) { this.r = r; }
-  start(x, t) { this.pts = [[x, t]]; this.peak = null; }
-  /** @param x chỗ ngón tay  @param off ngón cách tâm cần bao xa  @returns {number} -1 | 1 = vừa giật về phía đó, 0 = không */
-  move(x, off, t) {
-    if (this.peak) { // giật xong phải kéo ngược lại một đoạn (hoặc nhấc ngón) mới giật tiếp được
-      const [px, d] = this.peak;
-      if ((x - px) * d > 0) this.peak[0] = x;
-      if ((this.peak[0] - x) * d < this.r * 0.3) return 0;
-      this.start(x, t);
-    }
+  constructor(r) { this.r = r; this.fwd = -9e9; }
+  start(x, t) { this.pts = [[x, t]]; this.peak = null; this.zone = 0; }
+  /** @param x chỗ ngón tay  @param off ngón cách tâm cần bao xa  @param back phía lùi (-1 | 1)  @returns {number} -1 | 1 = bước 1 nhịp về phía đó, 0 = không */
+  move(x, off, t, back) {
+    const d = Math.sign(off), zone = Math.abs(off) > this.r * 0.3 ? d : 0, into = zone && zone !== this.zone;
+    this.zone = zone;
     this.pts = this.pts.filter((p) => t - p[1] <= 140);
     this.pts.push([x, t]);
-    const d = Math.sign(off), far = Math.max(...this.pts.map((p) => (x - p[0]) * d));
-    if (Math.abs(off) < this.r * 0.3 || far < this.r * 0.55) return 0;
+    const far = (s) => Math.max(...this.pts.map((p) => (x - p[0]) * s));
+    if (this.peak) { // mỗi cú kéo 1 nhịp: phải kéo ngược lại một đoạn, dừng tay hoặc nhấc ngón mới bước tiếp được
+      const [px, s] = this.peak;
+      if ((x - px) * s > 0) this.peak[0] = x;
+      if ((this.peak[0] - x) * s >= this.r * 0.3) { this.pts = [[x, t]]; this.peak = null; }
+      else if (this.pts.length > 1) return 0;
+      else this.peak = null;
+    }
+    const twice = into && zone !== back && t - this.fwd < TAP;
+    if (into && zone !== back) this.fwd = t;
+    if (!(into && zone === back) && !twice && (!zone || far(d) < this.r * 0.8)) return 0;
     this.peak = [x, d];
     return d;
   }
@@ -82,7 +91,7 @@ export class TouchPad {
   }
 
   bindStick(zone) {
-    const R = 52, flick = new Flick(R);
+    const R = 52, REACH = 32, flick = new Flick(REACH); // REACH: ngón chỉ cần đi bấy nhiêu là hết cần
     zone.addEventListener('pointerdown', (e) => {
       if (this.sid !== null) return;
       this.sid = e.pointerId;
@@ -100,14 +109,17 @@ export class TouchPad {
       if (e.pointerId !== this.sid) return;
       let dx = e.clientX - this.ox, dy = e.clientY - this.oy;
       const len = Math.hypot(dx, dy);
-      if (len > R) { dx *= R / len; dy *= R / len; }
-      this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      const nx = dx / R;
-      this.head = dy / R < -0.5;
+      if (len > REACH) { // gốc cần đi theo ngón: đổi hướng là ăn ngay, không phải kéo ngược cả đoạn dài
+        const k = 1 - REACH / len;
+        this.ox += dx * k; this.oy += dy * k; dx -= dx * k; dy -= dy * k;
+      }
+      const nx = dx / REACH, ny = dy / REACH;
+      this.knob.style.transform = `translate(${nx * R}px, ${ny * R}px)`;
+      this.head = ny < -0.5;
       this.stick.classList.toggle('head', this.head);
       this.x = Math.abs(nx) > 0.3 ? Math.sign(nx) : 0;
-      this.y = Math.abs(dy / R) > 0.45 ? -Math.sign(dy) : 0;
-      const d = flick.move(e.clientX, dx, e.timeStamp);
+      this.y = Math.abs(ny) > 0.45 ? -Math.sign(dy) : 0;
+      const d = flick.move(e.clientX, dx, e.timeStamp, -this.toward);
       if (d) { this.step = d; this.buzz(10); }
     };
     zone.addEventListener('pointermove', move);

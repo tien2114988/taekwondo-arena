@@ -9,10 +9,10 @@ import { len, outBy } from '../combat/geometry.js';
 
 /** `read`: nhìn ra đòn tầm xa hay tầm gần để chọn cách tránh; `sloppy`: ước lượng cự ly và nhịp lệch bao nhiêu. */
 export const AI_PRESETS = {
-  easy:   { label: 'Dễ', tempo: 1.35, react: 0.28, read: 0.25, dodge: 0.3, block: 0.5, counter: 0.3, attack: 0.5, combo: [0.2, 2], head: 0.15, spin: 0.08, feint: 0, think: [1.8, 3.2], sloppy: 0.16, aim: 0 },
-  normal: { label: 'Vừa', tempo: 1.1, react: 0.2, read: 0.65, dodge: 0.45, block: 0.42, counter: 0.6, attack: 0.65, combo: [0.45, 3], head: 0.3, spin: 0.18, feint: 0.08, think: [1.1, 2.2], sloppy: 0.08, aim: 0.3 },
-  hard:   { label: 'Khó', tempo: 1, react: 0.16, read: 0.88, dodge: 0.52, block: 0.38, counter: 0.7, attack: 0.72, combo: [0.6, 3], head: 0.4, spin: 0.26, feint: 0.18, think: [0.8, 1.8], sloppy: 0.03, aim: 0.5 },
-  elite:  { label: 'Đỉnh cao', tempo: 1, react: 0.12, read: 0.97, dodge: 0.66, block: 0.32, counter: 0.95, attack: 0.9, combo: [0.7, 3], head: 0.45, spin: 0.3, feint: 0.22, think: [0.6, 1.3], sloppy: 0.015, aim: 0.95 },
+  easy:   { label: 'Dễ', tempo: 1.25, react: 0.28, read: 0.25, dodge: 0.3, block: 0.5, counter: 0.3, attack: 0.5, combo: [0.2, 2], head: 0.15, spin: 0.08, feint: 0, think: [1.6, 2.85], sloppy: 0.16, aim: 0 },
+  normal: { label: 'Vừa', tempo: 1.05, react: 0.2, read: 0.65, dodge: 0.45, block: 0.42, counter: 0.6, attack: 0.65, combo: [0.45, 3], head: 0.3, spin: 0.18, feint: 0.08, think: [0.95, 1.9], sloppy: 0.08, aim: 0.3 },
+  hard:   { label: 'Khó', tempo: 1, react: 0.16, read: 0.88, dodge: 0.52, block: 0.38, counter: 0.7, attack: 0.72, combo: [0.6, 3], head: 0.4, spin: 0.26, feint: 0.18, think: [0.7, 1.6], sloppy: 0.03, aim: 0.5 },
+  elite:  { label: 'Đỉnh cao', tempo: 1, react: 0.12, read: 0.97, dodge: 0.66, block: 0.32, counter: 0.95, attack: 0.9, combo: [0.7, 3], head: 0.45, spin: 0.3, feint: 0.22, think: [0.52, 1.15], sloppy: 0.015, aim: 0.95 },
 };
 
 const RUNGS = [[800, 'easy'], [1150, 'normal'], [1600, 'hard'], [2000, 'elite']]; // điểm xếp hạng ứng với từng mức

@@ -23,14 +23,26 @@ describe('Kéo trượt cần gạt', () => {
   const drag = (...pts) => {
     const f = new Flick(52), out = [];
     f.start(...pts[0]);
-    for (let i = 1; i < pts.length; i++) for (let [x0, t0] = pts[i - 1], [x1, t1] = pts[i], t = t0 + 8; t <= t1; t += 8) { const x = x0 + ((x1 - x0) * (t - t0)) / (t1 - t0), d = f.move(x, x, t); if (d) out.push(d); }
+    for (let i = 1; i < pts.length; i++) for (let [x0, t0] = pts[i - 1], [x1, t1] = pts[i], t = t0 + 8; t <= t1; t += 8) { const x = x0 + ((x1 - x0) * (t - t0)) / (t1 - t0), d = f.move(x, x, t, -1); if (d) out.push(d); }
     return out;
   };
   it('kéo nhanh thì giật 1 nhịp, đúng phía', () => { expect(drag([0, 0], [-50, 80])).toEqual([-1]); expect(drag([0, 0], [50, 80])).toEqual([1]); });
-  it('đặt ngón lên mũi tên rồi giữ, hoặc kéo chậm, thì chỉ là đi', () => { expect(drag([-45, 0], [-48, 600])).toEqual([]); expect(drag([0, 0], [-50, 400])).toEqual([]); });
-  it('đang giữ mũi tên mà kéo trượt thêm thì vẫn giật', () => expect(drag([-40, 0], [-40, 500], [-80, 580])).toEqual([-1]));
+  it('ấn mũi tên lùi, kéo chậm hay nhích nhẹ ra sau: lùi ngay 1 nhịp, giữ lâu cũng chỉ 1 nhịp', () => {
+    const f = new Flick(52);
+    f.start(-45, 0);
+    expect(f.move(-45, -45, 0, -1)).toBe(-1);
+    expect(drag([-45, 0], [-48, 600])).toEqual([-1]);
+    expect(drag([0, 0], [-50, 400])).toEqual([-1]);
+    expect(drag([0, 0], [-18, 60])).toEqual([-1]);
+  });
+  it('đặt ngón lên mũi tên tới rồi giữ, hoặc kéo chậm tới, thì chỉ là đi', () => { expect(drag([45, 0], [48, 600])).toEqual([]); expect(drag([0, 0], [50, 400])).toEqual([]); });
+  it('đang giữ mũi tên mà kéo trượt thêm thì vẫn giật', () => expect(drag([40, 0], [40, 500], [90, 580])).toEqual([1]));
   it('không nhấc ngón: kéo về rồi kéo ra lần nữa là 2 nhịp, đường kéo về không tính là giật tới', () => expect(drag([0, 0], [-50, 80], [-8, 160], [-55, 240])).toEqual([-1, -1]));
   it('lùi rồi kéo thẳng sang phía kia thì áp sát', () => expect(drag([0, 0], [-50, 80], [50, 200])).toEqual([-1, 1]));
+  it('ấn mũi tên tới 2 lần liền thì lao vào, ấn chậm thì không', () => {
+    const tap = (f, t) => { f.start(45, t); return f.move(45, 45, t, -1); }, f = new Flick(52);
+    expect([tap(f, 0), tap(f, 200), tap(f, 900)]).toEqual([0, 1, 0]);
+  });
   it('một cú kéo dài chỉ là 1 nhịp', () => expect(drag([0, 0], [-160, 250])).toEqual([-1]));
 });
 

@@ -91,8 +91,8 @@ export function live(p, style, beat, fwd, side, hop) {
   if (go > 0) { p[19] += 0.03 * go; p[22] -= 0.4 * go; } else { p[10] -= 0.02 * go; p[13] += 0.3 * go; }
   p[3] += across * 0.2; p[6] += across * 0.1; p[0] += across * 0.03; p[5] += across * 0.04;
   if (hop !== null) { // nhảy bước: chùng gối, bật lên rồi đáp; tay vung theo
-    const u = Math.sin(Math.PI * hop), d = fwd < 0 ? -1 : 1;
-    p[1] += 0.045 * u - 0.03 * Math.sin(TURN * hop); p[10] += 0.03 * u; p[19] += 0.03 * u;
+    const u = 0.5 - 0.5 * Math.cos(TURN * hop), d = go; // vào và ra khỏi bước đều êm
+    p[1] += (0.045 - 0.04 * Math.sin(TURN * hop)) * u; p[10] += 0.03 * u; p[19] += 0.03 * u;
     p[29] += 0.08 * u * d; p[32] -= 0.06 * u * d; p[28] -= 0.04 * u;
   }
   return p;
@@ -225,7 +225,18 @@ function buildDolgae(m) {
     return lerpPose(a, b, k);
   };
   const n = Math.ceil(T * RATE);
-  return { list: Array.from({ length: n + 1 }, (_, i) => at((i / n) * T)), n, T, S0, S1, end: turned(STANCE, -TURN), land: false };
+  return { list: flowing(Array.from({ length: n + 1 }, (_, i) => at((i / n) * T))), n, T, S0, S1, end: turned(STANCE, -TURN), land: false };
+}
+
+/** Đòn xoay: hông và ngực quay liền một mạch, không quay phắt rồi đứng khựng lúc chạm (làm mượt góc xoay theo thời gian). */
+function flowing(list, s = 0.05 * RATE) {
+  const n = list.length - 1, r = Math.ceil(s * 3), out = list.map((p) => p.slice());
+  for (let i = 0; i <= n; i++) for (const d of [3, 6]) {
+    let sum = 0, all = 0;
+    for (let j = -r; j <= r; j++) { const w = Math.exp((-j * j) / (2 * s * s)); sum += w * list[Math.min(n, Math.max(0, i + j))][d]; all += w; }
+    out[i][d] = sum / all;
+  }
+  return out;
 }
 
 /** Dựng sẵn cả đòn thành dãy dáng 120 khung/giây. Điểm chạm lấy từ config nên hình khớp với va chạm. */
@@ -271,7 +282,7 @@ export function buildKeys(m) {
     return lerpPose(q, end, ease((t - S1 - (T - S1) * 0.4) / ((T - S1) * 0.6)));
   };
   const n = Math.ceil(T * RATE), list = Array.from({ length: n + 1 }, (_, i) => at((i / n) * T));
-  return { list, n, T, S0, S1, end, land: !!c.land };
+  return { list: m.spin ? flowing(list) : list, n, T, S0, S1, end, land: !!c.land };
 }
 /** Nội suy cong một toạ độ qua các mốc quỹ đạo. */
 function warpFree(k, d, u) {
@@ -283,6 +294,13 @@ function warpFree(k, d, u) {
 
 /** Vị trí điểm chạm trong pose (dùng để rút ngắn khi mục tiêu ở gần). */
 export const strikeIndex = (m) => (m.leg === 'hand' ? 33 : m.leg === 'front' ? 9 : 18);
+
+/**
+ * `d` giây sau lúc chạm thì đang ở giây nào của đòn: chân chạm rồi thu về liền mạch, không treo hết khung va chạm.
+ * Đá hụt bị hở lâu thì chân vẫn thu về đúng nhịp này rồi đứng thủ chờ, không kéo dãn hình ra thành chiếu chậm.
+ */
+const SNAP = 0.055;
+export const afterHit = (k, d) => (d < SNAP ? k.S0 + (d / SNAP) * (k.S1 - k.S0) : Math.min(k.T, k.S1 + ((d - SNAP) / (k.T - k.S0 - SNAP)) * (k.T - k.S1)));
 
 /** Dáng của đòn sau `t` giây (giờ trong config, đã bỏ phần kéo dài khởi động/hồi đòn). */
 export function sampleMove(keys, t) {

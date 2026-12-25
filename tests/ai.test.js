@@ -158,6 +158,7 @@ describe('Tập luyện', () => {
     for (let k = 0; k < 4 / DT && !said.length; k++) {
       const h = b.hong, me = { ...NO_INTENT }, left = h.startup - h.t;
       if (h.phase === 'startup' && [0.4, 0.3].some((a) => left <= a && left + DT > a)) me.step = -1;
+      if (h.state === 'attack' && !t.dodged) me.axis = -1; // lùi xong còn đi lùi tiếp nên ra khỏi tầm đá trả
       if (t.dodged && b.chung.canAct) { me.attack = 'sau'; me.head = true; }
       b.combat.update(DT, { chung: me, hong: t.update(DT, b.chung) });
     }

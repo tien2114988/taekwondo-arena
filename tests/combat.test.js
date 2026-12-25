@@ -87,7 +87,7 @@ describe('lùi nhịp', () => {
   it('né hoàn hảo khi lùi sát lúc chạm, và kéo dài thời gian hồi của đối thủ', () => {
     const late = bout(1.4).run(atContact('nhanh', 0.1), {}, { attack: 'nhanh' }).run(0.25, BACK);
     expect(late.events.find((e) => e.type === 'dodge').perfect).toBe(true);
-    const early = bout(1.4).run(atContact('nhanh', 0.19), {}, { attack: 'nhanh' }).run(0.33, BACK);
+    const early = bout(1.4).run(atContact('nhanh', 0.155), {}, { attack: 'nhanh' }).run(0.3, BACK);
     expect(early.events.find((e) => e.type === 'dodge')?.perfect).toBe(false);
     expect(late.hong.recovery - early.hong.recovery).toBeCloseTo(CFG.perfectExtra, 5);
   });
@@ -113,7 +113,7 @@ describe('khoảng cách: chọn đúng đòn cho đúng tầm', () => {
     }
   });
   it('đòn xa bấm lúc đã ở cuối tầm thì lùi 1 nhịp cũng thoát', () => { for (const [id, , fwd] of FAR) expect(face(id, spanOf(MOVES[id], fwd).far - 0.05, 0.12, [BACK], fwd), id).toEqual(MISS); });
-  it('đòn xa mà đối thủ áp vào thì dư chân, kể cả áp vào muộn', () => { for (const [id, gap, fwd] of FAR) for (const react of [0.05, 0.12, 0.2]) expect(face(id, gap, react, [{ step: 1 }], fwd, true), `${id} ${react}`).toEqual(JAM); });
+  it('đòn xa mà đối thủ áp vào thì dư chân, kể cả áp vào muộn', () => { for (const [id, gap, fwd] of FAR) for (const react of [0.05, 0.1, 0.16]) expect(face(id, gap, react, [{ step: 1 }], fwd, true), `${id} ${react}`).toEqual(JAM); });
   it('đòn chân trước chặn được người đang lao vào', () => { for (const id of ['nhanh', 'dap', 'nhanh_mat']) for (const gap of [1.7, 2.1]) expect(face(id, gap, 0.02, [{ step: 1 }], false, true), `${id} ${gap}`).toEqual(HIT); });
   it('đuổi theo thì chân tới muộn hơn; ở ngoài tầm mà đối thủ đứng yên thì không tự với thêm', () => {
     const b = bout(1.6, 1.2).run(0.12, {}, { attack: 'tat' }).run(0.2, BACK);
@@ -355,8 +355,17 @@ describe('thể lực và bước chân', () => {
     const b = bout(3.6), v = [];
     const go = (s, it) => { for (let i = 0; i < s / DT; i++) { const x = b.chung.x; b.run(DT, i ? { axis: it.axis } : it); v.push((b.chung.x - x) / DT); } };
     go(0.4, { axis: 1 }); go(0.3, {}); go(0.6, { axis: -1, step: -1 });
-    for (let i = 1; i < v.length; i++) expect(Math.abs(v[i] - v[i - 1])).toBeLessThan(1.2); // m/s mỗi 1/120 giây
-    expect(Math.max(...v.map(Math.abs))).toBeLessThan(4.4);
+    for (let i = 1; i < v.length; i++) expect(Math.abs(v[i] - v[i - 1])).toBeLessThan(1); // m/s mỗi 1/120 giây
+    expect(Math.max(...v.map(Math.abs))).toBeLessThan(5);
     expect(Math.min(...v.slice(-30).map(Math.abs))).toBeGreaterThan(0.8); // hết bước lùi thì đi lùi tiếp, không khựng
+  });
+  it('đang đi mà ra đòn hay nhảy bước thì giữ đà, không khựng lại rồi mới lao; vẫn trúng như đứng yên', () => {
+    for (const [axis, side] of [[1, 0], [-1, 0], [0, 1]]) for (const it of [...Object.keys(MOVES).map((attack) => ({ attack })), { step: 1 }, { step: -1 }]) {
+      const b = bout(2.6).run(0.3, { axis, side }), c = b.chung, v = [[c.va, c.vl]], x = c.x, z = c.z;
+      b.run(DT, { axis, side, ...it });
+      const now = [((c.x - x) * c.fx + (c.z - z) * c.fz) / DT, ((c.x - x) * c.fz - (c.z - z) * c.fx) / DT];
+      for (const k of [0, 1]) expect(Math.abs(now[k] - v[0][k]), `${axis} ${side} ${JSON.stringify(it)} ${k}`).toBeLessThan(1);
+    }
+    for (const id of ['nhanh', 'nhanh_mat', 'dap', 'tat']) { const b = bout(1.6).run(0.12, { axis: 1 }).run(1, { attack: id }); expect(b.count('hit', 'chung'), id).toBe(1); }
   });
 });

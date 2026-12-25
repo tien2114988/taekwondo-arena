@@ -22,17 +22,17 @@ Thời gian tính bằng giây, khoảng cách bằng mét. Mô phỏng chạy b
 
 Tự động cho người chơi (`assist()` trong `fighterCore.js`, máy không dùng):
 
-- Buông cần: tự đỡ cú đang tới. Đỡ xong một cú thì 0,8 giây sau mới đỡ được tiếp (`guardGap`, áp dụng cho cả máy).
+- Buông cần: tự đỡ cú đang tới. Đỡ xong một cú thì 0,74 giây sau mới đỡ được tiếp (`guardGap`, áp dụng cho cả máy).
 - Giữ cần tới: đi tới rồi dừng ở cự ly đá vừa tầm (`holdGap` 1,25 m), không tự dính vào người.
 - Vừa kéo tới để đẩy mà đối thủ ra đòn: rút tay về, khỏi bị phạt.
 
-Kéo trượt cần gạt (`Flick` trong `touch.js`, bàn phím là chạm lùi hoặc chạm tới 2 lần; xử lý ở `flush()`). Giữ cần thì chỉ là đi:
+Nhịp bước (`Flick` trong `touch.js`, xử lý ở `flush()`), cảm ứng và bàn phím như nhau. Gốc cần đi theo ngón nên đổi hướng là ăn ngay:
 
-- Ra sau: giật lùi 1 nhịp. Kéo 2 lần là 2 nhịp, né được 2 cú liền. Nhịp thứ 3, hoặc giữ lùi quá lâu, là phạm lỗi.
-- Tới: nhảy bước, nếu bước đó đã tới gần thì vào sát hẳn, đòn tầm xa đang tới sẽ dư chân (đòn chân trước đá kịp thì chặn được). Đang sát mà kéo tới nữa: đẩy ra.
+- Ra sau: ấn hoặc kéo là lùi ngay 1 nhịp, giữ thì đi lùi tiếp; đang đá dở hay choáng mà vẫn giữ thì xong là lùi. Kéo 2 lần là 2 nhịp, né được 2 cú liền. Nhịp thứ 3, hoặc giữ lùi quá lâu, là phạm lỗi.
+- Tới: giữ là đi; kéo trượt nhanh hoặc ấn 2 lần liền thì nhảy bước, nếu bước đó đã tới gần thì vào sát hẳn, đòn tầm xa đang tới sẽ dư chân (đòn chân trước đá kịp thì chặn được). Đang sát mà kéo tới nữa: đẩy ra.
 - Chỉ đẩy được khi đúng luật (`canPush()`): đối thủ không đang tung đòn, cú đẩy trước đã qua 2 giây. Sát vạch vẫn đẩy được nhưng phải đá theo.
 
-Bấm dồn: từ lúc ra một cú mà bấm đòn hoặc kéo cần từ 2 lần trở lên thì mất nhịp: không nối được liên hoàn, thu chân chậm thêm 0,12 giây (`presses`, `mash`). Muốn liên hoàn thì bấm đúng một lần cho mỗi cú.
+Bấm dồn: từ lúc ra một cú mà bấm đòn hoặc kéo cần tới từ 2 lần trở lên thì mất nhịp: không nối được liên hoàn, thu chân chậm thêm 0,2 giây (`presses`, `mash`). Muốn liên hoàn thì bấm đúng một lần cho mỗi cú.
 
 Bàn phím có thêm phím tắt: 5 đấm, 6 áp sát/đẩy, 7 xoay 360, 8 giữ để đỡ (bấm ngay sau khi nhấc chân = giả đòn).
 
@@ -42,24 +42,24 @@ Luật chọn đòn ở `moveFor()`. Nút sáng viền xanh khi đối thủ đa
 
 | Đòn | Tên Hàn | Điểm | Khởi động | Va chạm | Hồi đòn | Hồi khi hụt | Vừa tầm lúc bấm (m) | Riêng |
 |---|---|---|---|---|---|---|---|---|
-| Đấm bụng | Momtong jireugi | 1 | 0,16 | 0,06 | 0,20 | 0,38 | 0,74–1,43 | – |
-| Đẩy | Milgi | – | 0,13 | 0,07 | 0,22 | 0,40 | tới 1,09 | – |
-| Vòng cầu chân trước | Ap-bal dollyo chagi | 2 | 0,21 | 0,07 | 0,24 | 0,42 | 1,00–1,55 | chặn áp sát |
-| Vòng cầu mặt chân trước | Ap-bal eolgul dollyo chagi | 3 | 0,25 | 0,07 | 0,28 | 0,46 | 0,90–1,50 | chặn áp sát |
-| Vòng cầu chân sau | Dollyo chagi | 2 | 0,27 | 0,08 | 0,30 | 0,58 | 1,30–2,05 | đuổi theo |
-| Vòng cầu mặt chân sau | Eolgul dollyo chagi | 3 | 0,31 | 0,08 | 0,35 | 0,63 | 1,30–1,95 | đuổi theo |
-| Tạt bụng khi áp sát | Geunjeop dollyo chagi | 2 | 0,21 | 0,07 | 0,26 | 0,44 | 0,78–1,12 | – |
-| Tạt mặt khi áp sát | Geunjeop eolgul chagi | 3 | 0,27 | 0,08 | 0,30 | 0,48 | 0,75–0,98 | – |
-| Chẻ chân trước | Ap-bal naeryo chagi | 3 | 0,30 | 0,09 | 0,32 | 0,50 | 0,85–1,50 | – |
-| Chẻ chân sau | Naeryo chagi | 3 | 0,34 | 0,09 | 0,36 | 0,64 | 1,35–2,00 | đuổi theo |
-| Đạp bụng chân trước | Ap-bal mireo chagi | 2 | 0,22 | 0,08 | 0,27 | 0,45 | 1,05–1,60 | chặn áp sát |
-| Đạp bụng chân sau | Mireo chagi | 2 | 0,28 | 0,08 | 0,32 | 0,60 | 1,40–2,10 | đuổi theo |
-| Tuýt (xoay vào bụng) | Dwi chagi | 4 | 0,35 | 0,08 | 0,36 | 0,54 | 1,05–1,65 | – |
-| Tuýt (xoay vào bụng, giữ TỚI) | Dwi chagi | 4 | 0,35 | 0,08 | 0,36 | 0,64 | 1,45–2,15 | đuổi theo |
-| Lái (xoay vào mặt) | Dwi huryeo chagi | 6 | 0,40 | 0,08 | 0,40 | 0,58 | 0,95–1,60 | – |
-| Lái (xoay vào mặt, giữ TỚI) | Dwi huryeo chagi | 6 | 0,40 | 0,08 | 0,40 | 0,68 | 1,40–2,10 | đuổi theo |
-| Xoay 360 bụng | Dolgae chagi | 4 | 0,46 | 0,08 | 0,40 | 0,68 | 1,60–2,40 | đuổi theo |
-| Xoay 360 mặt | Eolgul dolgae chagi | 6 | 0,51 | 0,08 | 0,44 | 0,72 | 1,60–2,35 | đuổi theo |
+| Đấm bụng | Momtong jireugi | 1 | 0,15 | 0,06 | 0,18 | 0,38 | 0,74–1,43 | – |
+| Đẩy | Milgi | – | 0,12 | 0,07 | 0,20 | 0,40 | tới 1,09 | – |
+| Vòng cầu chân trước | Ap-bal dollyo chagi | 2 | 0,195 | 0,07 | 0,215 | 0,415 | 1,00–1,55 | chặn áp sát |
+| Vòng cầu mặt chân trước | Ap-bal eolgul dollyo chagi | 3 | 0,23 | 0,07 | 0,25 | 0,45 | 0,90–1,50 | chặn áp sát |
+| Vòng cầu chân sau | Dollyo chagi | 2 | 0,25 | 0,08 | 0,27 | 0,57 | 1,30–2,05 | đuổi theo |
+| Vòng cầu mặt chân sau | Eolgul dollyo chagi | 3 | 0,29 | 0,08 | 0,32 | 0,62 | 1,30–1,95 | đuổi theo |
+| Tạt bụng khi áp sát | Geunjeop dollyo chagi | 2 | 0,195 | 0,07 | 0,235 | 0,435 | 0,78–1,12 | – |
+| Tạt mặt khi áp sát | Geunjeop eolgul chagi | 3 | 0,25 | 0,08 | 0,27 | 0,47 | 0,75–0,98 | – |
+| Chẻ chân trước | Ap-bal naeryo chagi | 3 | 0,28 | 0,09 | 0,29 | 0,49 | 0,85–1,50 | – |
+| Chẻ chân sau | Naeryo chagi | 3 | 0,32 | 0,09 | 0,33 | 0,63 | 1,35–2,00 | đuổi theo |
+| Đạp bụng chân trước | Ap-bal mireo chagi | 2 | 0,205 | 0,08 | 0,245 | 0,445 | 1,05–1,60 | chặn áp sát |
+| Đạp bụng chân sau | Mireo chagi | 2 | 0,26 | 0,08 | 0,29 | 0,59 | 1,40–2,10 | đuổi theo |
+| Tuýt (xoay vào bụng) | Dwi chagi | 4 | 0,33 | 0,08 | 0,33 | 0,53 | 1,05–1,65 | – |
+| Tuýt (xoay vào bụng, giữ TỚI) | Dwi chagi | 4 | 0,33 | 0,08 | 0,33 | 0,63 | 1,45–2,15 | đuổi theo |
+| Lái (xoay vào mặt) | Dwi huryeo chagi | 6 | 0,375 | 0,08 | 0,365 | 0,565 | 0,95–1,60 | – |
+| Lái (xoay vào mặt, giữ TỚI) | Dwi huryeo chagi | 6 | 0,375 | 0,08 | 0,365 | 0,665 | 1,40–2,10 | đuổi theo |
+| Xoay 360 bụng | Dolgae chagi | 4 | 0,425 | 0,08 | 0,365 | 0,665 | 1,60–2,40 | đuổi theo |
+| Xoay 360 mặt | Eolgul dolgae chagi | 6 | 0,48 | 0,08 | 0,40 | 0,70 | 1,60–2,35 | đuổi theo |
 
 Né hoàn hảo thì đối thủ hồi lâu thêm 0,15 giây.
 
@@ -83,21 +83,22 @@ Vòng khắc chế (bài thử "khoảng cách" trong `tests/combat.test.js`):
 - Đứng dính sát (0,75 m) thì chân chưa duỗi: chỉ đấm và tạt mặt còn ăn điểm, muốn đá thì phải đẩy ra trước.
 
 "Hồi khi hụt" chính là cửa sổ phản đòn: đòn trả phải **chạm** trong lúc đó mới tính là PHẢN ĐÒN.
-Ví dụ đối thủ đá vòng cầu chân sau hụt (0,48), bạn đá chân trước lại mất 0,21 → còn 0,27 giây để bấm; né hoàn hảo thì còn 0,42.
+Ví dụ đối thủ đá vòng cầu chân sau hụt (0,57), bạn đá chân trước lại mất 0,195 → còn 0,375 giây để bấm; né hoàn hảo thì còn 0,525.
 Không có chiếu chậm hay đứng hình khi trúng đòn: trận đấu luôn chạy đúng tốc độ thật.
+Hình cũng vậy (`afterHit` trong `poses.js`): chân chạm rồi thu về liền mạch; đá hụt bị hở lâu thì chân vẫn thu về đúng nhịp thường, phần hở còn lại đứng thủ, không kéo dãn hình.
 
 ## Lùi nhịp và phản đòn
 
 | Tên trong `CFG` | Giá trị | Ý nghĩa |
 |---|---|---|
-| `backStep` | 0,7 m / 0,3 giây | "Lùi 1 nhịp", luôn cố định để đoán được |
+| `backStep` | 0,7 m / 0,28 giây | "Lùi 1 nhịp", luôn cố định để đoán được |
 | `stepCancel` | 0,45 | Sau 45% bước lùi thì ra đòn được |
-| `perfectWindow` | 0,16 | Bắt đầu lùi trong khoảng này trước khi đòn chạm = NÉ HOÀN HẢO |
-| `whiffExtra` | 0,18 | Đá hụt thì hồi đòn lâu thêm |
+| `perfectWindow` | 0,15 | Bắt đầu lùi trong khoảng này trước khi đòn chạm = NÉ HOÀN HẢO |
+| `whiffExtra` | 0,2 | Đá hụt thì hồi đòn lâu thêm |
 | `perfectExtra` | 0,15 | Né hoàn hảo thì cửa sổ dài thêm nữa |
 | `commit` | 0,5 | Sau 50% khởi động, đòn hết đuổi theo mục tiêu → lùi sớm quá sẽ bị đuổi kịp |
 | `overshoot` | 0,1 m | Đòn đi sâu quá mục tiêu; nhiều quá thì hai người dính nhau, chân đá bị co |
-| `stepAgain` | 0,6 | Kéo lùi 2 cái nhanh: xong 60% nhịp đầu là nối nhịp sau |
+| `stepAgain` | 0,5 | Kéo lùi 2 cái nhanh: xong 50% nhịp đầu là nối nhịp sau |
 | `carry` | 0,3 m | Đá hụt thì mất đà lao thêm tới trước, đối thủ mới trả đòn được |
 | `buffer` | 0,2 | Nhớ nút bấm sớm |
 | `comboMax` | 3 | Số cú đá liên hoàn tối đa |
@@ -105,11 +106,11 @@ Không có chiếu chậm hay đứng hình khi trúng đòn: trận đấu luô
 Không có bất tử khi né: trúng hay hụt chỉ do khoảng cách thật. Va chạm là quả cầu đặt tại điểm bàn chân/nắm tay
 vươn tới theo `ext` và `y`; IK kéo chân tay của nhân vật tới đúng điểm đó nên hình và va chạm khớp nhau.
 
-Trong bài tập, đối thủ ra đòn chậm hơn (×1,6) và hồi đòn lâu thêm 0,2 giây (`src/ai/training.js`).
+Trong bài tập, đối thủ ra đòn chậm hơn (×1,75) và hồi đòn lâu thêm 0,2 giây (`src/ai/training.js`).
 
 ## Đón đòn (`CFG.counter`)
 
-Để người thủ có cửa trước người lao vào đánh liên tục. Có hiệu lực khi đối thủ đang tung đòn mà mình đã nghỉ ra đòn ít nhất 0,35 giây (`ready`), nên bấm loạn thì không bao giờ được hưởng.
+Để người thủ có cửa trước người lao vào đánh liên tục. Có hiệu lực khi đối thủ đang tung đòn mà mình đã nghỉ ra đòn ít nhất 0,33 giây (`ready`), nên bấm loạn thì không bao giờ được hưởng.
 
 | Đòn đón | Khởi động | Cú đang tới có thể trượt (`slip`) |
 |---|---|---|
@@ -130,7 +131,7 @@ Vòng khắc chế theo khoảng cách: xem mục Khoảng cách.
 
 ## Thể lực (`CFG.gas`, `CFG.tired`)
 
-Chỉ để chặn người bấm loạn xạ, không để cản lối đánh nhanh. Mỗi cú đá tốn 0,045 (đá mặt 0,055, đòn xoay 0,09, đạp 0,03, đấm 0,025), mỗi bước nhảy 0,012; trúng đối thủ thì được trả lại 60%, bị đỡ hay đá gió thì không. Đứng yên hồi 0,24 mỗi giây, đang đi 0,18. Sang hiệp mới thì đầy lại.
+Chỉ để chặn người bấm loạn xạ, không để cản lối đánh nhanh. Mỗi cú đá tốn 0,045 (đá mặt 0,055, đòn xoay 0,09, đạp 0,03, đấm 0,025), mỗi bước nhảy 0,012; trúng đối thủ thì được trả lại 60%, bị đỡ hay đá gió thì không. Đứng yên hồi 0,26 mỗi giây, đang đi 0,2. Sang hiệp mới thì đầy lại.
 Dưới 0,35 bắt đầu chậm; cạn sạch thì khởi động ×1,4, hồi đòn ×1,5, đi chậm 30%. Bước lùi không chậm đi để người chơi vẫn đoán được cú né.
 Đá trượt liên tục không nghỉ: chừng 13 cú đầu bình thường rồi mới chậm dần. Đánh bình thường, kể cả đá liên hoàn, thì không bao giờ chậm (máy đấu máy: 0% thời gian bị chậm).
 
@@ -156,18 +157,19 @@ Máy chỉ thấy đòn của bạn sau một khoảng trễ (`react`), không �
 |---|---|---|---|---|
 | Trễ phản xạ (giây) | 0,28 | 0,2 | 0,16 | 0,12 |
 | Chọn đúng cách tránh đòn xa, đòn gần (`read`) | 25% | 65% | 88% | 97% |
-| Khởi động đòn | ×1,35 | ×1,1 | ×1 | ×1 |
+| Khởi động đòn | ×1,25 | ×1,05 | ×1 | ×1 |
 | Né / đỡ khi thấy đòn | 30% / 50% | 45% / 42% | 52% / 38% | 66% / 32% |
 | Trả đòn khi bạn đá hụt | 30% | 60% | 70% | 95% |
 | Chờ bạn đứng yên mới đá (`aim`) | 0% | 30% | 50% | 95% |
-| Nghỉ giữa hai lần ra đòn (giây) | 1,8–3,2 | 1,1–2,2 | 0,8–1,8 | 0,6–1,3 |
+| Nghỉ giữa hai lần ra đòn (giây) | 1,6–2,85 | 0,95–1,9 | 0,7–1,6 | 0,52–1,15 |
 
 Trong Giải đấu, mức máy = 65% theo giải và vòng + 35% theo sức của đối thủ (`levelOf` trong `src/career/career.js`), nên bán kết, chung kết của giải nhỏ có thể khó hơn vòng ngoài của giải lớn.
 
 ## Di chuyển
 
 Vị trí là hai chiều `(x, z)`; hai người luôn quay mặt vào nhau cho tới khi đòn đã khoá hướng (`commit`). CHUNG luôn ở bên trái màn hình
-vì máy quay đứng vuông góc với đường nối hai người. Đi vòng `walkSide` 1,5 m/giây; `accel` 13 m/s² để lấy đà và hãm từ từ; lùi không bị chặn ở mép sân.
+vì máy quay đứng vuông góc với đường nối hai người. Đi tới `walk` 2 m/giây, đi lùi 1,3, đi vòng `walkSide` 1,65; `accel` 24 m/s² để lấy đà và hãm từ từ; lùi không bị chặn ở mép sân.
+Đổi động tác giữa chừng (đang đi mà đá, nhảy bước hay rút chân) thì giữ đà đang có, tối đa bằng tốc độ đi (`brake()`, `coast()`): chân vẫn chạm đúng lúc, đúng tầm. Đòn đổi đích giữa chừng thì chỉ đi nhanh chậm dần trên phần đường còn lại.
 
 ## Luật trong game
 
