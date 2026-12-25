@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { parseAst } from 'vite';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { fill, ofDevice } from '../src/core/lang.js';
+import { fill } from '../src/core/lang.js';
 import { AI_PRESETS } from '../src/ai/aiController.js';
 import { MOVES } from '../src/combat/config.js';
 import { BELTS, HITS, KITS, MATS } from '../src/fighters/looks.js';
@@ -43,8 +43,15 @@ describe('bản dịch', () => {
     expect(keys.filter((k) => !d[k] || marks(d[k]) !== marks(k))).toEqual([]);
     expect(Object.keys(d).filter((k) => !keys.includes(k))).toEqual([]); // câu không còn dùng thì bỏ
   });
-  it('chọn tiếng theo trình duyệt, điền số vào câu', () => {
-    expect(['vi-VN', 'zh-TW', 'zh-Hant-HK', 'zh-CN', 'pt-BR', 'de'].map(ofDevice)).toEqual(['vi', 'zh-Hant', 'zh-Hant', 'zh', 'pt', 'en']);
+  it('chưa chọn thì tiếng Việt dù trình duyệt để tiếng khác, đã chọn thì giữ', async () => {
+    const open = async (saved) => {
+      vi.resetModules();
+      vi.stubGlobal('navigator', { language: 'en-US' }); vi.stubGlobal('localStorage', { getItem: () => saved });
+      return (await import('../src/core/lang.js')).lang;
+    };
+    try { expect([await open(null), await open('de'), await open('ko'), await open('en')]).toEqual(['vi', 'vi', 'ko', 'en']); } finally { vi.unstubAllGlobals(); vi.resetModules(); }
+  });
+  it('điền số vào câu', () => {
     expect(fill('%s: %d%%', ['A', 0])).toBe('A: 0%');
   });
 });

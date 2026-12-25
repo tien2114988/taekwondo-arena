@@ -7,7 +7,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 
 ## Có gì
 
-- **9 thứ tiếng**: Anh, Tây Ban Nha, Bồ Đào Nha, Pháp, Thổ Nhĩ Kỳ, Hàn, Trung giản thể, Trung phồn thể, Việt. Theo ngôn ngữ trình duyệt, không có thì tiếng Anh; đổi trong Cài đặt.
+- **9 thứ tiếng**: Anh, Tây Ban Nha, Bồ Đào Nha, Pháp, Thổ Nhĩ Kỳ, Hàn, Trung giản thể, Trung phồn thể, Việt. Mặc định tiếng Việt; đổi ở màn đăng nhập hoặc trong Cài đặt.
 - **Người mới**: 3 bước tập ngắn rồi một trận thử, bỏ qua lúc nào cũng được. **Cách chơi** dạy bằng hình.
 - **Xu và cửa hàng**: thắng trận, học xong bài, đoạt huy chương thì được xu; đổi lấy võ phục, đai, sàn đấu, hiệu ứng trúng đòn. Chỉ để đẹp, không làm đòn mạnh hơn. Bản web chỉ kiếm xu bằng chơi.
 - **Đấu online**: nhập tên là chơi, tự ghép trận, tạo phòng mời bạn bằng mã hoặc link, bảng xếp hạng theo điểm. Tên tục bị chặn; bấm lá cờ cạnh tên để báo cáo hoặc chặn; xoá dữ liệu trong Cài đặt.

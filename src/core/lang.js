@@ -9,16 +9,10 @@ const FILES = {
 };
 const KEY = 'tkd-lang';
 
-/** Trình duyệt để tiếng gì thì theo tiếng đó, không có thì tiếng Anh. */
-export function ofDevice(tag) {
-  const l = tag.toLowerCase().split('-')[0];
-  if (l === 'zh') return /hant|tw|hk|mo/i.test(tag) ? 'zh-Hant' : 'zh';
-  return LIST.some((e) => e[1] === l) ? l : 'en';
-}
+/** Mặc định tiếng Việt, chỉ đổi khi người chơi tự chọn tiếng khác. */
 function pick() {
-  if (typeof document === 'undefined') return 'vi'; // bài thử và máy chủ: dùng câu gốc
-  try { const l = localStorage.getItem(KEY); if (LIST.some((e) => e[1] === l)) return l; } catch { /* chế độ ẩn danh */ }
-  return ofDevice(navigator.language || 'en');
+  try { const l = localStorage.getItem(KEY); if (LIST.some((e) => e[1] === l)) return l; } catch { /* chế độ ẩn danh, bài thử, máy chủ */ }
+  return 'vi';
 }
 export const lang = pick();
 const words = lang === 'vi' ? {} : (await FILES[lang]().catch(() => ({ default: {} }))).default; // mất mạng giữa chừng: thà hiện câu gốc còn hơn không mở được game
