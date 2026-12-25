@@ -19,11 +19,11 @@
 <li>Một mã ngẫu nhiên tạo trên máy bạn để nhận ra bạn ở lần chơi sau. Máy chủ chỉ lưu bản băm của mã này.</li>
 <li>Kết quả trận, điểm xếp hạng, số trận thắng và thua.</li>
 <li>Người bạn chặn và báo cáo bạn gửi.</li>
-<li>Nếu bạn chọn đăng nhập bằng Google, Facebook hoặc Apple: mã người dùng của bạn ở đó, để đổi máy vẫn còn điểm. Game không xin tên thật, email, ảnh hay danh sách bạn bè, và máy chủ chỉ lưu bản băm của mã này. Không đăng nhập vẫn chơi được đầy đủ.</li>
+<li>Nếu bạn chọn đăng nhập bằng Google, Facebook hoặc Apple: mã người dùng của bạn ở đó, để đổi máy vẫn còn điểm. Game không xin tên thật, email, ảnh hay danh sách bạn bè, và máy chủ chỉ lưu bản băm của mã này. Riêng Apple, máy chủ giữ thêm một mã chỉ dùng để gỡ liên kết với Apple khi bạn xoá dữ liệu. Không đăng nhập vẫn chơi được đầy đủ.</li>
 </ul>
 <p>Người chơi khác thấy tên, chữ trên áo, nhân vật, điểm và số trận thắng thua của bạn. Bảng xếp hạng ai chơi cũng xem được.</p>
 <h2>Địa chỉ IP</h2>
-<p>Máy chủ chạy trên Cloudflare, nên Cloudflare xử lý địa chỉ IP của bạn để giữ kết nối. Riêng bản web, hai máy cố nối thẳng với nhau cho nhanh: máy đối thủ có thể thấy địa chỉ IP của bạn, và trình duyệt hỏi máy chủ STUN của Cloudflare và Google để tìm đường. Game không lưu địa chỉ IP.</p>
+<p>Máy chủ chạy trên Cloudflare, nên Cloudflare xử lý địa chỉ IP của bạn để giữ kết nối. Khi đấu online, hai máy cố nối thẳng với nhau cho nhanh: máy đối thủ có thể thấy địa chỉ IP của bạn (kể cả địa chỉ trong mạng Wi-Fi), và game hỏi máy chủ STUN của Cloudflare và Google để tìm đường. Game không lưu địa chỉ IP.</p>
 <h2>Dùng để làm gì</h2>
 <p>Để ghép trận, tính điểm, chặn người bạn không muốn gặp và xử lý báo cáo. Game không có quảng cáo, không theo dõi bạn, không bán hay chia sẻ dữ liệu cho bên nào khác ngoài Cloudflare, nơi đặt máy chủ. Khi bạn đăng nhập, Google, Facebook hoặc Apple biết bạn dùng game này, theo chính sách riêng của họ.</p>
 <h2>Giữ bao lâu, xoá thế nào</h2>
@@ -42,11 +42,11 @@
 <li>A random ID created on your device, so you are recognised next time. The server stores only a hash of it.</li>
 <li>Match results, ranking points, wins and losses.</li>
 <li>The players you block and the reports you send.</li>
-<li>If you choose to sign in with Google, Facebook or Apple: your user ID there, so you keep your points on a new device. The game does not ask for your real name, email, photo or friends list, and the server stores only a hash of that ID. Signing in is optional.</li>
+<li>If you choose to sign in with Google, Facebook or Apple: your user ID there, so you keep your points on a new device. The game does not ask for your real name, email, photo or friends list, and the server stores only a hash of that ID. For Apple, it also keeps a token used only to remove the link with Apple when you delete your data. Signing in is optional.</li>
 </ul>
 <p>Other players see your name, uniform text, character, points, wins and losses. Every player can view the leaderboard.</p>
 <h2>IP address</h2>
-<p>The server runs on Cloudflare, which processes your IP address to keep the connection. In the web version only, the two devices try to connect directly: your opponent's device may see your IP address, and the browser contacts STUN servers run by Cloudflare and Google. The game does not store IP addresses.</p>
+<p>The server runs on Cloudflare, which processes your IP address to keep the connection. In online matches, the two devices try to connect directly: your opponent's device may see your IP address (including your Wi-Fi network address), and the game contacts STUN servers run by Cloudflare and Google. The game does not store IP addresses.</p>
 <h2>What it is used for</h2>
 <p>Matchmaking, ranking, blocking and handling reports. There are no ads and no tracking, and data is not sold or shared with anyone except Cloudflare, which hosts the server. If you sign in, Google, Facebook or Apple learns that you use this game, under their own privacy policies.</p>
 <h2>Retention and deletion</h2>

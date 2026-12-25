@@ -1,4 +1,4 @@
-/** Đăng nhập Google, Facebook, Apple (OAuth). Chỉ xin mã người dùng, không xin tên hay email; mã và token không lưu lại, chỉ giữ bản băm. */
+/** Đăng nhập Google, Facebook, Apple (OAuth). Chỉ xin mã người dùng, không xin tên hay email; chỉ giữ bản băm; riêng Apple giữ thêm token để gỡ liên kết khi người chơi xoá dữ liệu (App Store bắt buộc). */
 const FB = 'v27.0';
 const VIA = {
   google: { page: 'https://accounts.google.com/o/oauth2/v2/auth', scope: 'openid', extra: { prompt: 'select_account' } },
@@ -32,16 +32,25 @@ async function appleSecret(env) {
   return `${text}.${b64(await crypto.subtle.sign(alg, key, new TextEncoder().encode(text)))}`;
 }
 
-/** Đổi mã lấy từ trang đăng nhập thành bản băm của người dùng. @returns {Promise<string|null>} */
+/** Người chơi đã xoá dữ liệu: gỡ game khỏi tài khoản Apple của họ. */
+export async function unlinkApple(env, token) {
+  try {
+    const r = await fetch('https://appleid.apple.com/auth/revoke', { method: 'POST', body: new URLSearchParams({ client_id: env.APPLE_ID, client_secret: await appleSecret(env), token, token_type_hint: 'refresh_token' }), signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`trả ${r.status}`);
+  } catch (e) { console.error('gỡ Apple', e.message); }
+}
+
+/** Đổi mã lấy từ trang đăng nhập thành bản băm của người dùng. @returns {Promise<{who:string, token?:string}|null>} `token`: chỉ có với Apple */
 export async function whoIs(env, via, host, code) {
   const { id, secret } = keys(env, via);
-  let user;
+  let user, token;
   try {
     const ask = { client_id: id, client_secret: via === 'apple' ? await appleSecret(env) : secret, redirect_uri: backTo(host, via), code };
     if (TOKEN[via]) {
-      const { id_token: t } = await json(TOKEN[via], { method: 'POST', body: new URLSearchParams({ ...ask, grant_type: 'authorization_code' }) });
+      const { id_token: t, refresh_token } = await json(TOKEN[via], { method: 'POST', body: new URLSearchParams({ ...ask, grant_type: 'authorization_code' }) });
       const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); // nhận thẳng từ Google, Apple qua HTTPS nên không cần kiểm chữ ký
       user = p.aud === id && p.sub;
+      if (via === 'apple') token = refresh_token;
     } else {
       const { access_token: t } = await json(`https://graph.facebook.com/${FB}/oauth/access_token?${new URLSearchParams(ask)}`);
       user = (await json(`https://graph.facebook.com/${FB}/me?fields=id`, { headers: { Authorization: `Bearer ${t}` } })).id;
@@ -49,7 +58,7 @@ export async function whoIs(env, via, host, code) {
   } catch (e) { console.error('đăng nhập', via, e.message); }
   if (!user) return null;
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${via}:${user}`));
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return { who: [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join(''), token };
 }
 
 /** Trang cuối cho bản app. `go`: địa chỉ đưa mã thẳng về game (Android); không có thì hiện mã để nhập (app 1.9 trở về trước). */

@@ -66,6 +66,11 @@ const tests = {
     const cup = await Promise.all(['Một', 'Hai', 'Ba'].map((n) => new P(n).open())); for (const p of cup) { p.v = tag; await p.hello(); } cup[0].say({ t: 'room', cup: true }); const r = await cup[0].get('room'); for (const p of cup.slice(1)) { p.say({ t: 'join', code: r.code }); await p.get('room'); }
     cup[0].say({ t: 'start' }); await nap(150); assert.equal(await cup[1].err({ t: 'login', via: 'google' }), 'busy');
   },
+  async 'xoá dữ liệu thì gỡ game khỏi tài khoản Apple; Google thì không phải gỡ gì (xem dòng ĐÃ GỠ ở máy chủ)'() {
+    const a = await new P('Hà').open(); await a.login('apple', 'go' + tag); a.say({ t: 'forget' }); await a.get('forgot');
+    const b = await new P('Hải').open(); await b.login('google', 'khonggo' + tag); b.say({ t: 'forget' }); await b.get('forgot');
+    const c = await new P('Hà').open(); await c.login('apple', 'go' + tag); assert.equal(c.me.win, 0); assert.equal(c.me.via, 'apple');
+  },
   async 'xoá dữ liệu thì gỡ luôn đăng nhập; người bị khoá không vào được bằng máy khác'() {
     const a = await new P('Giang').open(); await a.login('google', 'giang' + tag); await win(a); const b = await new P('Giang 2').open(); await b.login('google', 'giang' + tag); assert.equal(b.me.win, 1);
     b.say({ t: 'forget' }); await b.get('forgot'); const c = await new P('Mới').open(); assert.equal((await c.login('google', 'giang' + tag)).name, null); assert.equal(c.me.win, 0);

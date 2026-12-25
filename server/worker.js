@@ -5,7 +5,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import { START, change, stranger, cleanName, cleanLook, cleanUnit, cleanCode, roomCode, rude, verdict } from './rules.js';
-import { askUrl, lastPage, logins, whoIs } from './login.js';
+import { askUrl, lastPage, logins, unlinkApple, whoIs } from './login.js';
 import { MIN, MAX, draw, late, open, over, sweep, table, walkover, win as advance } from './cup.js';
 
 const WAIT = () => 4000 + Math.random() * 2000; // chờ người chừng 5 giây, không có thì ghép máy
@@ -64,6 +64,7 @@ export class Lobby extends DurableObject {
       CREATE TABLE IF NOT EXISTS blocks (by TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (by, target));
       CREATE TABLE IF NOT EXISTS reports (target TEXT NOT NULL, by TEXT NOT NULL, why TEXT NOT NULL, name TEXT NOT NULL, unit TEXT, at INTEGER NOT NULL, PRIMARY KEY (target, by));
       CREATE TABLE IF NOT EXISTS links (who TEXT PRIMARY KEY, via TEXT NOT NULL, id TEXT NOT NULL UNIQUE);
+      CREATE TABLE IF NOT EXISTS apple (who TEXT PRIMARY KEY, token TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS devices (dev TEXT PRIMARY KEY, id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS logins (state TEXT PRIMARY KEY, dev TEXT NOT NULL UNIQUE, via TEXT NOT NULL, origin TEXT NOT NULL, who TEXT, code TEXT, tries INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS banned (id TEXT PRIMARY KEY, name TEXT);`); // banned.name: chỉ cấm tên đó; null = khoá hẳn
@@ -154,16 +155,18 @@ export class Lobby extends DurableObject {
     if (this.inCup(ws)) return this.tell(ws, { t: 'error', code: 'busy' });
     const back = from.startsWith('http') ? `${from}/#login=` : at === 'ios' ? `${APP}:/?ma=` : Number.isInteger(at) && at > 1023 && at < 65536 ? `http://127.0.0.1:${at}${LOOP}` : '';
     this.sql.exec('DELETE FROM logins WHERE dev = ? OR due < ?', dev, now);
+    this.sql.exec('DELETE FROM apple WHERE who NOT IN (SELECT who FROM links UNION SELECT who FROM logins WHERE who IS NOT NULL)'); // đăng nhập rồi bỏ ngang
     this.sql.exec('INSERT INTO logins (state, dev, via, origin, due) VALUES (?, ?, ?, ?, ?)', state, dev, via, back, now + LOGIN);
     this.tell(ws, { t: 'login', url: askUrl(this.env, via, base, state) });
   }
   /** Gọi từ signIn() ở trên. `origin` là chỗ quay về. Mã chỉ dùng được trên máy đã bấm đăng nhập, nên gửi link cho người khác bấm cũng không lấy được tài khoản của họ. */
-  signed(state, via, who) {
+  signed(state, via, user) {
     const l = this.one('SELECT origin FROM logins WHERE state = ? AND via = ? AND who IS NULL AND due > ?', state, via, Date.now());
     if (!l) return null;
-    if (!who) { this.sql.exec('DELETE FROM logins WHERE state = ?', state); return { back: l.origin, code: null }; }
+    if (!user) { this.sql.exec('DELETE FROM logins WHERE state = ?', state); return { back: l.origin, code: null }; }
     const code = String(100_000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900_000);
-    this.sql.exec('UPDATE logins SET who = ?, code = ? WHERE state = ?', who, code, state);
+    this.sql.exec('UPDATE logins SET who = ?, code = ? WHERE state = ?', user.who, code, state);
+    if (user.token) this.sql.exec('INSERT OR REPLACE INTO apple (who, token) VALUES (?, ?)', user.who, user.token);
     return { back: l.origin, code };
   }
   /** Nhập mã: tài khoản mới thì gắn vào người chơi hiện tại, tài khoản cũ thì máy này chuyển sang người chơi của nó. Sau đó máy phải chào lại. */
@@ -237,12 +240,14 @@ export class Lobby extends DurableObject {
     this.unqueue(ws);
     await this.forfeit(id); // trước khi xoá, vì tính trận sẽ ghi điểm lại
     await this.exitRoom(ws);
+    const apple = this.one('DELETE FROM apple WHERE who = (SELECT who FROM links WHERE id = ?) RETURNING token', id);
     this.sql.exec('DELETE FROM players WHERE id = ?', id); this.sql.exec('DELETE FROM away WHERE id = ?', id);
     this.sql.exec('DELETE FROM blocks WHERE by = ? OR target = ?', id, id); this.sql.exec('DELETE FROM reports WHERE by = ? OR target = ?', id, id);
     this.sql.exec('DELETE FROM links WHERE id = ?', id); this.sql.exec('DELETE FROM devices WHERE id = ? OR dev = ?', id, dev); this.sql.exec('DELETE FROM logins WHERE dev = ?', dev);
     if (dev !== id) this.sql.exec('DELETE FROM players WHERE id = ?', dev); // điểm chơi trên máy này trước khi đăng nhập
     ws.serializeAttachment({});
     this.tell(ws, { t: 'forgot' });
+    if (apple) await unlinkApple(this.env, apple.token);
   }
 
   /* gọi từ admin() ở trên */
