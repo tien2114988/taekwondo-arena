@@ -10,7 +10,8 @@ import { Keyboard, PlayerInput } from './input/keyboard.js';
 import { TouchPad } from './input/touch.js';
 import { isTouchDevice, isPortraitTouch } from './input/index.js';
 import { AIController, AI_PRESETS, presetFor } from './ai/aiController.js';
-import { Training } from './ai/training.js';
+import { Training, FREE } from './ai/training.js';
+import { Bag } from './core/bag.js';
 import { AssetStore } from './fighters/assetStore.js';
 import { Fighter, THUD } from './fighters/fighter.js';
 import { FACES, isWoman, look, mine } from './fighters/looks.js';
@@ -52,13 +53,14 @@ async function boot() {
   await gpu;
   const chung = new Fighter(engine.scene, store, 'chung'), hong = new Fighter(engine.scene, store, 'hong');
   const referee = new Referee(engine.scene, store), medics = new Medics(engine.scene, store), ceremony = new Ceremony({ scene: engine.scene, camera: engine.camera, store, rig, arena, chung, hong });
+  const bag = new Bag(engine.scene);
   const hud = new Hud(root, { onPause: () => pause(), onSkip: () => skip() });
   const fx = new CombatFX(engine.scene, engine.camera, rig, hud);
   const training = new Training({
     hud,
     onDone: (i) => { if (!settings.lessons.includes(i)) setSetting('lessons', [...settings.lessons, i]); overT = 1.6; },
   });
-  const combat = new Combat({ fx, hud, onEvent: (e) => { react(e); if (mode.type === 'train') training.onEvent(e); } });
+  const combat = new Combat({ fx, hud, onEvent: (e) => { react(e); if (mode.type === 'train') training.onEvent(e); if (mode.lesson === FREE && /^(hit|jam|push)$/.test(e.type)) bag.hit(e.move, chung); } });
 
   const ahead = new Ahead(combat);
   const intro = new Intro({ rig, hud, arena, referee, chung, hong, onEnd: (atMarks) => { combat.enterReady(atMarks); showPads(); } });
@@ -119,6 +121,7 @@ async function boot() {
     hud.lesson(null); hud.show(false);
     touch.show(false);
     chung.ring.visible = hong.ring.visible = false;
+    setBag(false);
     fx.buzzSides = []; sfx.hush();
     combat.reset({ chung, hong }, { training: true });
     chung.auto = hong.auto = false;
@@ -134,6 +137,13 @@ async function boot() {
     referee.root.visible = false;
     const { n, place } = fillAward(menu, a);
     ceremony.start(n, place, a.rows.map((r) => r.flag), a.rows.map((r) => ({ ...(r.me ? mine(settings.look) : look(r.name, r.code, isWoman(settings.look), settings.look)), unit: r.unit ?? (r.me ? myUnit() : shortName(r.name)) })));
+  }
+
+  /** Chế độ Đá bao: cái bao đứng thay đối thủ, không có trọng tài. */
+  function setBag(on) {
+    bag.show(on, hong);
+    hong.root.visible = !on;
+    if (on) referee.root.visible = hong.ring.visible = false;
   }
 
   /** Mình là bên nào. Giáp đỏ đứng bên phải nên có vòng dưới chân cho khỏi nhầm. */
@@ -171,6 +181,7 @@ async function boot() {
     if (m.type === 'train') training.start(m.lesson, hong);
     chung.ring.visible = m.type === 'train' || m.difficulty === 'easy';
     hong.ring.visible = m.type === 'train' || side === 'hong';
+    setBag(m.lesson === FREE);
   }
 
   /** Trận online do máy chủ ghép. `link` = đường nối sang máy kia, null nếu đối thủ là máy. */
@@ -193,6 +204,7 @@ async function boot() {
     chung.auto = true; hong.auto = !m.bot;
     if (m.bot) ai.setDifficulty(presetFor(m.names.chung.pts));
     chung.ring.visible = false; hong.ring.visible = side === 'hong';
+    setBag(false);
     const { chung: a, hong: b } = m.names, title = m.title ? esc(m.title) : m.ranked ? 'Đấu xếp hạng' : 'Đấu giao hữu', units = [a, b].map(unitOf), card = (n) => [n.name, `${unitOf(n)} · ${icon('trophy')}${n.pts}`];
     hud.names(a.name, b.name, side, units);
     const foe = side === 'chung' ? b : a; faces([foe.name, '', foe.look], units);
@@ -264,6 +276,7 @@ async function boot() {
 
   engine.onUpdate((dt) => {
     soundtrack();
+    engine.renderer.toneMappingExposure = mode.type === 'demo' ? 1.5 : 1; // sân sau sảnh sáng lên cho hợp giao diện
     fx.update(dt);
     if (ceremony.on) {
       ceremony.update(dt);
@@ -295,6 +308,7 @@ async function boot() {
       if (guess) ahead.play(net, side);
       chung.render(dt, hong, lead);
       hong.render(dt, chung, lead);
+      bag.update(dt);
       for (const f of [chung, hong]) { const hit = f.state === 'down' && f.t >= THUD; if (hit && !f.floored) { fx.shake(0.45); sfx.boom(0.3); } f.floored = hit; } // lưng chạm thảm
       if (guess) ahead.back();
       if (medics.on) playMedics(dt);
@@ -319,9 +333,9 @@ async function boot() {
   startDemo();
   // dịch sẵn shader của những thứ chưa hiện ra (mũ cầm tay, tóc, vòng nhịp) ngay lúc đang tải, khỏi khựng khi vào trận
   for (const f of [chung, hong]) { f.wearHelmet(false); f.ring.visible = true; }
-  medics.show(true); ceremony.show(true);
+  medics.show(true); ceremony.show(true); bag.show(true);
   engine.render();
-  medics.show(false); ceremony.show(false);
+  medics.show(false); ceremony.show(false); bag.show(false);
   for (const f of [chung, hong]) { f.wearHelmet(true); f.ring.visible = false; }
   menu.show('main');
   engine.idle = () => mode.type === 'demo' && !!menu.current && menu.screens[menu.current].classList.contains('page');

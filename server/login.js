@@ -42,7 +42,7 @@ export async function whoIs(env, via, host, code) {
 
 /** Trang cuối cho bản iPhone, Android: hiện mã để nhập vào game. */
 export const codePage = (code) => new Response(`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Taekwondo Tournament</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;font:18px/1.5 system-ui;color:#fff;background:#0a0e1e}b{font-size:56px;letter-spacing:.15em}p{margin:0;max-width:22em}</style>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;font:18px/1.5 system-ui;color:#14213d;background:#eef4ff}b{font-size:56px;letter-spacing:.15em}p{margin:0;max-width:22em}</style>
 ${code ? `<p>Quay lại game và nhập mã</p><b>${code}</b><p>Chỉ nhập vào game trên máy của bạn. Ai hỏi xin mã này cũng đừng đưa.</p>` : '<p>Chưa đăng nhập được. Quay lại game và thử lại nhé.</p>'}`, {
   status: code ? 200 : 400,
   headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" },

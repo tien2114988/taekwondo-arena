@@ -130,7 +130,7 @@ export class Hud {
     this.el.board.hidden = !!l;
     this.el.cue.textContent = l?.cue || '';
     if (l) {
-      this.el.lesson.innerHTML = `<h2>Bài ${l.n}: ${l.title}</h2><p>${l.text}</p><div class="dots" aria-label="${l.ok}/${l.need}">${'<i class="on"></i>'.repeat(l.ok)}${'<i></i>'.repeat(l.need - l.ok)}</div>`;
+      this.el.lesson.innerHTML = `<h2>${l.n ? `Bài ${l.n}: ` : ''}${l.title}</h2><p>${l.text}</p><div class="dots" aria-label="${l.ok}/${l.need}">${'<i class="on"></i>'.repeat(l.ok)}${'<i></i>'.repeat(l.need - l.ok)}</div>`;
       if (l.cue) this.replay(this.el.cue, 'go');
     }
     this.onLesson?.(l);

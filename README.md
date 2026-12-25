@@ -11,7 +11,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 - **Giải đấu** (với máy): chọn một trong 76 nước (Việt Nam thì chọn thêm 1 trong 34 tỉnh thành, Công an, Quân đội), mỗi mùa đi từ Đại hội toàn quốc qua Cúp Rồng Vàng, Cúp Đông Nam Á, Cúp Bạch Hổ, Vô địch châu Á, Đại hội châu Á, Masters, Siêu Cúp rồi Đại hội Thế giới (tên giải tự đặt, tránh nhãn hiệu của giải thật). Đối thủ có tên (ghép ngẫu nhiên), điểm theo hệ số giải, bốc thăm, nhánh đấu loại trực tiếp; giải càng lớn máy càng mạnh. Lưu trên máy người chơi.
 - **Giải của nhóm bạn**: Phòng → Tạo giải, mời bằng mã hoặc link; 3–16 người loại trực tiếp hoặc 3–8 người vòng tròn, các cặp đấu cùng lúc, xong thì trao huy chương. Ô trên giáp xanh, ô dưới giáp đỏ.
 - **Lễ trao huy chương** 3D: gọi tên từ hạng ba lên, pháo lửa, pháo hoa, giấy màu.
-- **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 8 bài: lùi nhịp – phản đòn và từng đòn.
+- **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 9 bài: lùi nhịp – phản đòn, từng đòn và đá kẹp leo; thêm chế độ **Đá bao** đá tự do.
 - Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ; kéo trượt tới để áp sát rồi đẩy ra.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
 - Chỉ cú đạp chặn được cú đá của đối thủ. Ghi điểm thuần kỹ năng: đá thân phải đúng cự ly để cả bàn chân nằm trên giáp (kể cả giáp lưng), đá mặt chạm là có điểm.
@@ -109,7 +109,7 @@ src/
   combat/    config (mọi thông số), combat (trọng tài), scoring (luật), fx
   fighters/  fighterCore (logic, không đồ hoạ), poses + rig (dáng, IK), face (khuôn mặt, tóc), fighter (hiển thị), looks (ai mang gương mặt nào)
   career/    luật chế độ Giải đấu: lịch, điểm, điều kiện dự, bốc thăm, nhánh đấu
-  ai/        aiController (các mức máy), training (8 bài tập)
+  ai/        aiController (các mức máy), training (9 bài tập, đá bao)
   input/     keyboard (+ tay cầm), touch
   net/       lockstep (hai máy cùng chạy một trận), ahead (hình đi trước trận thật cho kịp tay), online (WebSocket + WebRTC)
   ui/        hud, menu, lobby (đấu online), cup (giải của nhóm bạn), career (giải đấu), award (trao huy chương), shell (xoay ngang, PWA)

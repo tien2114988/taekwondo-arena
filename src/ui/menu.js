@@ -3,7 +3,7 @@ import { sfx } from '../audio/sfx.js';
 import { roundsWon } from '../combat/scoring.js';
 import { techRows } from './hud.js';
 import { MOVES, RULES } from '../combat/config.js';
-import { LESSONS } from '../ai/training.js';
+import { LESSONS, FREE, BAG } from '../ai/training.js';
 import { settings, setSetting } from '../core/settings.js';
 import { FACES } from '../fighters/looks.js';
 import { SERVER } from '../net/online.js';
@@ -28,11 +28,11 @@ export class Menu {
     this.mode = { type: 'ai', difficulty: 'normal' };
     const screen = (id, html, cls = '') => `<section class="screen ${cls} hidden" id="menu-${id}">${html}</section>`;
     root.insertAdjacentHTML('beforeend', [
-      screen('main', `<div class="top">${SERVER ? '<button class="chip" data-act="name" aria-label="Đổi tên"></button>' : ''}<h1>Taekwondo Tournament</h1><button class="ico me-face" data-act="faces" aria-label="Chọn nhân vật"><img alt=""></button><button class="ico" data-act="help" aria-label="Hướng dẫn">${icon('help')}</button><button class="ico" data-act="settings" aria-label="Cài đặt">${icon('gear')}</button></div>
+      screen('main', `<div class="top">${SERVER ? '<button class="chip" data-act="name" aria-label="Đổi tên"></button>' : ''}<h1><span class="logo1">Taekwondo</span> <span class="logo2">Tournament</span></h1><button class="ico me-face" data-act="faces" aria-label="Chọn nhân vật"><img alt=""></button><button class="ico" data-act="help" aria-label="Hướng dẫn">${icon('help')}</button><button class="ico" data-act="settings" aria-label="Cài đặt">${icon('gear')}</button></div>
         <div class="dock">${SERVER ? tile('top', 'trophy', 'Xếp hạng') + tile('friend', 'friends', 'Phòng') : ''}${tile('career', 'medal', 'Giải đấu')}${SERVER ? tile('diff', 'bot', 'Đấu máy') : ''}${tile('train', 'target', 'Tập luyện')}<button class="btn gold play" data-act="${SERVER ? 'find' : 'diff'}">Đấu</button></div>`, 'home'),
       screen('diff', `${head('Đấu với máy')}<div class="choice">${[['easy', 'Dễ'], ['normal', 'Vừa'], ['hard', 'Khó']].map(([d, l]) => `<button class="big ${d}" data-diff="${d}"><i class="belt"></i><b>${l}</b></button>`).join('')}</div>`, 'page'),
       screen('faces', `${head('Chọn nhân vật')}<div class="seg faces" data-set="look" data-allow-scroll>${Object.entries(FACES).map(([id, [name]]) => `<button data-v="${id}"><img src="${pic(id)}" alt="" loading="lazy"><b>${name}</b></button>`).join('')}</div><p class="note">Chọn võ sĩ nữ thì đối thủ cũng là nữ, như thi đấu thật.</p>`, 'page'),
-      screen('train', `${head('Tập luyện')}<div class="lessons" data-allow-scroll>${LESSONS.map((l, i) => `<button class="btn" data-lesson="${i}"><b>${i + 1}</b><span>${l.title}</span><em></em></button>`).join('')}</div>`, 'page'),
+      screen('train', `${head('Tập luyện')}<div class="lessons" data-allow-scroll>${LESSONS.map((l, i) => `<button class="btn" data-lesson="${i}"><b>${i + 1}</b><span>${l.title}</span><em></em></button>`).join('')}<button class="btn" data-lesson="${FREE}"><b>+</b><span>${BAG.title}</span><em></em></button></div>`, 'page'),
       screen('help', `${head('Hướng dẫn')}<div class="panel" data-allow-scroll>
         <h3>Né và phản đòn</h3><p>Đối thủ đá bao nhiêu cú thì lùi bấy nhiêu nhịp. Lùi khi chân họ vừa vung ra: sớm quá sẽ bị đuổi kịp, muộn quá thì dính đòn. Đá hụt xong họ không đỡ được trong chốc lát, đó là lúc phản đòn.</p>
         <h3>Các đòn</h3><p>Chỉ có 4 nút, chữ trên nút đổi theo cần gạt và cự ly: thấy chữ gì thì bấm ra đòn đó. Giữ LÊN trong lúc bấm thì đá vào MẶT.</p>
@@ -70,7 +70,7 @@ export class Menu {
       screen('pause', `<h2>Tạm dừng</h2><nav>${btn('resume', 'Tiếp tục', 'primary')}${btn('restart', 'Chơi lại')}${btn('quit', 'Về sảnh', 'ghost')}</nav>`),
       screen('result', `<h2 id="res-title"></h2><p class="note" id="res-reason"></p><div class="final"><b class="chung"></b><span></span><b class="hong"></b></div><p id="res-pts" hidden></p><details data-allow-scroll><summary>Thống kê</summary><div id="res-stats"></div></details><div class="pair">${btn('quit', 'Về sảnh', 'ghost')}${btn('restart', 'Đấu lại', 'gold')}</div><button class="btn ghost foe" data-act="foe">${icon('flag')} Báo cáo, chặn</button>`, 'result'),
       ...[...LOBBY_SCREENS, ...CUP_SCREENS, AWARD_SCREEN].map((s) => screen(...s)), ...CAREER_SCREENS.map((s) => screen(...s)),
-      screen('passed', `<h2>Hoàn thành bài tập</h2><nav>${btn('next', 'Bài tiếp theo', 'primary')}${btn('restart', 'Tập lại')}${btn('quit', 'Về sảnh', 'ghost')}</nav>`),
+      screen('passed', `<h2>Hoàn thành bài tập</h2><nav>${btn('next', 'Bài tiếp theo', 'primary')}${btn('restart', 'Tập lại')}${btn('quit', 'Về sảnh', 'ghost')}</nav>`, 'result win'),
     ].join(''));
     this.root = root;
     this.screens = Object.fromEntries([...root.querySelectorAll('.screen')].map((e) => [e.id.slice(5), e]));
@@ -81,7 +81,7 @@ export class Menu {
   show(name) {
     this.current = name;
     for (const k in this.screens) this.screens[k].classList.toggle('hidden', k !== name);
-    if (name === 'train') this.root.querySelectorAll('[data-lesson]').forEach((b, i) => { b.querySelector('em').textContent = settings.lessons.includes(i) ? 'Đạt' : ''; });
+    if (name === 'train') this.root.querySelectorAll('[data-lesson]').forEach((b) => { b.querySelector('em').textContent = settings.lessons.includes(+b.dataset.lesson) ? 'Đạt' : ''; });
     if (name) (this.screens[name].querySelector('.gold, .primary') || this.screens[name].querySelector('.btn:not([data-act="exit"])'))?.focus({ preventScroll: true });
   }
   start(mode) { this.mode = mode; this.show(null); this.cb.onStart(mode); }

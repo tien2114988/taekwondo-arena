@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { AIController, AI_PRESETS, presetFor } from '../src/ai/aiController.js';
-import { Training, LESSONS } from '../src/ai/training.js';
+import { Training, LESSONS, FREE } from '../src/ai/training.js';
 import { bout, DT } from './helpers.js';
 import { CFG, moveFor } from '../src/combat/config.js';
 import { NO_INTENT } from '../src/fighters/fighterCore.js';
@@ -86,6 +86,10 @@ describe('Tập luyện', () => {
       const btn = L.btn?.call ? L.btn(t.ok) : L.btn, head = !!L.head?.(t.ok);
       if (h.phase === 'startup' && h.startup - h.t < lead && stepped !== h.attackNo) { stepped = h.attackNo; me.step = -1; }
       else if (L.kicks.length) { if (t.dodged >= L.kicks.length && t.window > 0 && t.window <= 1.2 - lag && c.state !== 'attack') me.attack = moveFor(btn, head, gap); }
+      else if (L.leo) { // cú đầu vào bụng, chân đang vung thì giữ LÊN bấm một lần
+        if (c.canAct && h.canBeHit && wait <= 0) { if (gap > 1.6) me.axis = 1; else { me.attack = 'truoc'; wait = 1; } }
+        else if (t.up && !c.queued && c.t > 0.1 + lag / 2) { me.attack = 'sau'; me.head = true; }
+      }
       else if (i === 3) { if (c.canAct && wait <= 0) { me.step = 1; wait = 0.6; } if (t.pushed && c.state === 'attack' && c.move.id === 'day') me.attack = 'truoc'; } // chạm TỚI vào sát, chạm nữa để đẩy, rồi đá nối
       else if (c.canAct && h.canBeHit && wait <= 0) {
         if (i === 4 && gap > CFG.clinch) { me.step = 1; wait = 0.6; }
@@ -98,5 +102,48 @@ describe('Tập luyện', () => {
     return done;
   }
   LESSONS.forEach((L, i) => it(`bài ${i + 1} (${L.title}) hoàn thành được`, () => expect(student(i)).toEqual([i])));
+  it('đá bao: bao đứng yên một chỗ, đếm cú trúng và liên hoàn, không bao giờ tự kết thúc', () => {
+    const b = bout(1.4), done = [], spot = [b.hong.x, b.hong.z];
+    let show = {};
+    const t = new Training({ hud: new Proxy({}, { get: (_, k) => (k === 'lesson' ? (x) => { show = x; } : () => {}) }), onDone: (i) => done.push(i) });
+    b.combat.training = b.chung.auto = true;
+    b.combat.rng = () => 0; // xui nhất: cú nào cũng làm ngã
+    b.combat.onEvent = (e) => t.onEvent(e);
+    t.start(FREE, b.hong);
+    const beat = Math.round(2 / DT), second = Math.round(0.15 / DT);
+    for (let k = 0; k < beat * 10; k++) { // mỗi 2 giây một lượt: chân trước, chân sau
+      const me = { ...NO_INTENT, attack: { 0: 'truoc', [second]: 'sau' }[k % beat] || null };
+      b.combat.update(DT, { chung: me, hong: t.update(DT, b.chung) });
+    }
+    expect(t.hits).toBe(20);
+    expect(t.best).toBe(2);
+    expect(show.text).toContain(`${t.hits} cú trúng`);
+    t.update(DT, b.chung);
+    expect([b.hong.x, b.hong.z, b.hong.state]).toEqual([...spot, 'idle']);
+    expect(done).toEqual([]);
+  });
+
+  it('đá kẹp leo: chỉ tính khi bụng rồi mặt nối liền, và nói đúng chỗ sai', () => {
+    const play = (presses, open = 'truoc') => { // [[giây, nhắm mặt], …] tính từ lúc ra cú đầu
+      const b = bout(1.5), said = [];
+      const hud = new Proxy({}, { get: (_, k) => (k === 'toast' ? (x) => said.push(x) : () => {}) });
+      const t = new Training({ hud, onDone: () => {} });
+      b.combat.training = b.chung.auto = true;
+      b.combat.onEvent = (e) => t.onEvent(e);
+      t.start(LESSONS.findIndex((L) => L.leo), b.hong);
+      for (let k = 0, left = [...presses]; k < 2 / DT; k++) {
+        const p = left[0]?.[0] <= k * DT + 1e-9 ? left.shift() : null;
+        b.combat.update(DT, { chung: p ? { ...NO_INTENT, attack: p[0] ? 'sau' : open, head: p[1] } : { ...NO_INTENT }, hong: t.update(DT, b.chung) });
+      }
+      return [t.ok, said[0]];
+    };
+    expect(play([[0, false], [0.15, true]])).toEqual([1, undefined]);
+    expect(play([[0, false], [0.15, true], [0.6, true]])).toEqual([1, undefined]); // thêm cú thứ ba
+    expect(play([[0, false], [0.15, false]])).toEqual([0, expect.stringContaining('phải lên mặt')]);
+    expect(play([[0, false], [0.1, true], [0.2, true]])).toEqual([0, expect.stringContaining('Bấm dồn')]);
+    expect(play([[0, false]])).toEqual([0, expect.stringContaining('Chưa nối kịp')]);
+    expect(play([[0, false], [0.5, true]])).toEqual([0, expect.stringContaining('Chưa nối kịp')]);
+    for (const open of ['truoc', 'sau']) expect(play([[0, open === 'truoc'], [0.15, true]], open)).toEqual([0, expect.stringContaining('chân trước vào bụng')]);
+  });
   LESSONS.forEach((L, i) => it(`bài ${i + 1} làm được với phản xạ người thường (0,25 giây, né không hoàn hảo)`, () => expect(student(i, 0.2, 0.25)).toEqual([i])));
 });
