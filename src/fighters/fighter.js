@@ -66,7 +66,7 @@ export class Fighter extends FighterCore {
     this.vel = new Array(STANCE.length).fill(0);
     this.off = this.vel.slice();      // độ lệch còn lại từ động tác trước, tắt dần
     this.offV = this.vel.slice();
-    this.goal = null;                 // dáng muốn có ở khung trước
+    this.goal = STANCE.slice();       // dáng muốn có ở khung trước
     this.goalV = this.vel.slice();
     this.cut = new Array(STANCE.length).fill(true); // khớp vừa đổi đích, khung sau chỉnh lại vận tốc
     this.landing = false; this.drawn = { no: 0, leg: '' }; // cú đá đang vẽ
@@ -135,7 +135,7 @@ export class Fighter extends FighterCore {
   setMirror(m) {
     if (m === this.mir) return;
     this.mir = m;
-    for (const k of ['pose', 'vel', 'off', 'offV', 'goal', 'goalV']) if (this[k]) this[k] = flipPose(this[k]);
+    for (const k of ['pose', 'vel', 'off', 'offV', 'goal', 'goalV']) this[k] = flipPose(this[k]);
   }
 
   reset(x, z = 0) {
