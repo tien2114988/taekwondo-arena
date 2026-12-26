@@ -10,6 +10,8 @@ import { Escort } from './core/escort.js';
 import { settings, setSetting, onSettings } from './core/settings.js';
 import { Keyboard, PlayerInput } from './input/keyboard.js';
 import { TouchPad } from './input/touch.js';
+import { rankIcon } from './ui/ranks.js';
+import { rankFor } from './net/rank.js';
 import { isTouchDevice, isPortraitTouch } from './input/index.js';
 import { AIController, AI_PRESETS, presetFor } from './ai/aiController.js';
 import { Training, FIRST, FREE, LESSONS, PADDLE, REACH } from './ai/training.js';
@@ -182,7 +184,7 @@ async function boot() {
 
   function leaveNet() { net = null; setSide('chung'); cardT = 0; lobby?.end(); hud.online(false); combat.rng = Math.random; RULES.roundDuration = settings.roundSeconds; RULES.roundsToWin = 2; }
 
-  function showPads() { if (mode.type === 'train' || (isTouchDevice() && mode.type !== 'demo')) touch.show(true); }
+  function showPads() { if (mode.type === 'train' || (isTouchDevice() && mode.type !== 'demo')) touch.show(true, mode.camp === 'run'); }
 
   function startMatch(m) {
     leaveNet();
@@ -246,7 +248,7 @@ async function boot() {
     if (m.bot) ai.setDifficulty(presetFor(m.names.chung.pts));
     chung.ring.visible = false; hong.ring.visible = side === 'hong';
     setBag(false);
-    const { chung: a, hong: b } = m.names, title = m.title ? esc(m.title) : m.ranked ? tr('ĐẤU XẾP HẠNG') : tr('ĐẤU GIAO HỮU'), units = [a, b].map(unitOf), card = (n) => [n.name, `${unitOf(n)} · ${icon('trophy')}${n.pts}`];
+    const { chung: a, hong: b } = m.names, title = m.title ? esc(m.title) : m.ranked ? tr('ĐẤU XẾP HẠNG') : tr('ĐẤU GIAO HỮU'), units = [a, b].map(unitOf), card = (n) => [n.name, `${unitOf(n)} · ${rankIcon(n.pts)} ${rankFor(n.pts).name} · ${n.pts}`];
     hud.names(a.name, b.name, side, units);
     const foe = side === 'chung' ? b : a; faces([foe.name, '', foe.look, foe.wear], units);
     hud.versus({ title, chung: card(a), hong: card(b) });
@@ -367,7 +369,7 @@ async function boot() {
 
       // chờ một giây cho máy kia chạy nốt rồi mới báo, vì báo xong là máy chủ thôi chuyển nút
       if (mode.online && overT >= 0 && overT < overAll - 1) { const w = roundsWon(combat.match); lobby.report(combat.match.winner === mode.online.side, [w.chung, w.hong]); }
-      if (overT < 0 && combat.match.phase === 'over') { overT = overAll = combat.match.ko ? MEDIC_TIME : 4.6; ratedPts = null; if (menu.current === 'leave') menu.show(null); if (mode.camp) { if (combat.match.winner === side) career.drilled(); } else if (mode.career) career.report(combat.match.winner === side, roundsWon(combat.match), corner.worst()); }
+      if (overT < 0 && combat.match.phase === 'over') { overT = overAll = combat.match.ko ? MEDIC_TIME : 4.6; ratedPts = null; if (menu.current === 'leave') menu.show(null); if (mode.camp) { if (combat.match.winner === side) career.drilled(); } else if (mode.career) career.report(combat.match.winner === side, roundsWon(combat.match), corner.worst(), combat.match.rounds); }
       else if (overT >= 0 && (overT -= dt) < 0) {
         if (mode.first && mode.type === 'train') {
           if (FIRST[mode.lesson + 1]) return startMatch({ ...mode, lesson: mode.lesson + 1 });

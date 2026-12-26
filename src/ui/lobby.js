@@ -7,6 +7,9 @@ import { myUnit, shortName } from '../fighters/unit.js';
 import { cleanUnit } from '../../server/rules.js';
 import { icon, badge, LOGO } from './icons.js';
 import { el, btn, head, doc, TITLE } from './parts.js';
+import { history, profile, rankIcon, tiers } from './ranks.js';
+import { rankFor } from '../net/rank.js';
+import { esc } from './hud.js';
 import { drawCup, gapRule, podium, tickCup, turn } from './cup.js';
 
 const html = (tag, cls, h) => { const e = el(tag, cls); e.innerHTML = h; return e; }; // chỉ dùng cho nội dung của game, không cho tên người chơi
@@ -27,8 +30,8 @@ export const LOBBY_SCREENS = [
   ['room', `${head(`${tr('Phòng')} <span class="code" id="on-room"></span>`, btn('exit', tr('Rời phòng'), 'ghost'))}<div class="duel" id="on-players"></div>
     <div class="rule" id="on-gap"></div>
     <div class="bar2"><div class="seg" id="on-secs">${[[60, '1:00'], [90, '1:30'], [120, '2:00']].map(([v, l]) => `<button data-act="secs" data-secs="${v}">${l}</button>`).join('')}</div>${btn('ready', tr('Sẵn sàng'), 'gold')}</div>`, 'page'],
-  ['top', `${head(tr('Bảng xếp hạng'))}<div class="ranks"><div class="podium" id="on-podium"></div><div class="list"><ol id="on-list" data-allow-scroll></ol><div id="on-mine"></div></div></div>`, 'page'],
-  ['person', `${head('<span id="on-who"></span>', '', 'unperson')}<div class="person"><div><h3>${tr('Báo cáo')}</h3>${why('name', tr('Tên phản cảm'))}${why('cheat', tr('Gian lận'))}${why('other', tr('Phá trận, lý do khác'))}</div><div><h3>${tr('Không muốn gặp lại')}</h3>${btn('block', tr('Chặn người này'), 'primary')}<p class="note">${tr('Hai bạn sẽ không bị ghép trận và không vào phòng của nhau được.')}</p></div></div>`, 'page'],
+  ['top', `${head(tr('Xếp hạng'), `<div class="seg" id="on-tabs">${[['board', tr('Bảng xếp hạng')], ['mine', tr('Hạng của tôi')], ['tiers', tr('Các bậc')]].map(([t, l]) => `<button data-act="top" data-tab="${t}">${l}</button>`).join('')}</div>`)}<div class="record" id="on-page" data-allow-scroll></div><div class="ranks" id="on-board"><div class="podium" id="on-podium"></div><div class="list"><ol id="on-list" data-allow-scroll></ol><div id="on-mine"></div></div></div>`, 'page'],
+  ['person', `${head('<span id="on-who"></span>', '', 'unperson')}<div class="person"><section id="on-about" hidden></section><div><h3>${tr('Báo cáo')}</h3>${why('name', tr('Tên phản cảm'))}${why('cheat', tr('Gian lận'))}${why('other', tr('Phá trận, lý do khác'))}</div><div><h3>${tr('Không muốn gặp lại')}</h3>${btn('block', tr('Chặn người này'), 'primary')}<p class="note">${tr('Hai bạn sẽ không bị ghép trận và không vào phòng của nhau được.')}</p></div></div>`, 'page'],
   ['blocked', `${head(tr('Người đã chặn'), '', 'settings')}<div class="list blocked"><ol id="on-blocked" data-allow-scroll></ol></div>`, 'page'],
   ['forget', `<h2>${tr('XOÁ DỮ LIỆU ONLINE?')}</h2><p class="note">${tr('Tên, điểm, xu, đồ đã mua, danh sách chặn và liên kết đăng nhập sẽ mất hẳn, không lấy lại được. Giải đấu lưu trên máy này thì còn.')}</p><nav>${btn('settings', tr('Giữ lại'), 'primary')}${btn('forgotten', tr('Xoá hẳn'), 'ghost')}</nav>`],
   ['leave', `<h2>${tr('Rời trận?')}</h2><p class="note">${tr('Bạn sẽ bị xử thua')}</p><nav>${btn('stay', tr('Đấu tiếp'), 'primary')}${btn('leave', tr('Rời trận'), 'ghost')}</nav>`],
@@ -142,7 +145,7 @@ export class Lobby {
         this.act('exitcup'); return true;
       case 'exitcup': this.online.say({ t: 'exit' }); this.setRoom(null); this.menu.show('main'); return true;
       case 'backroom': this.onLeave(); if (this.room) this.showRoom(); else this.back(tr('Phòng đã đóng')); return true;
-      case 'top': this.showTop(); return true;
+      case 'top': this.showTop(data.tab); return true;
       case 'foe': this.openPerson({ at: 'foe', name: this.foe }); return true;
       case 'seat': this.openPerson({ at: 'seat', i: +data.i, name: this.room.players[data.i].name }); return true;
       case 'rank': { const { name, key } = this.rows[data.i]; this.openPerson({ at: 'top', name, key }); return true; }
@@ -160,7 +163,10 @@ export class Lobby {
   /** Gửi một việc không cần tên; chưa nối thì nối trước. */
   async tell(m) { try { if (!this.online.open) await this.online.hello(this.name); this.online.say(m); } catch { this.fail(OFFLINE); } }
   /** Trang báo cáo, chặn. @param {{at:'foe'|'seat'|'top', name:string, i?:number, key?:number}} who */
-  openPerson(who) { this.who = who; this.from = this.menu.current; this.$('who').textContent = who.name; this.menu.show('person'); }
+  openPerson(who) { this.who = who; this.from = this.menu.current; this.$('who').textContent = who.name; this.$('about').hidden = true; this.menu.show('person'); if (who.at === 'top') this.tell({ t: 'profile', key: who.key }); }
+  drawProfile({ key, p, games }) {
+    if (key === undefined) { if (this.tab === 'mine') this.$('page').innerHTML = profile(p) + history(games, esc); } else if (key === this.who?.key) { this.$('about').innerHTML = profile(p); this.$('about').hidden = false; }
+  }
   /** Máy chủ đã xoá: máy này cũng quên, lần sau là người mới. */
   forgot(text = tr('Đã xoá dữ liệu online'), fresh = true) {
     for (const [k, v] of Object.entries({ name: '', unit: '', agreed: false, signed: '', token: fresh ? newToken() : settings.token })) setSetting(k, v);
@@ -203,6 +209,7 @@ export class Lobby {
       else if (fresh) this.fail(tr('%s đã vào phòng', fresh.name));
       else { const t = turn(m); if (t && !t.ready && (!before || (t.rival && !before.rival))) this.fail(t.rival ? tr('Đối thủ đang chờ bạn trong giải') : tr('Tới lượt bạn đấu trong giải')); }
     } else if (m.t === 'top') this.drawTop(m);
+    else if (m.t === 'profile') this.drawProfile(m);
     else if (m.t === 'done') { if (this.menu.current === 'person') this.act('unperson'); this.fail(m.what === 'block' ? tr('Đã chặn') : tr('Đã gửi báo cáo, cảm ơn bạn')); }
     else if (m.t === 'blocks') this.drawBlocked(m.rows);
     else if (m.t === 'forgot') this.forgot();
@@ -239,13 +246,13 @@ export class Lobby {
 
   /** Thẻ người chơi: huy hiệu, tên, điểm. */
   card(p, side, cls = '') {
-    const c = el('div', `card ${side} ${cls}`), pts = html('span', 'pts', icon('trophy'));
-    pts.append(p.pts);
+    const c = el('div', `card ${side} ${cls}`), known = typeof p.pts === 'number', pts = html('span', 'pts', known ? rankIcon(p.pts) : icon('trophy'));
+    pts.append(known ? `${rankFor(p.pts).name} · ${p.pts}` : p.pts);
     c.append(badge(p.name), el('b', '', p.name), pts);
     return c;
   }
   drawMe() {
-    const name = settings.name, chip = this.menu.screens.main.querySelector('.chip'), pts = html('span', 'pts', icon('trophy'));
+    const name = settings.name, chip = this.menu.screens.main.querySelector('.chip'), pts = html('span', 'pts', rankIcon(this.me?.pts) || icon('trophy'));
     pts.append(this.me ? this.me.pts : '–');
     chip.replaceChildren(badge(name), el('b', '', name || tr('Đặt tên')), ...(name ? [pts] : []));
   }
@@ -307,20 +314,26 @@ export class Lobby {
     } catch (e) { if (e.name !== 'AbortError') this.fail(url); }
   }
 
-  async showTop() {
-    for (const k of ['podium', 'list', 'mine']) this.$(k).replaceChildren();
+  /** @param {'board'|'mine'|'tiers'} tab */
+  async showTop(tab = 'board') {
+    this.tab = tab;
+    for (const b of this.$('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === tab);
+    this.$('board').hidden = tab !== 'board'; this.$('page').hidden = tab === 'board';
+    this.$('page').innerHTML = tab === 'tiers' ? tiers(this.me?.pts) : '';
+    if (tab === 'board') for (const k of ['podium', 'list', 'mine']) this.$(k).replaceChildren();
     this.menu.show('top');
-    try { if (!this.online.open) await this.online.hello(this.name); this.online.say({ t: 'top' }); } catch { this.fail(OFFLINE); }
+    if (tab === 'tiers') return;
+    try { if (!this.online.open) await this.online.hello(this.name); this.online.say({ t: tab === 'mine' ? 'profile' : 'top' }); } catch { this.fail(OFFLINE); }
   }
-  /** Nút lá cờ cạnh tên người khác: mở trang báo cáo, chặn. */
-  flag(act, i, name) { const b = html('button', 'flagged', icon('flag')); Object.assign(b.dataset, { act, i }); b.setAttribute('aria-label', tr('Báo cáo hoặc chặn %s', name)); return b; }
+  /** Nút lá cờ cạnh tên người khác: mở trang báo cáo, chặn. Trên bảng xếp hạng thì cả dòng là nút này, mở hồ sơ của người đó. */
+  flag(act, i, name) { const b = html('button', 'flagged', icon('flag')); Object.assign(b.dataset, { act, i }); b.setAttribute('aria-label', act === 'rank' ? tr('Xem %s', name) : tr('Báo cáo hoặc chặn %s', name)); return b; }
   drawBlocked(rows) {
     this.$('blocked').replaceChildren(...rows.map((r) => { const e = el('li'), b = el('button', 'btn ghost', tr('Bỏ chặn')); Object.assign(b.dataset, { act: 'unblock', key: r.key }); e.append(badge(r.name), el('b', '', r.name), b); return e; }), ...(rows.length ? [] : [el('p', 'note', tr('Bạn chưa chặn ai'))]));
   }
   drawTop({ rows, me }) {
     this.rows = rows;
-    const pts = (n) => { const e = html('span', 'pts', icon('trophy')); e.append(n); return e; };
-    const row = (n, r, cls = '') => { const e = el('li', cls); e.append(el('i', 'no', n), badge(r.name), el('b', '', r.name), pts(r.pts), ...(cls || !n ? [] : [this.flag('rank', n - 1, r.name)])); return e; };
+    const pts = (n) => { const e = html('span', 'pts', rankIcon(n)); e.append(n); return e; }, wl = (r) => (r.win + r.loss ? el('small', '', `${r.win}–${r.loss}`) : '');
+    const row = (n, r, cls = '') => { const e = el('li', cls); e.append(el('i', 'no', n), badge(r.name), el('b', '', r.name), wl(r), pts(r.pts), ...(cls || !n ? [] : [this.flag('rank', n - 1, r.name)])); return e; };
     // bục: hạng 2 – 1 – 3
     this.$('podium').replaceChildren(...[1, 0, 2].map((i) => {
       const r = rows[i], e = el('div', `step p${i + 1}`);
@@ -329,6 +342,6 @@ export class Lobby {
       return e;
     }));
     this.$('list').replaceChildren(...rows.slice(3).map((r, i) => row(i + 4, r, me.rank === i + 4 ? 'me' : '')));
-    this.$('mine').replaceChildren(...(settings.name ? [row(me.rank ?? '–', { name: settings.name, pts: me.pts }, 'me')] : []));
+    this.$('mine').replaceChildren(...(settings.name ? [row(me.rank ?? '–', { ...me, name: settings.name }, 'me')] : []));
   }
 }

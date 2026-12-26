@@ -1,10 +1,11 @@
 /** Các màn của chế độ Giải đấu: chọn nước và tỉnh thành, mùa giải, nhánh đấu, bục nhận giải, xếp hạng. Luật nằm ở career/career.js. */
 import { MEDAL as MEDAL_GOLD, add } from '../core/purse.js';
-import { settings } from '../core/settings.js';
+import { settings, setSetting } from '../core/settings.js';
 import { lang, tr } from '../core/lang.js';
 import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, levelOf, LATE, places, award, entrants, lands, strength } from '../career/career.js';
 import * as camp from '../career/camp.js';
 import * as story from '../career/story.js';
+import { jot, scores, tally } from '../career/record.js';
 import { isWoman } from '../fighters/looks.js';
 import { btn, head, el } from './parts.js';
 import { icon } from './icons.js';
@@ -12,6 +13,7 @@ import { emblem, tint } from './emblems.js';
 import { esc } from './hud.js';
 import { IOC, myUnit } from '../fighters/unit.js';
 import { sides } from './bracket.js';
+import { RECORD_SCREEN, drawRecord, legs, medalTag } from './record.js';
 import { WAIT } from '../core/weighin.js';
 import { PRIZE as MEDAL } from './award.js';
 
@@ -31,10 +33,11 @@ export const CAREER_SCREENS = [
   ['nation', `${head(tr('Chọn quốc gia'))}<div class="picks" data-allow-scroll>${Object.entries(GROUPS).map(([r, l]) => `<h3>${l}</h3><div>${Object.values(NATIONS).filter((n) => n.region === r).map((n) => `<button data-act="nation" data-code="${n.code}"><i class="flag">${n.flag}</i><b>${n.name}</b></button>`).join('')}</div>`).join('')}</div>`, 'page'],
   ['unit', `${head(tr('Bạn đấu cho đoàn nào?'), '', 'renewed')}<div class="picks units" data-allow-scroll><div>${Object.values(UNITS).map((u) => `<button data-act="unit" data-code="${u.code}">${crest(u.code)}<b>${u.name}</b><em>${'★'.repeat(u.str >= 1150 ? 3 : u.str >= 970 ? 2 : 1)}</em></button>`).join('')}</div></div>`, 'page'],
   ['renew', `<h2>${tr('LÀM LẠI TỪ ĐẦU?')}</h2><p class="note">${tr('Điểm và huy chương sẽ mất hết')}</p><nav>${btn('career', tr('Giữ lại'), 'primary')}${btn('renewed', tr('Làm lại'), 'ghost')}</nav>`],
-  ['career', `${head('<span id="cr-me"></span>', '<span id="cr-medals" class="medals"></span><button class="btn ghost" data-act="world" id="cr-rank"></button>')}<div class="hero" id="cr-hero"></div><ol class="road" id="cr-road" data-allow-scroll></ol>`, 'page ev'],
+  ['career', `${head('<span id="cr-me"></span>', '<button class="btn ghost medals" data-act="record" id="cr-medals"></button><button class="btn ghost" data-act="world" id="cr-rank"></button>')}<div class="hero" id="cr-hero"></div><ol class="road" id="cr-road" data-allow-scroll></ol>`, 'page ev'],
   ['camp', `${head('<span id="cr-for"></span>', '', 'road')}<div class="camp" id="cr-camp"></div>`, 'page ev'],
   ['draw', `${head('<span id="cr-cup"></span>', '', 'career')}<div class="bk" id="cr-bracket"></div><p class="taunt" id="cr-taunt" hidden></p><div class="fixture" id="cr-bout"></div>`, 'page ev'],
   ['prize', `<div class="won" id="cr-prize"></div><div class="podium" id="cr-podium"></div><p class="gain" id="cr-gain"></p>${btn('career', tr('TIẾP TỤC'), 'gold')}`, 'result ev'],
+  RECORD_SCREEN,
   ['world', `${head(tr('Xếp hạng'), '<div class="seg" id="cr-tabs"></div>', 'career')}<div class="list world"><ol id="cr-world" data-allow-scroll></ol></div>`, 'page'],
   ['story', `<button class="say" data-act="say"><b id="cr-by"></b><span id="cr-line" aria-live="polite"></span><i>›</i></button><nav id="cr-picks"></nav><nav class="hush">${btn('straight', tr('Vào thẳng giải'), 'primary')}${btn('hush', tr('Bỏ qua'), 'ghost')}</nav>`, 'tale'],
 ];
@@ -63,6 +66,9 @@ export class CareerScreens {
       case 'renewed': this.menu.show('nation'); return true;
       case 'look': this.showCareer(+data.i); return true;
       case 'road': this.showCareer(); return true;
+      case 'record': this.showRecord(data.tab); return true;
+      case 'replay': this.showDraw(false, this.C.log[data.i], this.menu.current === 'record' ? 'record' : 'road'); return true;
+      case 'tales': setSetting('story', data.v2 === '1'); this.showRecord(); return true;
       case 'enter': if (this.C.cup) this.showDraw(); else { if (!this.C.camp) camp.openCamp(this.C, isWoman(settings.look)); this.prep(); } return true;
       case 'job': this.job(data.job); return true;
       case 'sweat': camp.sweat(this.C); this.prep(); return true;
@@ -77,9 +83,9 @@ export class CareerScreens {
       case 'pick': story.pick(this.C, +data.i); this.line(this.at + 2); return true;
       case 'hush': this.hush(); return true;
       case 'told': this.told(); return true;
-      case 'lesson': { const i = story.cure(this.C); story.told(this.C); story.state(this.C).up = true; this.save(); this.menu.start({ type: 'train', lesson: i, story: true }); return true; }
-      case 'trial': this.fightTrial(); return true;
-      case 'yield': story.tried(this.C, false); this.save(); this.tell(); return true;
+      case 'lesson': { const i = story.cure(this.C); this.note(this.sc); story.told(this.C); story.state(this.C).up = true; this.save(); this.menu.start({ type: 'train', lesson: i, story: true }); return true; }
+      case 'trial': this.note(this.sc); this.fightTrial(); return true;
+      case 'yield': this.note(this.sc); story.tried(this.C, false); this.save(); this.tell(); return true;
       default: return false;
     }
   }
@@ -91,17 +97,26 @@ export class CareerScreens {
   /** Vào nhánh đấu của giải đang tới. */
   join() { this.leaveStage(); enter(this.C); this.save(); this.showDraw(true); }
   /** Không coi truyện, không tập: thể lực bình thường, coi như đủ cân. */
-  straight() { const { C } = this, s = story.state(C); if (s.who < 0) story.pick(C, 0); s.queue = []; C.camp = null; this.join(); }
+  straight() { const { C } = this, s = story.state(C); if (s.who < 0) story.pick(C, 0); this.skim(); s.queue = []; C.camp = null; this.join(); }
 
   // ---------- cốt truyện ----------
   /** Kể hết các cảnh đang chờ rồi mới làm tiếp `next`. */
   tell(next = this.next) {
-    const { C } = this, s = story.state(C), rival = (c, id) => (c ? this.who(c, id) : { short: '' }), home = rival(s.home, 'nat'), away = rival(s.away, '');
+    const { C } = this, s = story.state(C);
     this.next = next;
-    this.sc = story.scene(C, { me: this.who(C.me, 'nat').short, home: home.short, away: away.short });
+    const { home, away } = this.load();
     if (!this.sc) { this.next = null; this.leaveStage(); return next(); }
-    this.names = { me: this.who(C.me, 'nat').name, coach: tr('Thầy'), home: home.name, away: away.name };
+    const off = settings.story === false;
+    if (off && this.sc.end !== 'trial') return this.hush(); // không muốn xem truyện: vẫn ghi vào hồ sơ để đọc lại
     this.play({ me: this.unit(C.me, this.who(C.me, 'nat')), home: s.home && [home.name, s.home[0] === '#' ? C.me : s.home, this.unit(s.home, home)], away: s.away && [away.name, s.away, this.unit(s.away, away)] });
+    if (off) this.line(this.sc.lines.length - 1);
+  }
+  /** Lấy cảnh đầu hàng đợi và tên người nói. */
+  load() {
+    const { C } = this, s = story.state(C), rival = (c, id) => (c ? this.who(c, id) : { short: '' }), me = this.who(C.me, 'nat'), home = rival(s.home, 'nat'), away = rival(s.away, '');
+    this.names = { me: me.name, coach: tr('Thầy'), home: home.name, away: away.name };
+    this.sc = story.scene(C, { me: me.short, home: home.short, away: away.short });
+    return { home, away };
   }
   /** Dựng cảnh `sc` rồi hiện câu đầu. */
   play(cast) {
@@ -112,12 +127,16 @@ export class CareerScreens {
     this.line(0);
   }
   leaveStage() { clearTimeout(this.held); this.held = 0; if (this.staged) { this.staged = false; this.onHome(); } }
-  told() { if (this.sc.id === 'weigh') { this.C.camp.on = true; return this.prep(); } story.told(this.C); this.save(); this.tell(); }
+  told() { if (this.sc.id === 'weigh') { this.C.camp.on = true; return this.prep(); } this.note(this.sc); story.told(this.C); this.save(); this.tell(); }
+  /** Chép cảnh vào hồ sơ. */
+  note({ id, lines }) { const { who } = story.state(this.C); jot(this.C, id, lines.map(({ by, text }) => (by === 'ask' ? ['me', this.names.me, text[Math.max(0, who)]] : [by, this.names[by], text]))); }
+  /** Lướt qua các cảnh đang chờ, dừng ở trận đấu tuyển. */
+  skim() { const { C } = this, s = story.state(C); while (s.queue.length && s.queue[0] !== 'trial') { this.load(); this.note(this.sc); story.told(C); } }
   /** Bỏ qua hết các cảnh đang chờ; trận đấu tuyển thì vẫn phải chọn đánh hay nhường. */
   hush() {
     const { C, sc } = this, s = story.state(C);
     if (sc.end === 'trial') return this.line(sc.lines.length - 1);
-    if (sc.id !== 'weigh') { if (s.who < 0) story.pick(C, 0); do story.told(C); while (s.queue.length && s.queue[0] !== 'trial'); s.queue.unshift(''); }
+    if (sc.id !== 'weigh') { if (s.who < 0) story.pick(C, 0); this.skim(); this.save(); return this.tell(); }
     this.told();
   }
   /** Hiện câu đang giấu trong lúc người ta bước lên cân. */
@@ -159,11 +178,11 @@ export class CareerScreens {
     this.side = side;
   }
   /** Trận vừa ngã ngũ: ghi ngay, để tải lại trang không đánh lại được trận đã thua. */
-  report(win, rounds, hurt) {
+  report(win, rounds, hurt, list = []) {
     if (!this.live) return;
     const { C } = this, s = this.side === 'hong' ? [rounds.hong, rounds.chung] : [rounds.chung, rounds.hong];
     this.live = false;
-    if (this.trial) { this.trial = false; story.tried(C, win, hurt); } else { const { foe, k } = bout(C); story.fought(C, foe, win, s.join('–'), k, hurt); played(C, win, s); }
+    if (this.trial) { this.trial = false; story.tried(C, win, hurt); } else { const { foe, k } = bout(C); story.fought(C, foe, win, s.join('–'), k, hurt); played(C, win, s, Math.random, scores(list, this.side)); tally(C, list, this.side); }
     this.save();
   }
 
@@ -174,10 +193,11 @@ export class CareerScreens {
     const { C } = this, evs = season(C), ev = evs[look], [ok, why] = need(C, ev.id), me = this.who(C.me, 'nat'), here = look === C.i, free = ev.id === 'qual' && why === tr('Đã có vé thẳng tới Đại hội Thế giới'), goal = ev.id === 'nat' && !C.unit ? tr('Có huy chương là lên đội tuyển') : ev.id === 'cont' ? tr('Vào tứ kết là có vé dự %s', describe(C, 'games').name) : GOAL[ev.id], n = entrants(C, ev.id).length, all = lands(C, ev.id);
     this.theme('career', ev);
     this.$('me').innerHTML = `${mark(me)}<span><b>${me.name}</b><small>${me.crest ? `${me.team} · ` : ''}${NATIONS[C.me].name}</small></span>`;
-    this.$('medals').innerHTML = C.medals.map((x, i) => `<i class="md m${i + 1}">${x}</i>`).join('');
+    this.$('medals').innerHTML = `${tr('Hồ sơ')}${C.medals.map((x, i) => `<i class="md m${i + 1}">${x}</i>`).join('')}`;
     this.$('rank').innerHTML = `${icon('trophy')} ${tr('Hạng %d · %s điểm', rankOf(C), num(points(C)))}`;
     const gain = ev.g ? tr('+%s điểm', num(award(ev.g, 1))) : ev.id === 'slam' ? tr('+%d điểm Siêu Cúp', 100) : '', chips = [ev.id === 'nat' && C.unit ? tr('%d đoàn', n) : ev.id === 'nat' ? tr('%d đội', n) : tr('%d nước', all || n), all && tr('%d võ sĩ mỗi hạng cân', n), ev.g ? tr('Hệ số G%d', ev.g) : '', gain && `${icon('trophy')} ${gain}`];
-    const state = ev.past ? `<p class="done">${ev.place ? PRIZE[ev.place] : tr('Không dự')}</p>` : !here ? `<p class="done">${tr('Sắp tới')}</p>`
+    const old = (C.log || []).findIndex((e) => e.y === C.year && e.i === look && e.cup);
+    const state = ev.past ? `<p class="done">${ev.place ? PRIZE[ev.place] : tr('Không dự')}</p>${old >= 0 ? `<button class="btn primary" data-act="replay" data-i="${old}">${tr('Xem nhánh đấu')}</button>` : ''}` : !here ? `<p class="done">${tr('Sắp tới')}</p>`
       : C.cup ? btn('enter', tr('Đấu tiếp'), 'gold') : ok ? btn('enter', C.camp ? tr('TẬP TIẾP') : tr('THAM DỰ'), 'gold') + (C.camp?.week >= camp.WEEKS ? '' : btn('straight', tr('Vào thẳng giải'), 'primary')) + btn('pass', tr('Bỏ qua'), 'ghost') : btn('pass', tr('Giải sau'), 'primary');
     this.$('hero').innerHTML = `${emblem(ev)}<div class="what"><small>${tr('Mùa %d', C.year)}</small><h3>${ev.name}</h3><p class="chips">${chips.filter(Boolean).map((c) => `<span>${c}</span>`).join('')}</p>
       ${goal ? `<p>${goal}</p>` : ''}${why && !ev.past ? `<p class="${ok || free ? 'ok' : 'no'}">${icon(ok || free ? 'check' : 'lock')} ${why}</p>` : ''}</div><div class="go">${state}</div>`;
@@ -202,6 +222,7 @@ export class CareerScreens {
     const call = (m, who) => ({ by: 'judge', who, text: tr('Mời %s, %s lên cân.', m[0], m[3]) }), read = (v, who) => ({ by: 'judge', who, kg: v, text: v > max ? tr('%s kg. Dư %s kg, chưa đạt.', num(v), num(v - max)) : tr('%s kg. Đạt.', num(v)) });
     this.names = { judge: tr('Ban tổ chức') };
     this.sc = { id: 'weigh', set: 'scale', max, lines: [{ by: 'judge', text: tr('Cân hạng dưới %d kg. Đọc tới tên ai thì người đó lên cân.', max) }, call(a, 0), read(kg, 0), call(me, 1), read(max + over, 1)] };
+    if (settings.story === false) return this.told();
     this.play({ me: me[2], foe: a, next: man(next) });
   }
   /** Buổi tập của một tuần: tính ngay lúc vào buổi, tập tới cùng mới được cộng thêm. */
@@ -233,9 +254,11 @@ export class CareerScreens {
     this.menu.show('camp');
   }
 
-  /** @param {boolean} fresh vừa bốc thăm: tên hiện dần, hạt giống trước rồi tới người bốc thăm */
-  showDraw(fresh = false) {
-    const { C } = this, { cup } = C, ev = eventNow(C), b = bout(C), got = (k) => cup.stages.find((s) => s.k === k)?.ms, base = cup.main || cup.stages[0].ms, size = base.length;
+  showRecord(tab = this.tab || 'cups') { this.tab = tab; drawRecord(tab, { C: this.C, who: (c, id) => this.who(c, id), mark, prize: PRIZE }); this.menu.show('record'); }
+
+  /** @param {boolean} fresh vừa bốc thăm: tên hiện dần, hạt giống trước rồi tới người bốc thăm  @param {object} [old] giải cũ trong sổ: chỉ xem  @param {string} back nút quay lại đi đâu */
+  showDraw(fresh = false, old = null, back = 'career') {
+    const { C } = this, cup = old ? old.cup : C.cup, ev = old ? describe(C, cup.id) : eventNow(C), b = old ? null : bout(C), got = (k) => cup.stages.find((s) => s.k === k)?.ms, base = cup.main || cup.stages[0].ms, size = base.length;
     const main = ['r32', 'r16', 'qf', 'sf', 'f'].slice({ 16: 0, 8: 1, 4: 2, 2: 3 }[size]), blank = { s: '' };
     let lot = cup.seeds.length;
     this.theme('draw', ev);
@@ -254,10 +277,12 @@ export class CareerScreens {
     const box = this.$('bracket');
     box.className = `bk n${size * 2} ${fresh ? 'fresh' : ''} ${cup.id === 'oly' ? 'rep' : ''}`; box.style.setProperty('--end', `${size * 0.16 + 0.4}s`);
     box.innerHTML = `${left}<div class="mid">${emblem(ev)}<h4>${cup.stop === 2 ? tr('Vé Thế giới') : tr('Chung kết')}</h4>${match(top, false)}</div>${right}${cup.id === 'oly' ? `<div class="bronze">${extra('rep')}${extra('br')}</div>` : ''}`;
-    this.$('cup').innerHTML = ev.name;
+    this.$('cup').innerHTML = old ? `${ev.name} · ${tr('Mùa %d', old.y)}` : ev.name;
+    this.menu.screens.draw.querySelector('header .ico').dataset.act = back;
     const say = b && story.taunt(C, b.foe, b.k).replace('{me}', this.who(C.me).short);
     this.$('taunt').hidden = !say; this.$('taunt').innerHTML = say ? `<b>${this.who(b.foe).short}</b>${say}` : '';
-    if (b) { const face = (c, r) => { const w = this.who(c), t = this.card(c)[1]; return `<div class="face ${r}">${mark(w)}<span><b>${w.name}</b><small>${t}</small></span></div>`; }; this.$('bout').innerHTML = `${face(b.side === 'chung' ? C.me : b.foe, 'chung')}<em>${STAGE[b.k]}</em>${face(b.side === 'chung' ? b.foe : C.me, 'hong')}${btn('fight', tr('VÀO TRẬN'), 'gold')}`; }
+    if (old) this.$('bout').innerHTML = `${legs(old, (c) => this.who(c, cup.id))}${medalTag(old, PRIZE)}`;
+    else if (b) { const face = (c, r) => { const w = this.who(c), t = this.card(c)[1]; return `<div class="face ${r}">${mark(w)}<span><b>${w.name}</b><small>${t}</small></span></div>`; }; this.$('bout').innerHTML = `${face(b.side === 'chung' ? C.me : b.foe, 'chung')}<em>${STAGE[b.k]}</em>${face(b.side === 'chung' ? b.foe : C.me, 'hong')}${btn('fight', tr('VÀO TRẬN'), 'gold')}`; }
     else this.$('bout').innerHTML = `<p>${this.standing(cup)}</p>${btn('prize', tr('NHẬN KẾT QUẢ'), 'gold')}`;
     this.menu.show('draw');
   }

@@ -35,6 +35,25 @@ const E = {
   qual: ['#14304a', '#4f86c6', frame('hex', '#2a5c93', SILVER) + '<path d="M13 22h38v7a3.5 3.5 0 0 0 0 7v7H13v-7a3.5 3.5 0 0 0 0-7z" fill="#fff"/><path d="M40 24v3m0 3v3m0 3v3" stroke="#2a5c93" stroke-width="2"/>' + `<g transform="translate(-5 .5)">${star(7, 32, '#f2a81f')}</g>`],
   oly: ['#3d2a06', '#e8b12c', frame('round', '#14265c', GOLD) + laurel(23, '#ffd65c') + `<g transform="translate(5.5 5.5) scale(.83)">${FLAME}</g>` + '<path d="M24 40h16l-3 4H27z" fill="#fff"/><path d="M28.5 45h7L33.5 53h-3z" fill="#fff"/>'],
 };
+
+/** Cánh hai bên khiên, `n` lông mỗi bên. */
+const wings = (n, c, edge) => [-1, 1].map((s) => Array.from({ length: n }, (_, i) => { const y = 34 + i * 6.5, x = 31.5 - i * 4, p = (dx, dy) => `${(32 + s * dx).toFixed(1)} ${dy.toFixed(1)}`; return `<path d="M${p(12, y - 8)} Q${p(x - 7, y - 9)} ${p(x, y - 22 + i * 2)} Q${p(x + 0.5, y - 5)} ${p(12, y + 7)}z" fill="${i % 2 ? edge : c}" stroke="${edge}" stroke-width=".8" stroke-linejoin="round"/>`; }).reverse().join('')).join('');
+/** Khiên của bậc: viền, lòng, sọc chéo sáng, hình người đá ở giữa. */
+const crestOf = (shape, c, rim, lit) => `<g transform="translate(32 30) scale(.74) translate(-32 -32)">${frame(shape, c, rim)}<path d="M14 40 40 8h8L18 46z" fill="${lit}" opacity=".28"/>`;
+const CROWN = '<g transform="translate(6.400 1) scale(.8)"><path d="M20 11 25.500 14.500 32 6l6.500 8.500L44 11l-2.500 9h-19z" fill="#ffd65c" stroke="#b9740c" stroke-width="1.200" stroke-linejoin="round"/><circle cx="32" cy="5" r="2.200" fill="#fff"/><circle cx="19.500" cy="10" r="1.800" fill="#fff"/><circle cx="44.500" cy="10" r="1.800" fill="#fff"/></g>';
+const small = (g, k = 0.8, y = 32) => `<g transform="translate(32 ${y}) scale(${k}) translate(-32 -34)">${g}</g>`;
+/** Hình của sáu bậc hạng online, bậc càng cao càng nhiều chi tiết. Nấc (1–3) là số vạch dưới khiên. */
+const RANKS = [
+  crestOf('shield', '#8a4a22', '#d08a52', '#ffd9b0') + small(KICK) + '</g>',
+  wings(2, '#d5deec', '#94a5c2') + crestOf('shield', '#5c6f92', '#e3eaf6', '#fff') + small(KICK) + '</g>',
+  wings(3, '#ffd65c', '#e09a14') + crestOf('shield', '#c47a08', '#ffe08a', '#fff') + small(KICK) + '</g>',
+  wings(3, '#a6f0e6', '#45b9b4') + crestOf('hex', '#0f7f86', '#d6fbf6', '#fff') + small(KICK) + '</g>',
+  wings(3, '#a8d4ff', '#4a8cf0') + crestOf('hex', '#2347c8', '#cfe6ff', '#9fd0ff') + '<path d="M32 4 38 12 32 22 26 12z" fill="#e8f6ff"/><path d="M32 4 38 12 32 22z" fill="#8cc4ff"/>' + small(KICK, 0.74, 37) + '</g>',
+  `<g transform="translate(0 4.500)">` + wings(3, '#ffd65c', '#e8304b') + crestOf('round', '#7a1230', '#ffd65c', '#ff9a5c') + laurel(23, '#ffd65c') + small(KICK, 0.74, 32) + '</g></g>' + CROWN,
+];
+const PIP = ['#d08a52', '#dfe7f5', '#ffd65c', '#8ff0e4', '#8cc4ff'];
+/** @param {number} t bậc 0–5  @param {number} n nấc 1–3, 0 = không chia nấc */
+export const rankMark = (t, n) => `<svg class="em rk" viewBox="0 0 64 64" aria-hidden="true">${RANKS[t]}${Array.from({ length: n }, (_, i) => { const x = 32 + (i - (n - 1) / 2) * 9; return `<path d="M${x - 3.6} 57.500 ${x} 54l3.600 3.500L${x} 62z" fill="${PIP[t]}" stroke="#14213d" stroke-width="1.200"/>`; }).join('')}</svg>`;
 const of = (e) => E[e.id];
 /** @param {{id:string}} e giải, xem describe() */
 export const emblem = (e) => `<svg class="em" viewBox="0 0 64 64" aria-hidden="true">${of(e)[2]}</svg>`;

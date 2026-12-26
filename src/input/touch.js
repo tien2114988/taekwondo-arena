@@ -52,6 +52,7 @@ export class TouchPad {
     this.el.innerHTML = `
       <div class="zone stick-zone"><div class="stick"><i></i><b>${tr('MẶT')}<kbd>W</kbd></b><em>${tr('TỚI')}<kbd>D</kbd></em><u>${tr('LÙI')}<kbd>A</kbd></u></div></div>
       <div class="zone act-zone"><div class="pads">${PADS.map(([k, n]) => `<div class="pad ${k}" data-k="${k}" role="button" aria-label="${labelOf(k)}"><small>${n}</small><span>${labelOf(k)}</span></div>`).join('')}</div>
+      <button class="go" type="button">${tr('CHẠY')}<kbd>1</kbd></button>
       <div class="swipe-hint">${tr('Chạm: vòng cầu trước · vuốt tới: vòng cầu sau (chéo lên: vào mặt) · lên: chẻ · xuống: đạp · chéo xuống trước: tuýt · chéo xuống sau: lái · vòng tròn: 360 · vuốt lùi: lùi')}</div></div>`;
     root.appendChild(this.el);
     this.stick = this.el.querySelector('.stick');
@@ -67,7 +68,8 @@ export class TouchPad {
     this.reset();
   }
 
-  show(b) { this.el.classList.toggle('hidden', !b); this.reset(); }
+  /** @param {boolean} run buổi chạy bộ: thay cần gạt và bốn nút bằng một nút CHẠY */
+  show(b, run = false) { this.el.classList.toggle('hidden', !b); this.el.classList.toggle('run', run); this.reset(); }
   reset() {
     this.toward ??= 1; this.x = 0; this.y = 0; this.head = false; this.step = 0; this.attack = null; this.high = false; this.blocks = new Set(); this.sid = null;
     this.stick.classList.remove('on', 'head');
@@ -135,7 +137,12 @@ export class TouchPad {
 
   bindActions(zone) {
     const swipes = new Map();
+    const go = this.el.querySelector('.go');
     zone.addEventListener('pointerdown', (e) => {
+      if (this.el.classList.contains('run')) { // chạm đâu ở nửa phải cũng tính, không cần nhìn nút
+        go.classList.add('down'); this.buzz(8); this.attack = 'sau';
+        return;
+      }
       if (settings.touchMode === 'swipe') {
         zone.setPointerCapture(e.pointerId);
         const s = { pts: [[e.clientX, e.clientY]], t: e.timeStamp };
@@ -152,7 +159,7 @@ export class TouchPad {
     });
     zone.addEventListener('pointermove', (e) => { swipes.get(e.pointerId)?.pts.push([e.clientX, e.clientY]); });
     const end = (e) => {
-      e.target.closest?.('.pad')?.classList.remove('down');
+      e.target.closest?.('.pad')?.classList.remove('down'); go.classList.remove('down');
       this.blocks.delete(e.pointerId);
       const s = swipes.get(e.pointerId);
       if (!s) return;

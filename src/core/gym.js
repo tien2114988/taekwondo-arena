@@ -11,7 +11,10 @@ const R = 4.1;                                       // bán kính vòng chạy
 const SLOW = 0.7, FAST = 1.25, TAP = 0.2, FADE = 0.3; // nhịp chạy: dưới, trên mức này là sai nhịp; mỗi lần bấm cộng TAP, mỗi giây tự giảm FADE
 const LEG = 2.4;                                     // chạy đúng nhịp bấy nhiêu giây thì được một chấm
 export const LEGS = 6;                               // số chấm; mỗi chấm một phần của JOBS.run
-const BACK = 0.36, SIDE = 0.52, LOW = 1.12, HIGH = 1.7, DOWN = 0.86; // thầy đứng lùi sau và lệch sang bên đích đá; cao của vợt
+const BACK = 0.57, SIDE = 0.32, LOW = 1.14, HIGH = 1.66, DOWN = 0.94; // thầy đứng lùi sau và lệch sang bên đích đá; cao của lá vợt
+const GRIP = 0.21, PALM = 0.075; // từ giữa lá vợt xuống chỗ nắm, từ chỗ nắm về cổ tay
+/** Dáng cầm vợt: chân trước chân sau, chùng gối, tay kia để trước bụng. */
+const HOLD = (() => { const p = stand([0.2, -0.1, 0.4], [-0.13, -0.2, 0.27], 0.1, 0.1, 0.15); p[1] = 0.93; p[11] = -0.2; p[12] = 0.55; p[20] = 0.22; return p; })();
 
 export class Gym {
   /** @param {{scene:object, store:object, coach:object, rig:object, hud:object, referee:object, chung:object, hong:object, onDone:()=>void}} d */
@@ -42,7 +45,7 @@ export class Gym {
   /** Chỗ thầy đứng cầm vợt, luôn quay về phía mình. */
   post() { const { chung, hong } = this, yaw = Math.atan2(chung.x - hong.x, chung.z - hong.z), s = Math.sin(yaw), c = Math.cos(yaw); return { x: hong.x - s * BACK - c * SIDE, z: hong.z - c * BACK + s * SIDE, yaw }; }
   spot(a = this.a) { return { x: Math.sin(a) * R, z: Math.cos(a) * R }; }
-  tell() { this.hud.lesson({ title: tr('Chạy bộ'), text: tr('Bấm đều một nút bất kỳ để giữ nhịp chạy'), ok: this.ok, need: LEGS, cue: this.done ? tr('HOÀN THÀNH') : this.cue, btn: this.done ? null : 'sau' }); }
+  tell() { this.hud.lesson({ title: tr('Chạy bộ'), text: tr('Bấm nút CHẠY đều theo nhịp nháy'), ok: this.ok, need: LEGS, cue: this.done ? tr('HOÀN THÀNH') : this.cue, btn: this.done ? null : 'sau' }); }
 
   /** @param {{attack:string|null}|null} me nút vừa bấm  @param {boolean} high vợt đang đòi đá mặt  @param {boolean} out vợt đang đưa ra */
   update(dt, me, high, out) {
@@ -53,8 +56,11 @@ export class Gym {
       this.y += ((out ? (high ? HIGH : LOW) : DOWN) - this.y) * (1 - Math.exp(-13 * dt));
       this.bang *= Math.exp(-7 * dt);
       const { x, z, yaw } = this.post(), d = 0.08 - 0.07 * this.bang;
-      this.pad.position.set(hong.x + Math.sin(yaw) * d, this.y, hong.z + Math.cos(yaw) * d); this.pad.rotation.set(-0.5 * this.bang, yaw + 0.8 + 0.25 * this.bang * Math.sin(this.t * 34), 0, 'YXZ');
-      coach.walk(dt, x, z, yaw, REST);
+      // vợt chĩa chéo lên từ nắm tay, mặt vợt quay về phía cú đá quét vào; vợt càng cao càng dựng đứng
+      this.pad.position.set(hong.x + Math.sin(yaw) * d, this.y, hong.z + Math.cos(yaw) * d);
+      this.pad.rotation.set(1.15 - 0.95 * Math.min(1, Math.max(0, (this.y - DOWN) / (HIGH - DOWN))), yaw + 0.3 - 0.45 * this.bang, 0.12 * this.bang * Math.sin(this.t * 40), 'YXZ');
+      this.pad.updateMatrix();
+      coach.walk(dt, x, z, yaw, HOLD);
     } else { const x = (chung.x + hong.x) / 2, z = (chung.z + hong.z) / 2; coach.walk(dt, x * 0.7, Math.min(z - 2.2, -1.6), Math.atan2(x - coach.at.x, z - coach.at.z), REST, 1.6); }
   }
   run(dt, me) {
@@ -70,10 +76,10 @@ export class Gym {
     if (!cue && (this.good += dt) >= LEG) { this.good = 0; this.ok++; this.onLeg(this.ok); if (this.ok >= LEGS) { this.done = true; this.onDone(); } this.cue = cue; return this.tell(); }
     if (cue !== this.cue) { this.cue = cue; this.tell(); }
   }
-  /** Tay trái của thầy cầm cán vợt. */
+  /** Tay trái của thầy nắm cán vợt, khuỷu gập xuống. */
   grip(q) {
-    const { at, rig } = this.coach, p = this.pad.position, dx = p.x - at.x, dz = p.z - at.z, s = Math.sin(at.yaw), c = Math.cos(at.yaw);
-    rig.hand(V.set(dx * c - dz * s, p.y - 0.2, dx * s + dz * c)); q.splice(27, 3, V.x, V.y, V.z); q.splice(36, 3, 0.5, -0.9, -0.1);
+    const { at, rig } = this.coach, p = V.set(0, -GRIP, 0).applyMatrix4(this.pad.matrix), dx = p.x - at.x, dz = p.z - at.z, s = Math.sin(at.yaw), c = Math.cos(at.yaw);
+    rig.hand(V.set(dx * c - dz * s, p.y - PALM * 0.3, dx * s + dz * c - PALM)); q.splice(27, 3, V.x, V.y, V.z); q.splice(36, 3, 0.45, -1, -0.1);
   }
   hit() { this.bang = 1; }
 
@@ -86,11 +92,13 @@ export class Gym {
   }
 }
 
-/** Vợt đá: hai lá bầu dục úp vào nhau trên một cán, gốc ở giữa lá. */
+/** Vợt đá: hai lá hình giọt nước úp vào nhau, cán ở dưới, gốc ở giữa lá. Mặt lá hướng ±X. */
 function paddle() {
-  const g = new THREE.Group(), add = (geo, color, z, y = 0) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.5 })); m.position.set(0, y, z); m.castShadow = true; g.add(m); return m; };
-  const leaf = new THREE.CylinderGeometry(0.115, 0.115, 0.022, 32).rotateX(Math.PI / 2).scale(1, 1.35, 1), mark = new THREE.CylinderGeometry(0.055, 0.055, 0.004, 28).rotateX(Math.PI / 2).scale(1, 1.35, 1);
-  for (const s of [-1, 1]) { add(leaf, s > 0 ? 0xd8203a : 0x1f5fe0, s * 0.016); add(mark, 0xffffff, s * 0.028); }
-  add(new THREE.CylinderGeometry(0.018, 0.02, 0.17, 14), 0x14171f, 0, -0.21);
+  const g = new THREE.Group(), add = (geo, color, x, y = 0) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.5 })); m.position.set(x, y, 0); m.castShadow = true; g.add(m); };
+  const drop = (k, h) => new THREE.ExtrudeGeometry(new THREE.Shape(DROP.map(([x, y]) => new THREE.Vector2(x * k, y * k))), { depth: h, bevelEnabled: false }).translate(0, 0, -h / 2).rotateY(Math.PI / 2);
+  for (const s of [-1, 1]) { add(drop(1, 0.02), s > 0 ? 0xd8203a : 0x1b2233, s * 0.013); add(drop(0.72, 0.002), 0xffffff, s * 0.0235); add(drop(0.6, 0.002), s > 0 ? 0xd8203a : 0x1b2233, s * 0.0245); }
+  add(new THREE.CylinderGeometry(0.017, 0.02, 0.15, 14), 0x14171f, 0, -0.22);
   return g;
 }
+/** Viền lá vợt: đầu tròn, thuôn dần về cán. */
+const DROP = Array.from({ length: 33 }, (_, i) => { const a = -0.42 + (i / 32) * (Math.PI + 0.84); return [Math.cos(a) * 0.105, 0.045 + Math.sin(a) * 0.105]; }).concat([[-0.03, -0.165], [0.03, -0.165]]);

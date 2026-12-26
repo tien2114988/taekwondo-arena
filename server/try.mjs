@@ -135,6 +135,16 @@ const tests = {
     b2.ws.close(); a.say({ t: 'result', match: m.id, win: true }); assert.equal((await a.get('rated', undefined, 14000)).win, true);
     a.say({ t: 'top' }); assert.ok((await a.get('top')).rows.some((r) => r.name === 'Oanh'), 'người rớt mạng vẫn có tên');
   },
+  async 'hồ sơ online: điểm cao nhất, chuỗi thắng, lịch sử trận; xoá dữ liệu thì tên cũng mất khỏi lịch sử của người khác'() {
+    const v = 'h1', a = await new P('Hiếu').open(v), b = await new P('Hoà').open(v), fight = async (winA, s) => { const [m] = await pair(a, b); a.say({ t: 'result', match: m.id, win: winA, s }); await nap(30); b.say({ t: 'result', match: m.id, win: !winA, s }); await a.get('rated'); await b.get('rated'); };
+    await fight(true, [2, 1]); await fight(true, [2, 0]); await fight(false, [0, 2]);
+    a.say({ t: 'profile' }); const { p, games } = await a.get('profile'); assert.deepEqual([p.win, p.loss, p.run, p.best, p.peak > p.pts], [2, 1, -1, 2, true]);
+    assert.deepEqual(games.map((g) => [g.foe, g.win, g.s]), [['Hoà', 0, [0, 2]], ['Hoà', 1, [2, 0]], ['Hoà', 1, [2, 1]]]); assert.equal(games[0].pts, p.pts); assert.ok(!('fid' in games[0]));
+    b.say({ t: 'profile' }); const q = await b.get('profile'); assert.deepEqual([q.p.run, q.p.best, q.games[0].s, q.games[2].s], [1, 1, [2, 0], [1, 2]]);
+    a.say({ t: 'top' }); const { rows } = await a.get('top'), { key } = rows.findLast((r) => r.name === 'Hoà' && r.pts === q.p.pts); a.say({ t: 'profile', key }); const o = await a.get('profile'); assert.deepEqual([o.p.name, o.p.best, o.games], ['Hoà', 1, undefined], 'lịch sử của người khác thì không xem được');
+    a.say({ t: 'profile', key: 999999 }); assert.equal((await a.get('error')).code, 'nobody');
+    b.say({ t: 'forget' }); await b.get('forgot'); a.say({ t: 'profile' }); assert.deepEqual((await a.get('profile')).games.map((g) => g.foe), ['', '', '']);
+  },
   async 'mở hai tab: tab cũ bị đóng; nguồn lạ bị chặn'() {
     const a = await new P('Phúc').open('v7'); await new P('Phúc', a.token).open('v7'); await nap(80); assert.equal(a.closed, 4001);
     await assert.rejects(new Promise((ok, no) => { const w = new WebSocket(url, { headers: { Origin: 'https://evil.example' } }); w.onopen = ok; w.onerror = no; }));

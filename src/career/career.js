@@ -5,6 +5,7 @@
 
 import { nameOf, vnName } from './names.js';
 import { tr } from '../core/lang.js';
+import { keep, recall } from './record.js';
 
 // mã nước (cờ), tên, sức mạnh theo thang điểm của máy (presetFor). Tính từ huy chương các giải lớn 2023–2026, giải càng lớn và càng gần
 // đây càng nặng; nước không có huy chương 1000. Công thức và nguồn: RESEARCH.md §8.
@@ -63,7 +64,7 @@ const shuffle = (a, rng) => { a = [...a]; for (let i = a.length - 1; i > 0; i--)
 const CODES = Object.keys(NATIONS), slamPts = (place) => Math.round(100 * SHARE[place]); // điểm Grand Slam: thật không công bố, đây là số của game
 /** @param {string} [unit] tỉnh thành hoặc ngành, chỉ khi chọn Việt Nam */
 export function newCareer(me, unit = '', rng = Math.random) {
-  const C = { v: 4, me, unit, seed: Math.floor(rng() * 1e6), year: 1, i: 0, pts: {}, str: {}, cup: null, medals: [0, 0, 0] };
+  const C = { v: 4, me, unit, seed: Math.floor(rng() * 1e6), year: 1, i: 0, pts: {}, str: {}, cup: null, medals: [0, 0, 0], log: [] };
   for (const c of CODES) { C.pts[c] = [0, 0]; C.str[c] = NATIONS[c].str; }
   clean(C);
   // hai mùa trước đó đã có người thi đấu nên bảng xếp hạng không trống
@@ -76,9 +77,9 @@ export function newCareer(me, unit = '', rng = Math.random) {
 }
 /** Bản lưu cũ. v3: chỉ đổi sang bảng sức mạnh mới. Cũ hơn (lịch giải khác): giữ tỉnh thành, điểm, huy chương; đánh lại mùa hiện tại. */
 export function migrate(C, rng = Math.random) {
-  if (C.v === 4) return C;
+  if (C.v === 4) return recall(C);
   for (const c of CODES) { C.pts[c] ||= [0, 0]; C.str[c] = NATIONS[c].str; }
-  if (C.v === 3) { C.v = 4; return C; }
+  if (C.v === 3) { C.v = 4; return recall(C); }
   C.unit ||= ''; C.seed ??= Math.floor(rng() * 1e6);
   Object.assign(C, { v: 4, i: 0, cup: null });
   return clean(C);
@@ -253,11 +254,12 @@ export function enter(C, rng = Math.random) {
   C.cup = draw(id, codes, rng, id === 'qual' ? quotas(g) : 1);
   advance(C, C.cup, rng);
 }
-/** Ghi kết quả trận của mình rồi cho các trận khác chạy tiếp. @param {number[]} s số hiệp thắng [mình, đối thủ] */
-export function played(C, win, s, rng = Math.random) {
+/** Ghi kết quả trận của mình rồi cho các trận khác chạy tiếp. @param {number[]} s số hiệp thắng [mình, đối thủ]  @param {string} d điểm từng hiệp */
+export function played(C, win, s, rng = Math.random, d = '') {
   const { m } = advance(C, C.cup, rng), left = m.a === C.me;
   m.w = win === left ? m.a : m.b;
   m.s = left ? `${s[0]}–${s[1]}` : `${s[1]}–${s[0]}`;
+  if (d) m.d = d;
   advance(C, C.cup, rng);
 }
 /** Trận kế tiếp của mình, null nếu hết. Ô trên của cặp đấu là giáp xanh (CHUNG), ô dưới là giáp đỏ. */
@@ -278,6 +280,7 @@ export function finish(C, rng = Math.random) {
   C.cup = C.camp = null;
   C.hist[C.i] = place;
   const last = { ...ev, place, pts, podium, before, rank: rankOf(C), year: C.year, quota: id === 'qual' && C.quota.includes(C.me), slam: id === 'slam' && place ? slamPts(place) : 0 };
+  if (cup) keep(C, C.i, last, cup);
   if (++C.i >= CALENDAR.length) { C.i = 0; C.year++; newYear(C); }
   return last;
 }

@@ -16,6 +16,8 @@ import { CAREER_SCREENS } from './career.js';
 import { CUP_SCREENS } from './cup.js';
 import { AWARD_SCREEN } from './award.js';
 import { icon } from './icons.js';
+import { ladder, rankIcon } from './ranks.js';
+import { moved, rankFor } from '../net/rank.js';
 
 const IPHONE = /iPhone/.test(navigator.userAgent) && !navigator.standalone;
 const PICS = import.meta.glob('../assets/faces/*.webp', { query: '?url', import: 'default', eager: true }), pic = (id) => PICS[`../assets/faces/${id}.webp`];
@@ -72,9 +74,10 @@ export class Menu {
         <span>${tr('Điều khiển cảm ứng')}</span>${seg('touchMode', [['buttons', tr('Nút')], ['swipe', tr('Vuốt')]])}
         <span>${tr('Cỡ nút')}</span><div>${range('btnSize', 64, 92, 'px')}</div>
         <span>${tr('Độ rõ của nút')}</span><div>${range('btnOpacity', 20, 100, '%')}</div>
+        <span>${tr('Cảnh truyện')}</span>${seg('story', [[true, tr('Bật')], [false, tr('Tắt')]])}
         <span>${tr('Rung máy')}</span>${seg('vibrate', [[true, tr('Bật')], [false, tr('Tắt')]])}${IPHONE ? `<span>${tr('Toàn màn hình')}</span><p>${tr('Safari: Chia sẻ → Thêm vào MH chính')}</p>` : ''}</div>${SERVER ? `<h3>${tr('Đấu online')}</h3><div class="links">${btn('blocked', tr('Người đã chặn'), 'ghost')}${btn('forget', tr('Xoá dữ liệu online'), 'ghost')}</div>` : ''}<h3>${tr('Về game')}</h3><div class="links">${doc('dieu-khoan', tr('Điều khoản'), 'btn ghost')}${doc('quyen-rieng-tu', tr('Quyền riêng tư'), 'btn ghost')}${doc('ho-tro', tr('Hỗ trợ'), 'btn ghost')}</div></div>`, 'page'),
       screen('pause', `<h2>${tr('Tạm dừng')}</h2><nav>${btn('resume', tr('TIẾP TỤC'), 'primary')}${btn('restart', tr('Đánh lại từ đầu'))}${btn('help', tr('Cách chơi'))}${btn('quit', tr('Về sảnh'), 'ghost')}</nav>`),
-      screen('result', `<div class="res"><section><h2 id="res-title"></h2><p class="note" id="res-reason"></p><div class="final"><div><b class="chung"></b><small></small></div><div><b class="hong"></b><small></small></div></div><ol id="res-rounds"></ol><div class="res-gain"><p id="res-pts" hidden></p><p class="won" id="res-gold" hidden></p></div></section><div id="res-stats"></div></div><nav><button class="btn ghost foe" data-act="foe">${icon('flag')} ${tr('Báo cáo, chặn')}</button>${btn('quit', tr('Về sảnh'), 'ghost')}${btn('restart', tr('ĐẤU LẠI'), 'gold')}</nav>`, 'result'),
+      screen('result', `<div class="res"><section><h2 id="res-title"></h2><p class="note" id="res-reason"></p><div class="final"><div><b class="chung"></b><small></small></div><div><b class="hong"></b><small></small></div></div><ol id="res-rounds"></ol><div class="res-gain"><div id="res-pts" hidden></div><p class="won" id="res-gold" hidden></p></div></section><div id="res-stats"></div></div><nav><button class="btn ghost foe" data-act="foe">${icon('flag')} ${tr('Báo cáo, chặn')}</button>${btn('quit', tr('Về sảnh'), 'ghost')}${btn('restart', tr('ĐẤU LẠI'), 'gold')}</nav>`, 'result'),
       ...[...LOBBY_SCREENS, ...CUP_SCREENS, AWARD_SCREEN].map((s) => screen(...s)), ...CAREER_SCREENS.map((s) => screen(...s)),
       screen('passed', `<h2 id="pas-title"></h2><p class="won" id="pas-note"></p><nav>${btn('next', tr('Bài tiếp theo'), 'primary')}${btn('restart', tr('Tập lại'))}${btn('quit', tr('Về sảnh'), 'ghost')}</nav>`, 'result win'),
     ].join(''));
@@ -218,7 +221,13 @@ export class Menu {
     this.points(net && !net.room && !net.career ? '…' : '');
   }
   /** Điểm xếp hạng trên màn kết quả. @param {string|{delta:number, pts:number}} r chuỗi: '' = ẩn, '…' = đang chờ máy chủ */
-  points(r) { const p = this.screens.result.querySelector('#res-pts'); p.hidden = !r; p.innerHTML = r.delta === undefined ? r || '' : `<b>${r.delta > 0 ? '+' : ''}${r.delta}</b>${icon('trophy')}${r.pts}`; if (r.gold) this.gold(r.gold); }
+  points(r) {
+    const p = this.screens.result.querySelector('#res-pts'), m = r.delta && moved(r.pts - r.delta, r.pts);
+    p.hidden = !r; p.classList.toggle('up', m > 0);
+    p.innerHTML = r.delta === undefined ? r || '' : `${rankIcon(r.pts)}<span><b>${r.delta > 0 ? '+' : ''}${r.delta}</b>${m ? `<em class="${m > 0 ? 'up' : 'down'}">${m > 0 ? tr('LÊN HẠNG!') : tr('Xuống hạng')}</em> ` : ''}${rankFor(r.pts).name} · ${r.pts}${ladder(r.pts)}</span>`;
+    if (m > 0) sfx.fanfare();
+    if (r.gold) this.gold(r.gold);
+  }
   /** Trận online dừng giữa chừng: không có bảng thống kê. */
   stopped(win, reason, net) {
     const r = this.screens.result;
