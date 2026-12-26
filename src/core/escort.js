@@ -4,7 +4,6 @@ import { Official } from './referee.js';
 import { silver } from './backstage.js';
 import { flagImage } from './flag.js';
 import { ground } from './medics.js';
-import { swapHead, dressSkin } from '../fighters/surface.js';
 import { actPose } from '../fighters/poses.js';
 
 const TONE = { chung: ['#0b2a86', '#1f5fe0'], hong: ['#8a0f22', '#d8203a'] }, POLE = 0.3; // cán bảng cách ngực
@@ -12,7 +11,6 @@ const V = new THREE.Vector3(), WHITE = new THREE.Color(1, 1, 1);
 
 export class Escort {
   constructor({ scene, store, coach }) {
-    this.store = store;
     this.girl = new Official(scene, store, ['suit'], 'chung', { roughness: 0.8, wrinkle: 0.06, color: 0x9fb2d8 });
     this.girl.grip = (q) => { for (const [j, y, e] of [[27, 1.2, 1], [30, 1.04, -1]]) { this.girl.rig.hand(V.set(this.sign.position.x + e * 0.02, y, POLE - 0.03)); q.splice(j, 3, V.x, V.y, V.z); q.splice(j + 9, 3, e * 0.45, -1, -0.25); } };
     this.coach = coach;
@@ -49,16 +47,8 @@ export class Escort {
     for (const m of this.puffs) m.material.color.set(light).lerp(WHITE, 0.55).multiplyScalar(1.8);
     silver(this.coach, mine);
     for (const o of [this.girl, this.coach]) { o.last = null; o.walked = 0; }
-    this.face(woman);
+    this.girl.face(woman);
     this.show(true);
-  }
-
-  /** Mặt tải lúc cần, chưa kịp thì cứ đi với mặt đang có. */
-  async face(who) {
-    if (this.who === who) return;
-    const from = await this.store.head(who).catch(() => null);
-    if (!from || this.who === who) return;
-    swapHead(this.girl.model, from, who); dressSkin(this.girl.model, this.store, who); this.who = who;
   }
 
   show(b) { this.girl.root.visible = this.coach.root.visible = b; if (!b) for (const m of this.puffs) m.visible = false; }

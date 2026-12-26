@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Rig } from '../fighters/rig.js';
-import { dress, dressSkin, keepOnly } from '../fighters/surface.js';
+import { dress, dressSkin, keepOnly, swapHead } from '../fighters/surface.js';
 import { stand, lerpPose } from '../fighters/poses.js';
 
 const L = [0.27, -0.37, 0.08], R = [-0.27, -0.37, 0.08];
@@ -29,7 +29,7 @@ const POSE = {
 export class Official {
   /** @param {string[]} parts lưới trong GLB; phần đầu là trang phục  @param {string} who gương mặt */
   constructor(scene, store, parts, who, cloth) {
-    this.model = skeletonClone(store.source);
+    this.model = skeletonClone(store.source); this.store = store; this.who = who;
     keepOnly(this.model, [...parts, ...['skin_', 'eyes_', 'hair_'].map((k) => k + who)]);
     dress(this.model.getObjectByName(parts[0]), store, cloth);
     dressSkin(this.model, store, who);
@@ -39,6 +39,13 @@ export class Official {
     scene.add(this.root);
     this.pose = POSE.idle.slice();
     this.t = 0;
+  }
+
+  /** Đổi gương mặt. Mặt tải lúc cần, chưa kịp thì cứ giữ mặt đang có. */
+  async face(who, tone = 1) {
+    const from = this.who !== who && await this.store.head(who).catch(() => null);
+    if (from && this.who !== who) { swapHead(this.model, from, who); dressSkin(this.model, this.store, who); this.who = who; }
+    this.model.getObjectByName('skin_' + this.who).material.color.setRGB(tone, tone ** 1.25, tone ** 1.5);
   }
 
   /** Đi tới (gx, gz), quay mặt theo hướng `yaw`, chuyển dần sang dáng `want`. */

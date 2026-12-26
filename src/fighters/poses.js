@@ -357,6 +357,18 @@ export function champagne(t) {
 export function bottleDir(t) {
   return t < POP ? [0.05, 1, 0.15] : t < DRINK ? [-0.55 + 0.4 * Math.sin(t * 3.4), 0.8, 0.45] : t < UP ? [0.45, -0.25, -0.75] : [-0.1, 1, 0.1];
 }
+/* Chạy bộ: cổ chân [z, y, góc mũi chân chúc xuống] ở 8 pha đều nhau, pha 0 là lúc chân chạm sàn. */
+const RUN = [[0.26, 0.1, 0.15], [0.05, 0.09, 0.45], [-0.17, 0.1, 0.6], [-0.38, 0.2, 1.1], [-0.46, 0.44, 1.75], [-0.22, 0.47, 1.35], [0.1, 0.36, 0.8], [0.31, 0.22, 0.35]];
+export const RUN_STRIDE = 1.75; // mét cho một vòng hai bước
+/** @param {number} ph vòng bước (1 = trọn vòng) */
+export function runPose(ph) {
+  const p = upright([0, 0, 0], 0.08), c = Math.cos((ph - 0.9) * TURN), foot = (u) => { const f = (((u % 1) + 1) % 1) * 8, i = Math.floor(f), w = f - i, [a, b, d, e] = [7, 0, 1, 2].map((k) => RUN[(i + k) % 8]); return b.map((v, k) => v + 0.5 * w * (d[k] - a[k] + w * (2 * a[k] - 5 * v + 4 * d[k] - e[k] + w * (3 * (v - d[k]) + e[k] - a[k])))); };
+  for (const [i, o] of [[9, 0], [18, 0.5]]) { const [z, y, a] = foot(ph + o); p[i + 1] = y; p[i + 2] = z; p[i + 4] = -Math.sin(a); p[i + 5] = Math.cos(a); }
+  p[1] = 0.925 + 0.03 * Math.cos((ph - 0.43) * TURN * 2); // cao nhất lúc hai chân rời sàn
+  p[3] = -0.12 * c; p[4] = 0.1; p[6] = 0.16 * c; p[7] = 0.17;
+  for (const [i, s] of [[27, -1], [30, 1]]) { const w = s * c; p[i] = -s * (0.19 - 0.05 * w); p[i + 1] = -0.12 + 0.09 * w; p[i + 2] = 0.13 + 0.2 * w; p[i + 9] = -s * 0.5; p[i + 10] = -0.5; p[i + 11] = -0.8; } // tay gập khuỷu, vung ngược chân
+  return p;
+}
 /** Dáng nghi thức. Đi bộ: chu kỳ tính theo quãng đường nên bàn chân không trượt. */
 export function actPose(name, f) {
   const helmetOn = f.helmetOn || f.held?.visible === false, left = helmetOn ? [0.29, -0.44, 0.03] : HOLD;

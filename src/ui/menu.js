@@ -175,6 +175,15 @@ export class Menu {
     const next = this.screens.passed.querySelector('.primary'), story = !!this.mode.story; // bài tập trong cốt truyện: xong thì về lại mùa giải
     [next.dataset.act, next.textContent] = story ? ['career', tr('TIẾP TỤC')] : ['next', tr('Bài tiếp theo')];
     this.show('passed'); next.hidden = !story && i + 1 >= LESSONS.length;
+    for (const b of this.screens.passed.querySelectorAll('nav .btn:not(.primary)')) b.hidden = false;
+  }
+
+  /** Xong một buổi tập trước giải. */
+  trained(title, note) {
+    this.root.querySelector('#pas-title').textContent = title; this.root.querySelector('#pas-note').textContent = note;
+    const [next, again, quit] = this.screens.passed.querySelectorAll('nav .btn');
+    next.dataset.act = 'career'; next.textContent = tr('TIẾP TỤC'); next.hidden = false; again.hidden = quit.hidden = true;
+    this.show('passed');
   }
 
   /** @param {{side:string, room:boolean, foe:string}|{career:boolean, side:string}|null} net trận online: mình là bên nào, có đang trong phòng không, tên đối thủ nếu là người; hoặc trận của giải đấu  @param {{chung:string, hong:string}} names */

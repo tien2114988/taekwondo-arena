@@ -27,6 +27,12 @@ export const FIRST = [
 export const FREE = -1;
 export const BAG = { title: tr('Đá bao'), text: tr('Đá tự do, không giới hạn. Nút viền xanh là đòn đang vừa tầm, tiến lùi để đổi đòn. Vạch trắng là tầm bụng và tầm mặt.'), kicks: [], bag: true, need: 0 };
 
+/** Buổi đá vợt trước giải (core/gym.js): thầy đưa vợt ra ngang bụng hoặc ngang mặt, đá trúng tầm trước khi vợt rút về. */
+export const PADDLE = { title: tr('Đá vợt'), text: tr('Vợt thấp thì đá bụng, vợt cao thì kéo cần LÊN đá mặt'), kicks: [], pad: true, btn: 'sau', need: 8, fwd: true };
+const OUT = 2.4; // vợt đưa ra bấy nhiêu giây
+/** Khoảng cách đứng đá vợt, mét. */
+export const REACH = 1.5;
+
 export class Training {
   /** @param {{hud:object, onDone:(i:number)=>void}} deps */
   constructor({ hud, onDone }) { this.hud = hud; this.onDone = onDone; }
@@ -39,7 +45,7 @@ export class Training {
     this.dummy = dummy;
     dummy.tempo = 1.75; // tín hiệu ra đòn rõ hơn
     this.ok = 0;
-    this.done = this.up = false;
+    this.done = this.up = this.high = false;
     this.hits = this.run = this.best = 0;
     this.spot = { x: dummy.x, z: dummy.z };
     this.rest(1.2);
@@ -51,21 +57,25 @@ export class Training {
   show(cue = '') {
     const l = this.lesson, early = !this.done && this.dodged < l.kicks.length; // chưa né thì chỉ cần lùi (hoặc áp vào), né xong mới chỉ nút đá
     this.hud.lesson({
-      n: this.list === LESSONS ? this.i + 1 : 0, title: this.list === LESSONS ? l.title : `${this.i + 1}/${this.list.length}  ${l.title}`,
+      n: this.list === LESSONS ? this.i + 1 : 0, title: this.list === LESSONS || l.pad ? l.title : `${this.i + 1}/${this.list.length}  ${l.title}`,
       text: this.hits ? tr('%s · %d cú trúng · liên hoàn dài nhất %d', this.last, this.hits, this.best) : l.text, ok: this.ok, need: this.need, cue,
-      btn: this.done || early ? null : l.leo ? (this.up ? 'sau' : 'truoc') : l.btn?.call ? l.btn(this.ok) : l.btn, back: early && !l.close,
-      head: !this.done && !early && (l.leo ? this.up : !!l.head?.(this.ok)), fwd: !this.done && !!l.fwd && (!!l.close || !early),
+      btn: this.done || early || (l.pad && !this.out) ? null : l.leo ? (this.up ? 'sau' : 'truoc') : l.btn?.call ? l.btn(this.ok) : l.btn, back: early && !l.close,
+      head: !this.done && !early && (l.leo ? this.up : l.pad ? this.out && this.high : !!l.head?.(this.ok)), fwd: !this.done && !!l.fwd && (!!l.close || !early),
     });
   }
+
+  /** Vợt đang đưa ra. */
+  get out() { return this.window > 0 && !this.done; }
 
   /** Ý định của đối thủ kịch bản. */
   update(dt, me) {
     const it = { axis: 0, step: 0, block: false, attack: null }, d = this.dummy, l = this.lesson;
     if (this.done) return it;
-    if (l.bag) { // bao không văng đi, không choáng, không ngã
+    if (l.bag || l.pad) { // bao, vợt không văng đi, không choáng, không ngã
       this.me = me;
       Object.assign(d, this.spot, { push: 0 });
       if (d.state !== 'idle') d.to('idle');
+      if (l.pad) this.hold(dt);
       return it;
     }
     if (this.window > 0 && (this.window -= dt) <= 0) this.fail(tr('Chậm quá. Đá ngay khi đối thủ còn đang hạ chân'));
@@ -89,6 +99,19 @@ export class Training {
     const cueAt = Math.max(0, d.startup - (l.kicks[0] === 'tat' ? 0.42 : 0.36)); // đòn nhanh thì nhắc ngay lúc vung; chừa 0,2–0,3 giây cho mắt và tay người chơi
     if (d.phase === 'startup' && d.t > cueAt && d.t - dt <= cueAt) this.show(l.close ? tr('ÁP VÀO!') : tr('LÙI!'));
     return it;
+  }
+
+  /** Đưa vợt ra, hết giờ thì rút về. Vợt chưa đưa ra thì đá không trúng gì. */
+  hold(dt) {
+    if (this.window > 0) { if ((this.window -= dt) <= 0) this.fail(tr('Chậm quá. Vợt đưa ra là đá ngay')); } else {
+      const { me } = this, near = REACH - me.gapTo(this.dummy);
+      if (me.canAct && near > 0) { const k = Math.min(near, 2.2 * dt); me.x -= me.fx * k; me.z -= me.fz * k; } // đá xong lùi lại đúng tầm, không thì dính sát thầy
+      if ((this.wait -= dt) <= 0) {
+        this.window = OUT; this.high = Math.random() < 0.5;
+        this.show(this.high ? tr('ĐÁ MẶT!') : tr('ĐÁ BỤNG!'));
+      }
+    }
+    this.dummy.invuln = this.out ? 0 : 0.1;
   }
 
   /** Đá kẹp leo, mở bằng chân trước (mở bằng chân sau thì đối thủ văng ra khỏi tầm cú lên mặt): chân đầu đang vung thì nhắc bấm cú lên mặt; cú đầu trúng rồi mà không nối được thì nói vì sao. */
@@ -131,6 +154,11 @@ export class Training {
   onEvent(e) {
     if (this.done) return;
     if (this.lesson.bag) return this.count(e);
+    if (this.lesson.pad) {
+      if (e.type !== 'hit' || !this.out) return;
+      if (e.move.kind !== 'kick' || (e.move.zone === 'head') !== this.high) return this.fail(this.high ? tr('Vợt ở trên cao: kéo cần LÊN rồi đá') : tr('Vợt ngang bụng: đá bụng, đừng kéo cần LÊN'));
+      return this.score(tr('CHUẨN!'), 0.7);
+    }
     const l = this.lesson, need = l.kicks.length;
     if (e.type === 'push' && e.side === 'chung') this.pushed = true;
     if (e.type === (l.close ? 'jam' : 'dodge') && e.side === 'chung') {
@@ -147,12 +175,16 @@ export class Training {
       if (l.leo) { if (!this.climbed(e)) return; }
       else if (!l.answer(e.move, this.ok, this.pushed)) return this.fail(l.why || tr('Chưa đúng đòn của bài này'));
       if (need && !l.close && !e.counter) return this.fail(tr('Chậm quá. Đá ngay khi đối thủ còn đang hạ chân'));
-      this.ok++;
-      this.hud.callout(this.perfect || !need ? tr('CHUẨN!') : tr('ĐẠT!'), 'chung');
-      if (this.ok >= this.need) { this.done = true; this.show(tr('HOÀN THÀNH')); this.onDone(this.i); return; }
-      this.rest(1.1);
-      this.show();
+      this.score(this.perfect || !need ? tr('CHUẨN!') : tr('ĐẠT!'), 1.1);
     }
+  }
+  /** Đúng thêm một lần. */
+  score(text, wait) {
+    this.ok++;
+    this.hud.callout(text, 'chung');
+    if (this.ok >= this.need) { this.done = true; this.show(tr('HOÀN THÀNH')); this.onDone(this.i); return; }
+    this.rest(wait);
+    this.show();
   }
 
   fail(why) {

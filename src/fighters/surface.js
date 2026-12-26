@@ -104,15 +104,15 @@ export function costume(...meshes) {
   };
 }
 
-/** Bộ đồ thể thao xanh ngực trắng của người khui sâm panh, tô theo chỗ trên người ở dáng gốc. Cùng số đo với track_color trong shaders/cloth.gdshader của mobile. */
-export function trackSuit(mesh, store) {
-  const blue = vec3(0.06, 0.36, 0.72), white = vec3(0.8, 0.81, 0.8), p = positionGeometry, x = p.x.abs(), y = p.y;
+/** Bộ đồ thể thao xanh ngực trắng của người khui sâm panh (`sauna`: áo khoác kín màu xám bạc sọc cam để chạy cho ra mồ hôi), tô theo chỗ trên người ở dáng gốc. Cùng số đo với track_color trong shaders/cloth.gdshader của mobile. */
+export function trackSuit(mesh, store, sauna = false) {
+  const blue = sauna ? vec3(0.17, 0.18, 0.2) : vec3(0.06, 0.36, 0.72), white = sauna ? vec3(0.95, 0.3, 0.04) : vec3(0.8, 0.81, 0.8), p = positionGeometry, x = p.x.abs(), y = p.y;
   const outLeg = x.sub(mix(0.185, 0.09, y.div(0.9))), outArm = x.sub(0.2).mul(0.8).add(y.sub(1.43).mul(0.6)), stripe = p.z.add(0.012).abs().sub(0.017).abs().lessThan(0.009);
   const pants = stripe.and(outLeg.greaterThan(0)).select(white, blue), sleeve = stripe.and(outArm.greaterThan(0)).and(x.greaterThan(0.1)).select(white, blue);
-  const chest = y.greaterThan(1.03).and(y.lessThan(x.div(0.12).add(0.5).fract().sub(0.5).abs().mul(0.12).add(1.27))).select(white, blue); // mép răng cưa ngang ngực
+  const chest = y.greaterThan(1.03).and(y.lessThan(x.div(0.12).add(0.5).fract().sub(0.5).abs().mul(0.12).add(1.27))).select(sauna ? blue : white, blue); // mép răng cưa ngang ngực
   const top = attribute('color', 'vec4').rgb; // ảnh có sẵn cà vạt và giày, màu đỉnh có sẵn quần của trọng tài: mỗi chỗ lấy cái còn lại làm nếp
   mesh.material.vertexColors = false;
-  mesh.material.colorNode = y.lessThan(0.075).select(white.mul(top), y.lessThan(0.985).select(pants.mul(texture(store.tex.cloth).rgb), x.greaterThan(0.185).or(y.greaterThan(1.42)).select(sleeve, chest).mul(top)));
+  mesh.material.colorNode = y.lessThan(0.075).select(vec3(0.8, 0.81, 0.8).mul(top), y.lessThan(0.985).select(pants.mul(texture(store.tex.cloth).rgb), x.greaterThan(0.185).or(y.greaterThan(1.42)).select(sleeve, chest).mul(top)));
 }
 
 /** Ánh sáng thấm qua da: chỗ chuyển từ sáng sang tối mềm và ngả đỏ, kênh đỏ thấm xa nhất. */

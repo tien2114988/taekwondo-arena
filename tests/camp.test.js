@@ -2,7 +2,7 @@ import { describe as group, it, expect } from 'vitest';
 import { newCareer, enter, finish } from '../src/career/career.js';
 import * as camp from '../src/career/camp.js';
 import * as S from '../src/career/story.js';
-import { LESSONS } from '../src/ai/training.js';
+import { PADDLE, Training } from '../src/ai/training.js';
 import { MOVES } from '../src/combat/config.js';
 import { FighterCore } from '../src/fighters/fighterCore.js';
 
@@ -12,11 +12,9 @@ group('Chuẩn bị trước giải', () => {
   it('ba tuần tập, đủ cân thì khoẻ hơn lúc không chuẩn bị', () => {
     const C = start(); // dư 2,1 ký
     expect(C.camp).toMatchObject({ max: 68, over: 2.1, fit: 50 });
-    for (const id of ['run', 'run', 'drill']) camp.work(C, id);
+    for (const id of ['run', 'run', 'paddle']) camp.work(C, id);
     camp.drilled(C); camp.drilled(C); // tập lại lần nữa không cộng thêm
-    expect(C.camp).toMatchObject({ week: camp.WEEKS, over: 0.1, fit: 90 });
-    camp.sweat(C);
-    expect(C.camp).toMatchObject({ over: 0, fit: 78, dry: true });
+    expect(C.camp).toMatchObject({ week: camp.WEEKS, over: -0.7, fit: 74 });
     expect(camp.daze(C)).toBeLessThan(1);
     expect(start(0.5, true).camp.max).toBe(57);
   });
@@ -29,7 +27,7 @@ group('Chuẩn bị trước giải', () => {
   });
   it('không chuẩn bị thì chịu đòn y như cũ, xong giải thì hết', () => {
     const C = start();
-    camp.work(C, 'diet');
+    camp.sweat(C); // dư ký mà không tập buổi nào
     expect(camp.daze(C)).toBeGreaterThan(1);
     finish(C, () => 0.5);
     expect(C.camp).toBe(null);
@@ -37,18 +35,13 @@ group('Chuẩn bị trước giải', () => {
     const hurt = (daze) => { const f = new FighterCore('chung'); f.daze = daze; f.receiveHit(MOVES.tat, new FighterCore('hong')); return f.stun; };
     expect(hurt(0.8)).toBeCloseTo(hurt(1) * 0.8);
   });
-  it('bài tập: tuần đầu trị đòn vừa thua, tuần nào cũng có bài', () => {
-    const C = start();
-    expect(camp.lesson(C, 9, LESSONS.length)).toBe(9);
-    for (C.i = 0; C.i < 14; C.i++) for (C.camp.week = 0; C.camp.week < 3; C.camp.week++) expect(LESSONS[camp.lesson(C, null, LESSONS.length)]).toBeTruthy();
-  });
   it('truyện: mở màn một lần, dư ký, rồi thua vì vắt mồ hôi', () => {
     const C = start(0.999), s = S.state(C);
     S.prep(C); S.prep(C);
     expect(s.queue).toEqual(['camp']);
     expect(S.scene(C, {}).lines[0].text).toContain('68');
     S.told(C);
-    for (let i = 0; i < 3; i++) camp.work(C, 'drill');
+    for (let i = 0; i < 3; i++) camp.work(C, 'paddle');
     S.prep(C); S.prep(C);
     expect(s.queue).toEqual(['over']);
     S.told(C); camp.sweat(C); S.prep(C);
@@ -56,5 +49,16 @@ group('Chuẩn bị trước giải', () => {
     enter(C, () => 0.5);
     S.fought(C, '#HCM', false, '0–2', 'r16', 'tat');
     expect(s.queue).toEqual(['dry']);
+  });
+  it('đá vợt: đúng tầm mới tính, chậm hay sai tầm thì không, đủ số lần là xong', () => {
+    let done = 0;
+    const hud = { lesson() {}, callout() {}, toast() {} }, t = new Training({ hud, onDone: () => done++ }), me = new FighterCore('chung'), hong = new FighterCore('hong'), hit = (zone, kind = 'kick') => t.onEvent({ type: 'hit', side: 'chung', points: 2, move: { zone, kind } });
+    t.start(0, hong, [PADDLE]);
+    const wait = (want) => { for (let i = 0; t.out !== want && i < 999; i++) t.update(1 / 60, me); };
+    hit('body'); expect(t.ok).toBe(0); // vợt chưa đưa ra
+    wait(true); hit(t.high ? 'body' : 'head'); expect(t.ok).toBe(0);
+    wait(true); wait(false); expect(t.ok).toBe(0); // để vợt rút về
+    for (let i = 0; i < PADDLE.need; i++) { wait(true); hit(t.high ? 'head' : 'body'); }
+    expect([t.ok, done]).toEqual([PADDLE.need, 1]);
   });
 });
