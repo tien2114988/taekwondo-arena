@@ -169,16 +169,63 @@ describe('phản đòn', () => {
   });
   it('đang thủ mà tuýt đúng lúc đối thủ ra đòn thì xoay nhanh hơn; vừa đá xong mà tuýt ngay thì không', () => {
     const b = bout(1.7).run(0.6).run(0.1, {}, { attack: 'tat' }).run(DT, { attack: 'tuyt' });
-    expect([b.chung.counter, b.chung.startup]).toEqual([true, MOVES.tuyt.startup * CFG.counter.tuyt]);
+    expect([b.chung.counter, b.chung.startup]).toEqual([true, MOVES.tuyt.startup * CFG.counter.speed.tuyt]);
     const m = bout(1.7).run(0.6, { attack: 'nhanh' }).run(0.1, {}, { attack: 'tat' }).run(DT, { attack: 'tuyt' });
     expect([m.chung.move.id, m.chung.counter]).toEqual(['tuyt', false]);
   });
   it('đang xoay đón đòn thì cú đang tới có thể trượt, không có điểm', () => {
-    for (const [roll, pts] of [[0.05, 0], [0.5, 2]]) {
+    for (const [roll, pts] of [[0.6, 0], [0.8, 2]]) {
       const b = bout(1.5).run(0.6); b.combat.rng = () => roll;
       b.run(0.1, {}, { attack: 'tat' }).run(0.3, { attack: 'tuyt' });
       expect(b.m.current.scores.hong, `${roll}`).toBe(pts);
     }
+  });
+  /** CHUNG ra `p` trước, HONG trả `q` sau `late` giây; `roll` là số ngẫu nhiên của trận. @returns điểm [CHUNG, HONG] */
+  const answer = (gap, p, q, roll, late = 0.2, fwd = 0) => {
+    const b = bout(gap).run(0.6); b.combat.rng = () => roll;
+    b.run(late, { attack: p }).run(1.2, {}, { attack: q, axis: -fwd });
+    const pts = (s) => b.events.filter((e) => e.type === 'hit' && e.side === s).reduce((n, e) => n + e.points, 0);
+    return [pts('chung'), pts('hong')];
+  };
+  it('tuýt, lái ra trước thì đá vào lưng ăn điểm còn cú xoay trượt; đạp vào lưng chặn được đòn mà không có điểm', () => {
+    for (const [p, q] of [['tuyt', 'nhanh'], ['tuyt', 'tat'], ['lai', 'nhanh'], ['lai', 'tat']]) expect(answer(1.45, p, q, 0.6), `${p} ${q}`).toEqual([0, 2]);
+    expect(answer(1.35, 'tuyt', 'dap', 0.65)).toEqual([0, 0]);
+  });
+  it('đá sau ra trước thì tuýt, lái đón được', () => {
+    expect(answer(1.5, 'tat', 'tuyt', 0.6)).toEqual([0, 4]);
+    expect(answer(1.5, 'tat', 'lai', 0.6)).toEqual([0, 6]);
+  });
+  it('360 bị đạp, chẻ, tuýt, lái đón', () => {
+    for (const [q, n] of [['dap_sau', 2], ['che_sau', 3], ['tuyt', 4], ['lai', 6]]) expect(answer(1.8, 'xoay', q, 0.6, 0.2, 1), q).toEqual([0, n]);
+  });
+  it('chẻ gặp tuýt: cùng chân thì chẻ ăn, ngược chân thì tuýt ăn; chẻ gặp lái thì mỗi lần một bên', () => {
+    expect(answer(1.35, 'tuyt', 'che_truoc', 0.5)).toEqual([0, 3]); // vào hiệp hai bên đứng ngược thế: chân trước của HONG cùng bên với chân sau của CHUNG
+    expect(answer(1.5, 'tuyt', 'che_sau', 0.5)).toEqual([4, 0]);
+    expect([answer(1.35, 'lai', 'che_truoc', 0.4), answer(1.35, 'lai', 'che_truoc', 0.6)]).toEqual([[0, 3], [6, 0]]);
+  });
+  it('hai cú tuýt cùng lúc đều trúng lưng: không ai có điểm', () => {
+    for (const g of [1.1, 1.3, 1.5]) expect(answer(g, 'tuyt', 'tuyt', 0.99, DT), `${g}`).toEqual([0, 0]);
+  });
+  it('đá sau xong thì chân đó xuống trước: đổi chân trụ; đá trước thì giữ nguyên', () => {
+    const lead = (id, s) => bout(1.6).run(s, { attack: id }).chung.footOf(MOVES.nhanh);
+    expect([lead('tat', 0.2), lead('tat', 1.2), lead('nhanh', 1.2)]).toEqual([false, true, false]);
+  });
+  it('vòng cầu hụt thì lùi lại được ngay, đạp hay chẻ hụt thì phải đợi hết hồi đòn', () => {
+    const after = (id) => bout(2.6).run(MOVES[id].startup + MOVES[id].active + 0.06, { attack: id }).run(0.05, BACK).chung.state;
+    expect(['nhanh', 'tat', 'dap', 'che_truoc'].map(after)).toEqual(['step', 'step', 'attack', 'attack']);
+  });
+  it('đạp chậm, tốn sức và tại chỗ ngắn hơn đá trước; chẻ tại chỗ cũng ngắn hơn', () => {
+    expect(MOVES.dap.startup).toBeGreaterThan(MOVES.nhanh.startup);
+    expect(MOVES.dap_sau.startup).toBeGreaterThan(MOVES.tat.startup);
+    expect(CFG.gas.dap).toBeGreaterThan(CFG.gas.head);
+    expect(Math.max(MOVES.dap.far, MOVES.che_truoc.far)).toBeLessThan(MOVES.nhanh.far);
+  });
+  it('kẹp leo trúng cú đầu mà họ lùi hoặc áp vào ngay lúc hết choáng thì cú sau hụt; đứng yên thì dính', () => {
+    const leo = (step) => {
+      const b = bout(1.3).run(0.12, { attack: 'nhanh' }).run(0.12, { attack: 'sau', head: true }).run(0.27); // cú đầu chạm ở 0,2 giây, choáng 0,28 giây
+      return b.run(0.8, {}, step ? { step } : {}).m.current.scores.chung;
+    };
+    expect([leo(0), leo(1), leo(-1)]).toEqual([5, 2, 2]);
   });
   it('bấm dồn thì không nối được liên hoàn; bấm một cái đúng nhịp thì nối', () => {
     const b = bout(1.5).run(0.12, { attack: 'nhanh' }).run(0.6, { attack: 'sau' });

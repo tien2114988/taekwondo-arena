@@ -228,24 +228,42 @@ export class Combat {
    */
   off(att, def, foot) {
     const dx = def.x - foot.x, dz = def.z - foot.z, deep = dx * att.fx + dz * att.fz, f = CFG.full;
-    if (att.move.zone === 'head') return deep < f.head ? 'near' : null;
+    const met = att.move.kind === 'kick' && def.state === 'attack' && def.move.kind === 'kick' && Math.abs(def.moved) > 0.05 && (deep >= 0 || def.phase !== 'recovery' || def.struck); // cùng đá, cùng lướt: chạm sớm muộn hơn chút vẫn là trúng, trừ khi họ đá hụt rồi trôi sát vào
+    if (att.move.zone === 'head') return deep < f.head && !met ? 'near' : null;
+    if (Math.abs(dx * att.fz - dz * att.fx) > f.side || (deep > f.far && !met)) return 'graze';
     const ranIn = att.move.id === 'dap' && (def.move?.kind === 'punch' || (def.state === 'step' && !def.stepBack)); // họ tự lao vào chân đang đạp: co gối vẫn đạp trọn
-    if (deep < f.near) return att.move.kind === 'punch' || ranIn ? null : 'near';
-    return deep > f.far || Math.abs(dx * att.fz - dz * att.fx) > f.side ? 'graze' : null;
+    return deep < f.near && !met && !ranIn && att.move.kind !== 'punch' ? 'near' : null;
+  }
+
+  /** Khả năng cú của `att` trượt khỏi `def` vì hai bên khắc chế nhau (CFG.counter, clash, jolt). */
+  slipChance(att, def, move) {
+    if (def.state !== 'attack' || (def.phase === 'recovery' && !def.struck)) return 0;
+    const a = move.group, d = def.move.group;
+    if ((a === 'che' && d === 'heel') || (a === 'heel' && d === 'che')) {
+      if (def.struck) return def.slid ? 0 : 1; // cú kia đã phân định rồi
+      const p = CFG.clash[a === 'che' ? def.move.id : move.id], same = att.footOf(move) === def.footOf(def.move);
+      return same === (a === 'che') ? 1 - p : p;
+    }
+    return Math.max(a === 'heel' && att.jolt ? CFG.jolt : 0, (def.counter && CFG.counter.slip[d]?.[att.linked ? 'turn' : a]) || 0);
   }
 
   land(att, def, hit) {
     const m = this.match, move = hit.move, fx = this.fx;
-    if (!hit.off && move.kind !== 'push' && def.counter && def.move?.spin && def.phase !== 'recovery' && this.rng() < CFG.counter.slip[move.zone]) hit.off = 'graze';
+    const slip = hit.off ? 0 : this.slipChance(att, def, move), back = !hit.off && def.faceAway;
+    if (slip && this.rng() < slip) hit.off = 'slip';
+    const pBack = CFG.back[move.group === 'dap' ? 'dap' : move.id];
+    if (!hit.off && back && pBack !== undefined && this.rng() >= pBack) hit.off = 'back';
     if (!hit.off && move.kind === 'punch' && def.state === 'attack' && def.phase !== 'recovery' && /^(dap|che)/.test(def.move.id)) hit.off = 'graze'; // đấm vào chân đang đạp, đang chẻ: không tới người
     const graze = !!hit.off;
     att.struck = true;
-    if (hit.off === 'near' && move.kind === 'kick' && (def.canAct || def.state === 'step')) return this.jam(att, def, hit);
+    att.slid = hit.off === 'slip';
+    if (att.slid || (hit.off === 'near' && move.kind === 'kick' && (def.canAct || def.state === 'step'))) return this.jam(att, def, hit);
     const attacking = def.phase === 'active' || (def.phase === 'startup' && def.t > def.startup * 0.35 && def.move.kind === 'kick');
     const st = m.stats[att.side], trip = def.move?.leg === 'back' ? RULES.trip.heel : RULES.trip.turn;
-    const out = def.receiveHit(move, att, this.rng() < (graze ? 0 : downChance(m, def.side, move)), this.rng() < trip);
+    const out = def.receiveHit(move, att, this.rng() < (graze ? 0 : downChance(m, def.side, move)), this.rng() < trip, graze);
     if (out === 'blocked') att.extraRec = CFG.blockExtra + (def.read ? CFG.read.extra : 0);
     else att.gas = Math.min(1, att.gas + att.cost * CFG.gas.touch); // trúng người là đánh thật; đá vào tay đỡ hay đá gió thì mất sức
+    if (out === 'trade' && back && move.group === 'kick') def.jolt = true;
     if (out === 'shoved') return this.shove(att, def, hit, attacking);
 
     if (out === 'blocked') {
@@ -257,7 +275,7 @@ export class Combat {
       return;
     }
     const pts = graze ? 0 : this.training ? scoreFor(move) : awardHit(m, att.side, move);
-    if (graze) def.push *= CFG.push.graze; else if (!this.training) hurt(m, def.side, move);
+    if (graze) { if (hit.off !== 'back') def.push *= CFG.push.graze; } else if (!this.training) hurt(m, def.side, move);
     if (pts) {
       st[move.zone]++;
       if (move.kind === 'punch') st.punches++;
@@ -267,7 +285,7 @@ export class Combat {
 
     const head = move.zone === 'head', down = out === 'down' || out === 'fall';
     this.cue(att, def, hit, out, pts);
-    if (pts || graze) fx.floatScore(hit.x, hit.y + 0.3, hit.z, pts ? '+' + pts : tr('SƯỢT'), !pts ? '#9aa6bd' : head ? '#ffd166' : '#eaf2ff');
+    if (pts || graze) fx.floatScore(hit.x, hit.y + 0.3, hit.z, pts ? '+' + pts : hit.off === 'back' ? tr('VÀO LƯNG') : tr('SƯỢT'), !pts ? '#9aa6bd' : head ? '#ffd166' : '#eaf2ff');
     if (pts) this.hud.tag(att.side, move.spin ? (head ? tr('XOAY MẶT') : tr('XOAY GIÁP')) : head ? tr('MẶT') : move.kind === 'punch' ? tr('ĐẤM') : tr('GIÁP'), pts);
     const both = this.lastHit.side === def.side && this.clock - this.lastHit.at < 0.45;
     this.lastHit = { side: att.side, at: this.clock };
@@ -277,13 +295,13 @@ export class Combat {
     this.onEvent({ type: 'hit', side: att.side, move, counter: hit.counter, points: pts });
   }
 
-  /** Áp sát quá nên cú đá dư chân: 0 điểm, người bị đá không khựng, người đá hở như đá hụt. */
+  /** Áp sát quá nên cú đá dư chân, hoặc trượt vì bị đón đòn: 0 điểm, người bị đá không khựng, người đá hở như đá hụt. */
   jam(att, def, hit) {
     att.extraRec = CFG.whiffExtra + (att.far ? CFG.whiffFar : 0);
     this.match.stats[def.side].dodges++;
     resetCombo(this.match, att.side);
     this.cue(att, def, hit, 'jam', 0);
-    this.fx.floatScore(hit.x, hit.y + 0.3, hit.z, tr('DƯ CHÂN'), '#9aa6bd');
+    this.fx.floatScore(hit.x, hit.y + 0.3, hit.z, att.slid ? tr('SƯỢT') : tr('DƯ CHÂN'), '#9aa6bd');
     this.onEvent({ type: 'jam', side: def.side, move: hit.move });
   }
 

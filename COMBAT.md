@@ -50,10 +50,10 @@ Luật chọn đòn ở `moveFor()`. Nút sáng viền xanh khi đối thủ đa
 | Vòng cầu mặt chân sau | Eolgul dollyo chagi | 3 | 0,29 | 0,08 | 0,32 | 0,62 | 1,30–1,95 | đuổi theo |
 | Tạt bụng khi áp sát | Geunjeop dollyo chagi | 2 | 0,195 | 0,07 | 0,235 | 0,435 | 0,78–1,12 | – |
 | Tạt mặt khi áp sát | Geunjeop eolgul chagi | 3 | 0,25 | 0,08 | 0,27 | 0,47 | 0,75–0,98 | – |
-| Chẻ chân trước | Ap-bal naeryo chagi | 3 | 0,28 | 0,09 | 0,29 | 0,49 | 0,85–1,50 | – |
+| Chẻ chân trước | Ap-bal naeryo chagi | 3 | 0,28 | 0,09 | 0,29 | 0,49 | 0,85–1,45 | – |
 | Chẻ chân sau | Naeryo chagi | 3 | 0,32 | 0,09 | 0,33 | 0,63 | 1,35–2,00 | đuổi theo |
-| Đạp bụng chân trước | Ap-bal mireo chagi | 2 | 0,205 | 0,08 | 0,245 | 0,445 | 0,80–1,60 | chặn áp sát |
-| Đạp bụng chân sau | Mireo chagi | 2 | 0,26 | 0,08 | 0,29 | 0,59 | 1,40–2,10 | đuổi theo |
+| Đạp bụng chân trước | Ap-bal mireo chagi | 2 | 0,24 | 0,08 | 0,27 | 0,47 | 0,80–1,45 | chặn áp sát |
+| Đạp bụng chân sau | Mireo chagi | 2 | 0,29 | 0,08 | 0,31 | 0,61 | 1,40–2,10 | đuổi theo |
 | Tuýt (xoay vào bụng) | Dwi chagi | 4 | 0,33 | 0,08 | 0,33 | 0,53 | 1,05–1,65 | – |
 | Tuýt (xoay vào bụng, giữ TỚI) | Dwi chagi | 4 | 0,33 | 0,08 | 0,33 | 0,63 | 1,45–2,15 | đuổi theo |
 | Lái (xoay vào mặt) | Dwi huryeo chagi | 6 | 0,375 | 0,08 | 0,365 | 0,565 | 0,95–1,60 | – |
@@ -79,7 +79,7 @@ Vòng khắc chế (bài thử "khoảng cách" trong `tests/combat.test.js`):
 **Khi nào có điểm** (`off()` trong `combat.js`, thông số `CFG.full`): chỉ xét khoảng cách, riêng lúc bị đón đòn thì có thể trượt (xem dưới).
 
 - Mặt: chạm bất kỳ chỗ nào của bàn chân vào đầu là có điểm, trừ khi đứng dính sát (tâm bàn chân cách trục người dưới 0,15 m).
-- Thân: cả bàn chân phải nằm trên giáp, tức tâm bàn chân cách trục người 0,21–0,30 m và lệch ngang không quá 0,12 m. Xa quá thì "SƯỢT", gần quá thì "DƯ CHÂN", cả hai đều 0 điểm. Dư chân (`jam()`): người bị đá không khựng, người đá hở như đá hụt; riêng khi hai người cùng đá thì tính như "SƯỢT". Lưng là giáp nên tính như trước ngực.
+- Thân: cả bàn chân phải nằm trên giáp, tức tâm bàn chân cách trục người 0,21–0,30 m và lệch ngang không quá 0,12 m. Xa quá thì "SƯỢT", gần quá thì "DƯ CHÂN", cả hai đều 0 điểm. Dư chân (`jam()`): người bị đá không khựng, người đá hở như đá hụt; riêng khi hai người cùng đá và cùng lướt thì chạm là có điểm, trừ khi họ đá hụt rồi trôi sát vào. Trúng lưng: xem mục Đón đòn.
 - Đứng dính sát (0,75 m) thì chân chưa duỗi: chỉ đấm, tạt mặt và đạp chân trước (tự bật lùi lấy chỗ) còn ăn điểm, muốn đá khác thì phải đẩy ra trước.
 
 "Hồi khi hụt" chính là cửa sổ phản đòn: đòn trả phải **chạm** trong lúc đó mới tính là PHẢN ĐÒN.
@@ -112,13 +112,22 @@ Trong bài tập, đối thủ ra đòn chậm hơn (×1,75) và hồi đòn lâ
 
 Để người thủ có cửa trước người lao vào đánh liên tục. Có hiệu lực khi đối thủ đang tung đòn mà mình đã nghỉ ra đòn ít nhất 0,33 giây (`ready`), nên bấm loạn thì không bao giờ được hưởng.
 
-| Đòn đón | Khởi động | Cú đang tới có thể trượt (`slip`) |
-|---|---|---|
-| Đạp | ×0,6 | không, nhưng đạp trúng thì chặn đứng đòn |
-| Tuýt | ×0,95 | vào thân 10%, vào mặt 50% |
-| Lái | ×1,1 | vào thân 10%, vào mặt 50% |
+Khởi động khi đón (`speed`): đạp ×0,6, tuýt ×0,95, lái ×1,1, đòn khác như thường. Vừa lao tới thì không tính là đón.
 
-- Không trượt thì cả hai cùng có điểm.
+Khả năng cú đang tới trượt khỏi người đón (`slip`, 0 điểm, hở như đá hụt); không trượt thì cả hai cùng có điểm:
+
+| Đón bằng | Vòng cầu | Tuýt, lái | 360, cú nối của kẹp leo |
+|---|---|---|---|
+| Vòng cầu | – | 70% | – |
+| Đạp | – (chạm trước thì chặn đứng) | 70% | 70% |
+| Chẻ | – | xem dưới | 70% |
+| Tuýt, lái | 70% | – | 70% |
+| Đấm | 40% | – | 70% |
+
+- **Chẻ gặp tuýt** (`clash`), ai ra trước cũng vậy: đá cùng chân (cùng trái hoặc cùng phải) thì 85% chẻ ăn, ngược chân thì 85% tuýt ăn. **Chẻ gặp lái**: 50–50. Mỗi lần chỉ một bên có điểm.
+- Chân nào (`footOf`): vào hiệp CHUNG chân trái trước, HONG chân phải trước; đá chân sau xong thì chân đó xuống trước (`swap`). Hình và luật dùng chung một giá trị.
+- **Lưng** (`back` của từng đòn, đo từ góc hông trong `poses.js`): tuýt quay lưng từ 28% khởi động tới hết va chạm, lái 25–70%, 360 20–52%. Trúng lưng thì vòng cầu, chẻ vẫn có điểm; đạp chỉ 10% có điểm nhưng vẫn chặn đứng, hất ra, dễ làm ngã; tuýt không có điểm nên hai cú tuýt cùng lúc là 0–0.
+- Đang tuýt, lái mà ăn vòng cầu vào lưng trước thì cú xoay lệch, 70% trượt (`jolt`).
 - Trúng đòn đúng lúc vừa đá hụt thì choáng thêm 0,1 giây (`stun`).
 - Đá bị đỡ thì hồi đòn lâu thêm 0,15 giây (`blockExtra`), người đỡ trả đòn được.
 - Bắt bài (`read`): đối thủ vừa nếm đòn nào (trúng hay đỡ) trong 2,5 giây mà ra lại đúng đòn đó thì khi bị đỡ hở thêm 0,15 giây nữa, tức 0,3, và tay người đỡ về ngay sau 0,3 giây (`gap`, thường là 0,8) nên cú lặp sau nữa cũng đỡ được. Cú nối liên hoàn không tính là lặp.
@@ -131,16 +140,20 @@ Vòng khắc chế theo khoảng cách: xem mục Khoảng cách. Theo đòn:
 | Nhích tới rồi đấm | Đạp hoặc chẻ tại chỗ: đấm vào chân đang đạp, đang chẻ thì 0 điểm, trúng chân là cú đấm bị chặn đứng, đạp còn hất ra xa (`push.dap`). Hoặc đứng yên đỡ rồi đá trả |
 | Nhích tới rồi đá trước, đạp, chẻ, tuýt | Đỡ rồi trả, hoặc lùi 1 nhịp rồi đá |
 | Đứng thủ chờ đỡ | Đá liên hoàn |
-| Đạp liên tục | Đỡ rồi trả, lùi rồi trả |
+| Đạp liên tục | Đỡ rồi trả, lùi rồi trả. Đạp tốn sức hơn, chậm hơn, tại chỗ ngắn hơn đá trước |
+| Tuýt, lái | Đá trước, đá sau hoặc đạp vào lưng; tuýt thì chẻ cùng chân |
+| Đá sau | Tuýt, lái. Đá trước nhanh quá nên phải đoán trước mới kịp |
+| 360, kẹp leo | Áp sát, đạp, chẻ, tuýt, lái. Kẹp leo trúng cú đầu rồi thì lùi hoặc áp vào ngay lúc hết choáng là cú sau hụt |
+| Đá xong bị họ lùi rồi đá trả | Vòng cầu hụt thì kéo lùi ngay (`canPull`, sau `pull` 0,04 giây thu chân): họ trả chậm từ 0,1 giây thì 1 nhịp là thoát, trả tức thì thì phải 2 nhịp |
 
 ## Hai người cùng đá
 
 - Đang tung đòn mà trúng một cú đá thì đòn vẫn đi tiếp, hai bên cùng ghi điểm nếu cùng chạm.
-- Ngoại lệ: trúng cú đạp thì đòn bị chặn (đang tuýt, lái thì 60% ngã, đang xoay 360 thì 5%, xem `RULES.trip`); trúng lái hoặc xoay 360 vào mặt, hoặc cú nào làm ngã, thì cũng dừng.
+- Ngoại lệ: trúng cú đạp thì đòn bị chặn, trừ khi cú đá của mình còn dưới 0,08 giây là chạm (`both`) (đang tuýt, lái thì 60% ngã, đang xoay 360 thì 5%, xem `RULES.trip`); trúng lái hoặc xoay 360 vào mặt, hoặc cú nào làm ngã, thì cũng dừng.
 
 ## Thể lực (`CFG.gas`, `CFG.tired`)
 
-Chỉ để chặn người bấm loạn xạ, không để cản lối đánh nhanh. Mỗi cú đá tốn 0,045 (đá mặt 0,055, đòn xoay 0,09, đạp 0,03, đấm 0,025), mỗi bước nhảy 0,012; trúng đối thủ thì được trả lại 60%, bị đỡ hay đá gió thì không. Đứng yên hồi 0,26 mỗi giây, đang đi 0,2. Sang hiệp mới thì đầy lại.
+Chỉ để chặn người bấm loạn xạ, không để cản lối đánh nhanh. Mỗi cú đá tốn 0,045 (đá mặt 0,055, đạp 0,065, đòn xoay 0,09, đấm 0,025), mỗi bước nhảy 0,012; trúng đối thủ thì được trả lại 60%, bị đỡ hay đá gió thì không. Đứng yên hồi 0,26 mỗi giây, đang đi 0,2. Sang hiệp mới thì đầy lại.
 Dưới 0,35 bắt đầu chậm; cạn sạch thì khởi động ×1,4, hồi đòn ×1,5, đi chậm 30%. Bước lùi không chậm đi để người chơi vẫn đoán được cú né.
 Đá trượt liên tục không nghỉ: chừng 13 cú đầu bình thường rồi mới chậm dần. Đánh bình thường, kể cả đá liên hoàn, thì không bao giờ chậm (máy đấu máy: 0% thời gian bị chậm).
 
@@ -172,6 +185,8 @@ Máy chỉ thấy đòn của bạn sau một khoảng trễ (`react`), không �
 | Đỡ xong đá trả, bị đỡ thì nối cú khác, không xoay vào người thủ sẵn (`punish`) | 0% | 15% | 50% | 90% | 100% |
 | Chờ bạn đứng yên mới đá (`aim`) | 0% | 30% | 50% | 95% | 100% |
 | Nghỉ giữa hai lần ra đòn (giây) | 1,6–2,85 | 0,95–1,9 | 0,7–1,6 | 0,52–1,15 | 0,32–0,8 |
+
+Thấy bạn ra đòn, máy có lúc đón bằng đúng đòn khắc chế (`chooseAnswer`, 35% × `read`); vòng cầu hụt thì có lúc lùi lại ngay (50% × `read`).
 
 Thấy đối thủ lặp một đòn thì máy đổi cách đánh theo đòn đó (`stopIt`): đấm và đá chân trước thì đạp, chẻ chặn lại; đạp, chẻ, tuýt, đòn chân sau thì đứng đỡ rồi trả bằng cú nhanh nhất vừa tầm.
 

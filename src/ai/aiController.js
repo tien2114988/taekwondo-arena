@@ -63,6 +63,7 @@ export class AIController {
     this.limit = this.rand(1.5, 3);
     this.chain = 0;
     this.chainNo = -1;
+    this.pulled = -1;     // cú hụt đã xét có lùi lại không
     this.feinting = false;
   }
 
@@ -82,7 +83,7 @@ export class AIController {
     const gap = me.gapTo(opp), tired = me.evade > 1, spent = me.evade + CFG.backStep.dist >= RULES.evadeLimit; // lùi hai nhịp rồi thì không lùi nữa kẻo bị phạt
 
     // --- mắt nhìn: trễ `react` giây ---
-    this.seen.push({ at: now, x: opp.x, z: opp.z, no: opp.attackNo, move: opp.move, phase: opp.phase, exposed: opp.exposed, t: opp.t, startup: opp.startup, far: opp.far, rush: opp.state === 'step' && !opp.stepBack });
+    this.seen.push({ at: now, x: opp.x, z: opp.z, no: opp.attackNo, move: opp.move, phase: opp.phase, exposed: opp.exposed, t: opp.t, startup: opp.startup, far: opp.far, linked: opp.linked, foot: opp.move && opp.footOf(opp.move), rush: opp.state === 'step' && !opp.stepBack });
     while (this.seen.length > 1 && this.seen[1].at <= now - c.react) this.seen.shift();
     const s = this.seen[0].at <= now - c.react ? this.seen[0] : null;
 
@@ -97,6 +98,8 @@ export class AIController {
     if (s && s.phase === 'startup' && s.no !== this.handled) {
       this.handled = s.no;
       if (gap < spanOf(s.move, s.far).far + (s.far ? CFG.chase.dist : 0) + 0.2) {
+        const ans = me.canAct && this.chance(c.read * 0.35) && this.chooseAnswer(s, gap);
+        if (ans) return this.attack(it, ans, now);
         const contact = s.at + s.startup - s.t; // ước lượng lúc đòn chạm
         const r = this.rng(), bare = me.clock + contact - now < me.guardAt; // vừa đỡ xong, cú tới này tay chưa kịp về
         if (s.far && r < c.dodge + c.block && this.chance(c.read)) this.escape(it, contact - now, spent, dir); // đòn xa: áp vào hoặc lùi hẳn 2 nhịp
@@ -213,6 +216,10 @@ export class AIController {
 
   duringAttack(it, now, opp) {
     const me = this.self;
+    if (me.canPull && me.attackNo !== this.pulled) { // vòng cầu hụt: lùi lại ngay kẻo ăn đòn trả
+      this.pulled = me.attackNo;
+      if (me.roomBehind > 1.15 && me.evade < 0.5 && this.chance(this.cfg.read * 0.5)) { it.step = -me.facing; return it; }
+    }
     this.nextThink = Math.max(this.nextThink, now + 0.12);
     if (me.move.id === 'day') { // đẩy xong đá theo
       if (me.phase === 'active' && me.attackNo !== this.chainNo) { this.chainNo = me.attackNo; if (this.chance(0.6)) { it.attack = 'sau'; it.head = this.chance(this.cfg.head); this.lastAttack = now; } }
@@ -256,6 +263,17 @@ export class AIController {
     if (gap < 1.4) L.push(['dam', 0.4]);
     if (gap < 1.7) L.push(['day', 0.6]); // lao vào áp sát
     return L.length ? this.pick(L) : null;
+  }
+
+  /** Thấy họ đang ra đòn `s` thì đón bằng đòn khắc chế nó (CFG.counter.slip, CFG.clash), nếu vừa tầm. */
+  chooseAnswer(s, gap) {
+    const c = this.cfg, me = this.self, g = s.linked ? 'turn' : s.move.group, spin = 2 * c.spin, che = 2 * c.head;
+    const good = (id) => s.move.id !== 'tuyt' || me.footOf(MOVES[id]) === s.foot; // tuýt: chẻ cùng chân mới ăn
+    const L = g === 'heel' ? [['nhanh', 2], ['tat', 2], ['dap', 1.5], ['dap_sau', 1.5], ['che_truoc', good('che_truoc') ? che : 0], ['che_sau', good('che_sau') ? che : 0]]
+      : g === 'turn' ? [['dap', 2], ['dap_sau', 2], ['che_truoc', che], ['che_sau', che], ['tuyt', spin], ['tuyt+', spin], ['lai+', spin]]
+        : g === 'kick' ? [['tuyt', spin], ['tuyt+', spin], ['lai', spin], ['lai+', spin]] : [];
+    const R = this.inReach(gap, L, 0.05);
+    return R.length ? this.pick(R) : null;
   }
 
   /** Đối thủ vừa đá hụt, còn đang trôi tới: đòn nào chạm nhanh mà vừa tầm. `quick`: biết trước họ ra gì nên chỉ chọn cú nhanh nhất. */

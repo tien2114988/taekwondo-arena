@@ -69,7 +69,6 @@ export class Fighter extends FighterCore {
     this.goal = STANCE.slice();       // dáng muốn có ở khung trước
     this.goalV = this.vel.slice();
     this.cut = new Array(STANCE.length).fill(true); // khớp vừa đổi đích, khung sau chỉnh lại vận tốc
-    this.landing = false; this.drawn = { no: 0, leg: '' }; // cú đá đang vẽ
     this.src = 'idle0'; this.half = this.halfLeg = 0.075;
     this.clipK = 0;
     this.playing = null;
@@ -257,12 +256,7 @@ export class Fighter extends FighterCore {
   }
 
   draw(dt, opp) {
-    // hạ chân đá xuống phía trước xong thì chân đó là chân trước mới
-    if (this.state === 'attack' && this.attackNo !== this.drawn.no) {
-      if (this.landing || (this.combo > 0 && this.drawn.leg === 'back')) this.setMirror(!this.mir); // chân vừa đá đã (hoặc sẽ, nếu liên hoàn) đặt xuống phía trước → chân kia đá tiếp
-      this.drawn = { no: this.attackNo, leg: this.move.leg };
-    } else if (this.state !== 'attack' && this.landing) this.setMirror(!this.mir);
-    this.landing = this.state === 'attack' && KEYS[this.move.id].land && this.t > this.startup + this.move.active + this.move.recovery * 0.55;
+    if (this.state !== 'act') this.setMirror(this.mirHome !== this.swap); // hạ chân đá xuống phía trước xong thì chân đó là chân trước mới
     { // vị trí hiển thị bám logic qua lò xo ngắn nên người không khởi động/dừng tức thì
       const y = 1.3862944 / 0.016, e = Math.exp(-y * dt), x0 = this.vx, z0 = this.vz;
       if (Math.hypot(this.vx - this.x, this.vz - this.z) > 1) { this.vx = this.x; this.vz = this.z; this.ux = this.uz = 0; }

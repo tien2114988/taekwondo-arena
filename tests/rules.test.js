@@ -72,14 +72,14 @@ describe('hai người cùng đá', () => {
     const kicks = IDS.filter((id) => !/^(dam|ap)/.test(id)); // đấm và tạt áp sát thì hụt được: đối thủ vừa đá vừa nhảy lùi
     for (const p of kicks) for (const q of kicks) {
       if (!both(p, q)) continue; // một đòn gần, một đòn xa: không bao giờ cùng trúng
-      const b = bout(both(p, q)).run(1.5, { attack: p }, { attack: q }), n = ['chung', 'hong'].map((x) => b.count('hit', x) + b.count('whiff', x)), P = MOVES[p], Q = MOVES[q];
+      const b = bout(both(p, q)).run(1.5, { attack: p }, { attack: q }), n = ['chung', 'hong'].map((x) => b.count('hit', x) + b.count('whiff', x) + b.count('jam', x === 'chung' ? 'hong' : 'chung')), P = MOVES[p], Q = MOVES[q];
       const [fast, slow] = P.startup <= Q.startup ? [P, Q] : [Q, P];
       if (!(stop(fast) || stop(slow)) || fast.startup === slow.startup) expect(n, `${p} – ${q}`).toEqual([1, 1]);
     }
   });
-  it('cú đạp chặn đứng cú đá tới của đối thủ', () => {
-    const b = bout(1.5).run(1.3, { attack: 'dap' }, { attack: 'tat' });
-    expect([b.count('hit', 'chung'), b.count('hit', 'hong')]).toEqual([1, 0]);
+  it('cú đạp tới trước rõ ràng thì chặn đứng cú đá; chạm gần như cùng lúc thì cả hai có điểm', () => {
+    const go = (late) => { const b = bout(1.4).run(late, { attack: 'dap' }).run(1.3, {}, { attack: 'tat' }); return [b.count('hit', 'chung'), b.count('hit', 'hong')]; };
+    expect([go(0.15), go(DT)]).toEqual([[1, 0], [1, 1]]);
   });
   /** HONG tung cú xoay, CHUNG đạp chặn; `roll` là số ngẫu nhiên của trọng tài. */
   const trip = (id, roll, wait = 0.1) => { const near = id !== 'xoay', b = bout(near ? 1.5 : 1.8); b.combat.rng = () => roll; return b.run(wait, {}, { attack: id }).run(1.5, { attack: near ? 'dap' : 'dap_sau' }); };
@@ -96,10 +96,10 @@ describe('hai người cùng đá', () => {
     for (const id in MOVES) if (id !== 'dap' && id !== 'dap_sau') for (let i = 0; i < 20; i++) hurt(m, 'hong', MOVES[id]);
     for (const id in MOVES) expect(downChance(m, 'hong', MOVES[id])).toBeLessThanOrEqual(RULES.downMax);
   });
-  it('đang xoay mà bị đạp trúng: ngã, bị gam-jeom, không đếm; trúng giáp sau lưng vẫn có điểm', () => {
+  it('đang xoay mà bị đạp trúng: ngã, bị gam-jeom, không đếm; đạp vào lưng thì không có điểm đá', () => {
     const b = trip('tuyt', 0.5);
     expect(b.m.current.gamjeom.hong).toBe(1);
-    expect(b.m.current.scores.chung).toBe(3); // 2 điểm đạp trúng giáp + 1 điểm lỗi ngã
+    expect(b.m.current.scores.chung).toBe(1); // chỉ có điểm lỗi ngã
     expect(b.combat.count).toBeNull();
   });
 });

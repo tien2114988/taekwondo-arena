@@ -31,9 +31,15 @@ export const CFG = {
   whiffExtra: 0.2,        // đá hụt thì hồi đòn lâu thêm → cửa sổ phản đòn
   whiffFar: 0.1,          // đòn tầm xa mà hụt hoặc dư chân thì hở lâu thêm nữa
   perfectExtra: 0.15,     // né hoàn hảo → cửa sổ dài thêm
-  // Đón đòn: đang thủ mà tung tuýt / lái / đạp đúng lúc đối thủ ra đòn. Phải nghỉ ra đòn `ready` giây trước đó (bấm loạn thì không có).
-  // Khởi động nhân với số của từng đòn. Tuýt / lái thì người đã xoay nghiêng, đầu ngả ra xa nên cú đang tới có thể trượt (`slip`), không trượt thì hai bên cùng có điểm
-  counter: { ready: 0.33, tuyt: 0.95, lai: 1.1, dap: 0.6, dap_sau: 0.6, slip: { body: 0.1, head: 0.5 }, stun: 0.1 }, // stun: trúng đòn đúng lúc vừa đá hụt thì choáng thêm bấy nhiêu giây
+  // Đón đòn: đang thủ mà ra đòn đúng lúc đối thủ đang ra đòn. Phải nghỉ ra đòn `ready` giây trước đó (bấm loạn thì không có), không phải vừa lao tới.
+  // `speed`: khởi động nhân với số này. `slip[đòn đón][đòn đang tới]`: khả năng cú đang tới trượt khỏi người đón (nhóm đòn: `group` ở MOVES; cú nối liên hoàn tính như `turn`), không trượt thì hai bên cùng có điểm
+  counter: { ready: 0.33, speed: { tuyt: 0.95, lai: 1.1, dap: 0.6, dap_sau: 0.6 }, stun: 0.1, // stun: trúng đòn đúng lúc vừa đá hụt thì choáng thêm bấy nhiêu giây
+    slip: { kick: { heel: 0.7 }, dap: { heel: 0.7, turn: 0.7 }, che: { turn: 0.7 }, heel: { kick: 0.7, turn: 0.7 }, punch: { kick: 0.4, turn: 0.7 } } },
+  jolt: 0.7,              // đang tuýt, lái mà ăn đá vào lưng trước thì cú xoay lệch đi: khả năng trượt
+  clash: { tuyt: 0.85, lai: 0.5 }, // chẻ gặp tuýt: cùng chân thì chẻ thắng, ngược chân thì tuýt thắng, với khả năng này; gặp lái thì chia đều. Chỉ một bên có điểm
+  back: { dap: 0.1, tuyt: 0 },     // đạp, tuýt trúng lưng: khả năng được điểm (đá thì vẫn tính như trước ngực)
+  both: 0.08,             // bị đạp mà cú đá của mình còn dưới bấy nhiêu giây là chạm: vẫn chạm, cả hai có điểm
+  pull: 0.04,             // vòng cầu đá hụt: thu chân được bấy nhiêu giây thì lùi ngược lại được
   blockExtra: 0.15,       // đá bị đỡ thì hồi đòn lâu thêm → người đỡ trả đòn được
   // Bắt bài: ra lại đúng đòn mà đối thủ vừa nếm trong `time` giây (không tính cú nối liên hoàn). Họ đỡ được thì mình hở lâu thêm `extra`, còn tay họ về ngay sau `gap` nên cú lặp sau nữa cũng đỡ được
   read: { time: 2.5, extra: 0.15, gap: 0.3 },
@@ -47,8 +53,8 @@ export const CFG = {
   // Không bao giờ tự co lại: người áp vào thì dư chân.
   chase: { dist: 0.4, speed: 5.5, lead: 2 },
   meet: 0.4,              // đòn chân trước đã duỗi được bấy nhiêu phần mà đối thủ đang lao vào thì chạm luôn: chặn được người áp sát
-  link: { near: 1.0, far: 1.95 }, // tầm của cú thứ 2, thứ 3 khi đá liên hoàn: không đuổi theo…
-  linkMiss: { near: 1.0, far: 1.9, late: 0.12 }, // …cú trước đá hụt thì mất đà: cú sau chậm thêm bấy nhiêu giây
+  link: { near: 1.0, far: 2.05 }, // tầm của cú thứ 2, thứ 3 khi đá liên hoàn: không đuổi theo…
+  linkMiss: { near: 1.0, far: 2.0, late: 0.12 }, // …cú trước đá hụt thì mất đà: cú sau chậm thêm bấy nhiêu giây
   strikeR: 0.12,          // bán kính bàn chân / nắm tay
   hurt: { body: { y: 1.27, r: 0.24 }, head: { y: 1.68, r: 0.14 } },
   full: { near: 0.21, head: 0.15, far: 0.3, side: 0.12 }, // đứng dính sát thì chân chưa duỗi: đá không có điểm (`near` thân, `head` mặt). Cú vào thân có điểm khi tâm bàn chân cách trục người trong khoảng này và không lệch quá `side`: cả bàn chân nằm trên giáp
@@ -58,7 +64,7 @@ export const CFG = {
   mash: 0.2,              // trong một cú mà bấm hoặc kéo cần tới từ 2 lần: mất nhịp, thu chân chậm thêm bấy nhiêu giây
 
   // --- thể lực (0..1): chỉ để chặn bấm loạn. Đá qua đá lại nhanh thì gần như không mệt; đá gió liên tục mới cạn, cạn thì chậm lại ---
-  gas: { punch: 0.025, push: 0.03, kick: 0.045, head: 0.055, spin: 0.09, step: 0.012, rest: 0.26, move: 0.2, touch: 0.6 }, // tốn mỗi cú / mỗi bước; hồi mỗi giây khi đứng yên / đang đi; cú chạm được người thì hoàn lại phần `touch`
+  gas: { punch: 0.025, push: 0.03, kick: 0.045, dap: 0.065, head: 0.055, spin: 0.09, step: 0.012, rest: 0.26, move: 0.2, touch: 0.6 }, // tốn mỗi cú / mỗi bước; hồi mỗi giây khi đứng yên / đang đi; cú chạm được người thì hoàn lại phần `touch`
   tired: { from: 0.35, startup: 0.4, recovery: 0.5, walk: 0.3 }, // dưới mức `from` thì bắt đầu chậm; các số sau là chậm thêm bao nhiêu phần khi cạn sạch
 
   // --- trúng đòn ---
@@ -106,33 +112,34 @@ export const RULES = {
 
 export const POINTS = { punch_body: 1, punch_head: 0, kick_body: 2, kick_head: 3, spin_body: 4, spin_head: 6 };
 
-const kick = (o) => ({ kind: 'kick', spin: false, zone: 'body', leg: 'back', ...o });
+const kick = (o) => ({ kind: 'kick', group: 'kick', spin: false, zone: 'body', leg: 'back', ...o });
 
 /**
  * Frame data. startup = khởi động (nhìn thấy được), active = khung va chạm,
  * recovery = hồi đòn, ext = tầm vươn từ thân, y = độ cao, lunge = lướt tới tối đa (tay).
  * near–far = đứng cách nhau từng này lúc bấm thì trúng người đứng yên: gần hơn là dư chân, xa hơn là không tới.
  * long = tầm khi giữ cần TỚI; stop = chặn được người lao vào; chase = đuổi theo được người lùi (`CFG.chase`).
+ * back = đoạn quay lưng về đối thủ, tính theo phần của khởi động (đo từ góc hông trong poses.js).
  * Đo từ video: vòng cầu 0,28–0,36 s từ nhấc chân tới chạm, đạp ~0,2 s, chẻ ~0,3 s, lái ~0,3 s.
  * Rút ngắn thêm khoảng 30% để chơi thấy nhanh tay, vẫn đủ lâu để mắt theo kịp đòn.
  */
 export const MOVES = {
-  dam:       { kind: 'punch', spin: false, zone: 'body', leg: 'hand', startup: 0.15, active: 0.06, recovery: 0.18, ext: 0.68, y: 1.28, lunge: 0.45, label: 'Đấm bụng', ko: 'Momtong jireugi' },
-  day:       { kind: 'push', spin: false, zone: 'body', leg: 'hand', startup: 0.12, active: 0.07, recovery: 0.2, ext: 0.58, y: 1.3, lunge: 0.15, label: 'Đẩy', ko: 'Milgi' },
+  dam:       { kind: 'punch', group: 'punch', spin: false, zone: 'body', leg: 'hand', startup: 0.15, active: 0.06, recovery: 0.18, ext: 0.68, y: 1.28, lunge: 0.45, label: 'Đấm bụng', ko: 'Momtong jireugi' },
+  day:       { kind: 'push', group: 'push', spin: false, zone: 'body', leg: 'hand', startup: 0.12, active: 0.07, recovery: 0.2, ext: 0.58, y: 1.3, lunge: 0.15, label: 'Đẩy', ko: 'Milgi' },
   nhanh:     kick({ leg: 'front', startup: 0.195, active: 0.07, recovery: 0.215, ext: 1.0, y: 1.22, near: 1.0, far: 1.55, stop: true, label: 'Vòng cầu chân trước', ko: 'Ap-bal dollyo chagi' }),
   nhanh_mat: kick({ leg: 'front', zone: 'head', startup: 0.23, active: 0.07, recovery: 0.25, ext: 0.9, y: 1.64, near: 0.9, far: 1.5, stop: true, label: 'Vòng cầu mặt chân trước', ko: 'Ap-bal eolgul dollyo chagi' }),
   tat:       kick({ startup: 0.25, active: 0.08, recovery: 0.27, ext: 1.06, y: 1.25, near: 1.3, far: 2.05, chase: true, label: 'Vòng cầu chân sau', ko: 'Dollyo chagi' }),
   tat_mat:   kick({ zone: 'head', startup: 0.29, active: 0.08, recovery: 0.32, ext: 0.92, y: 1.66, near: 1.3, far: 1.95, chase: true, label: 'Vòng cầu mặt chân sau', ko: 'Eolgul dollyo chagi' }),
   ap:        kick({ startup: 0.195, active: 0.07, recovery: 0.235, ext: 0.72, y: 1.2, near: 0.78, far: 1.12, label: 'Tạt bụng khi áp sát', ko: 'Geunjeop dollyo chagi' }),
   ap_mat:    kick({ zone: 'head', startup: 0.25, active: 0.08, recovery: 0.27, ext: 0.62, y: 1.62, near: 0.75, far: 0.98, label: 'Tạt mặt khi áp sát', ko: 'Geunjeop eolgul chagi' }),
-  che_truoc: kick({ leg: 'front', zone: 'head', startup: 0.28, active: 0.09, recovery: 0.29, ext: 0.8, y: 1.62, near: 0.85, far: 1.5, label: 'Chẻ chân trước', ko: 'Ap-bal naeryo chagi' }),
-  che_sau:   kick({ zone: 'head', startup: 0.32, active: 0.09, recovery: 0.33, ext: 0.82, y: 1.62, near: 1.35, far: 2.0, chase: true, label: 'Chẻ chân sau', ko: 'Naeryo chagi' }),
-  dap:       kick({ leg: 'front', startup: 0.205, active: 0.08, recovery: 0.245, ext: 1.08, y: 1.22, near: 0.8, far: 1.6, stop: true, label: 'Đạp bụng chân trước', ko: 'Ap-bal mireo chagi' }),
-  dap_sau:   kick({ startup: 0.26, active: 0.08, recovery: 0.29, ext: 1.08, y: 1.22, near: 1.4, far: 2.1, chase: true, label: 'Đạp bụng chân sau', ko: 'Mireo chagi' }),
-  tuyt:      kick({ spin: true, startup: 0.33, active: 0.08, recovery: 0.33, ext: 1.06, y: 1.22, near: 1.05, far: 1.65, long: { near: 1.45, far: 2.15 }, label: 'Tuýt (xoay vào bụng)', ko: 'Dwi chagi' }),
-  lai:       kick({ spin: true, zone: 'head', startup: 0.375, active: 0.08, recovery: 0.365, ext: 0.94, y: 1.64, near: 0.95, far: 1.6, long: { near: 1.4, far: 2.1 }, label: 'Lái (xoay vào mặt)', ko: 'Dwi huryeo chagi' }),
-  xoay:      kick({ spin: true, leg: 'front', startup: 0.425, active: 0.08, recovery: 0.365, ext: 1.02, y: 1.26, near: 1.6, far: 2.4, chase: true, label: 'Xoay 360 bụng', ko: 'Dolgae chagi' }),
-  xoay_mat:  kick({ spin: true, leg: 'front', zone: 'head', startup: 0.48, active: 0.08, recovery: 0.4, ext: 0.92, y: 1.66, near: 1.6, far: 2.35, chase: true, label: 'Xoay 360 mặt', ko: 'Eolgul dolgae chagi' }),
+  che_truoc: kick({ group: 'che', leg: 'front', zone: 'head', startup: 0.28, active: 0.09, recovery: 0.29, ext: 0.8, y: 1.62, near: 0.85, far: 1.45, label: 'Chẻ chân trước', ko: 'Ap-bal naeryo chagi' }),
+  che_sau:   kick({ group: 'che', zone: 'head', startup: 0.32, active: 0.09, recovery: 0.33, ext: 0.82, y: 1.62, near: 1.35, far: 2.0, chase: true, label: 'Chẻ chân sau', ko: 'Naeryo chagi' }),
+  dap:       kick({ group: 'dap', leg: 'front', startup: 0.24, active: 0.08, recovery: 0.27, ext: 1.08, y: 1.22, near: 0.8, far: 1.45, stop: true, label: 'Đạp bụng chân trước', ko: 'Ap-bal mireo chagi' }),
+  dap_sau:   kick({ group: 'dap', startup: 0.29, active: 0.08, recovery: 0.31, ext: 1.08, y: 1.22, near: 1.4, far: 2.1, chase: true, label: 'Đạp bụng chân sau', ko: 'Mireo chagi' }),
+  tuyt:      kick({ group: 'heel', back: [0.28, 1.25], spin: true, startup: 0.33, active: 0.08, recovery: 0.33, ext: 1.06, y: 1.22, near: 1.05, far: 1.65, long: { near: 1.45, far: 2.15 }, label: 'Tuýt (xoay vào bụng)', ko: 'Dwi chagi' }),
+  lai:       kick({ group: 'heel', back: [0.25, 0.7], spin: true, zone: 'head', startup: 0.375, active: 0.08, recovery: 0.365, ext: 0.94, y: 1.64, near: 0.95, far: 1.6, long: { near: 1.4, far: 2.1 }, label: 'Lái (xoay vào mặt)', ko: 'Dwi huryeo chagi' }),
+  xoay:      kick({ group: 'turn', back: [0.2, 0.52], spin: true, leg: 'front', startup: 0.425, active: 0.08, recovery: 0.365, ext: 1.02, y: 1.26, near: 1.6, far: 2.4, chase: true, label: 'Xoay 360 bụng', ko: 'Dolgae chagi' }),
+  xoay_mat:  kick({ group: 'turn', back: [0.2, 0.52], spin: true, leg: 'front', zone: 'head', startup: 0.48, active: 0.08, recovery: 0.4, ext: 0.92, y: 1.66, near: 1.6, far: 2.35, chase: true, label: 'Xoay 360 mặt', ko: 'Eolgul dolgae chagi' }),
 };
 for (const id in MOVES) MOVES[id].id = id;
 
