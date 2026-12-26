@@ -22,7 +22,7 @@ export class Hud {
     this.root = root;
     root.insertAdjacentHTML('beforeend', `
       <div id="hud" class="hidden">
-        <div class="scoreboard">${row('chung')}<div class="sb-mid"><small data-round></small><b data-time>1:30</b></div>${row('hong')}</div>
+        <div class="scoreboard">${row('chung')}<div class="sb-mid"><small data-round></small><b data-time>1:00</b></div>${row('hong')}</div>
         <div class="versus" hidden></div><div class="athlete" hidden></div><div class="rstats" hidden></div>
         <button class="skip" hidden>${tr('Bỏ qua')}</button>
         <div class="warn chung" data-warn="chung"></div><div class="warn hong" data-warn="hong"></div>

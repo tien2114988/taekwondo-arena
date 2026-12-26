@@ -4,10 +4,10 @@ import { setWomen } from '../career/names.js';
 import { isWoman } from '../fighters/looks.js';
 
 const KEY = 'tkd-settings';
-const DEFAULTS = { touchMode: 'buttons', btnSize: 72, btnOpacity: 55, music: 70, vibrate: true, story: true, quality: 'auto', fps: 120, roundSeconds: 90, lessons: [], name: '', token: '', look: 'chung', unit: '', agreed: false, signed: '', met: false, gold: 0, owned: [], ops: [], op_n: 0, day: {}, kit: 'trang', belt: 'den', mat: 'blue', hit: 'goc' }; // signed: đã chọn ở màn đăng nhập ('guest' hoặc nơi đăng nhập), trống thì hỏi; met: đã qua phần dẫn người mới; gold…day: ví xu, xem purse.js
+const DEFAULTS = { touchMode: 'buttons', btnSize: 72, btnOpacity: 55, music: 70, vibrate: true, story: true, quality: 'auto', fps: 120, roundSeconds: 60, r60: true, lessons: [], name: '', token: '', look: 'chung', unit: '', agreed: false, signed: '', met: false, gold: 0, owned: [], ops: [], op_n: 0, day: {}, kit: 'trang', belt: 'den', mat: 'blue', hit: 'goc' }; // signed: đã chọn ở màn đăng nhập ('guest' hoặc nơi đăng nhập), trống thì hỏi; met: đã qua phần dẫn người mới; r60: đã đổi hiệp mặc định từ 90 sang 60 giây; gold…day: ví xu, xem purse.js
 
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return { ...DEFAULTS, met: !!(s.signed || s.name || s.lessons?.length), ...s }; } catch { return { ...DEFAULTS }; }
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return { ...DEFAULTS, met: !!(s.signed || s.name || s.lessons?.length), ...s, ...(!s.r60 && s.roundSeconds === 90 && { roundSeconds: 60 }) }; } catch { return { ...DEFAULTS }; }
 }
 export const settings = load();
 const listeners = new Set();
