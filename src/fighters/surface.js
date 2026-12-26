@@ -6,7 +6,9 @@ import { weave, pores } from '../core/detail.js';
 import { BELTS, KITS } from './looks.js';
 
 /** Hướng bề mặt nướng từ Blender cộng thêm chi tiết lặp. */
-const layered = (base, detail, times, amount) => { const d = texture(detail, uv().mul(times)).xy.sub(0.5).mul(amount), b = base ? texture(base).xyz : vec3(0.5, 0.5, 1); return normalMap(vec3(b.xy.add(d), b.z)); };
+const layered = (base, detail, times, amount, flat) => { const d = texture(detail, uv().mul(times)).xy.sub(0.5).mul(amount), t = base ? texture(base).xyz : vec3(0.5, 0.5, 1), b = flat ? mix(t, vec3(0.5, 0.5, 1), flat) : t; return normalMap(vec3(b.xy.add(d), b.z)); };
+/** Tà áo sau: bỏ nếp nhăn nướng sẵn trong ảnh cho dễ đọc tên, chỉ giữ sớ vải. Cùng số đo với `tail` trong shaders/cloth.gdshader của app. */
+const tail = () => smoothstep(0.01, 0.09, attribute('_loose', 'float')).mul(smoothstep(0, 0.02, positionGeometry.z.negate())).mul(0.85);
 
 /**
  * Trang phục. `sway`: vạt áo và đuôi đai trễ theo hông (xyz = lệch, w = góc xoáy khi người xoay),
@@ -24,10 +26,10 @@ export class Cloth extends MeshStandardNodeMaterial {
     return super.setupPosition(builder);
   }
 }
-/** Gắn vật liệu cho trang phục (ảnh màu + nếp vải nướng từ Blender); `wrinkle` = độ nổi của sớ vải (0 = trơn), `skin` = bộ ảnh. */
-export function dress(mesh, store, { wrinkle = 0, skin = 'cloth', ...opt }) {
+/** Gắn vật liệu cho trang phục (ảnh màu + nếp vải nướng từ Blender); `wrinkle` = độ nổi của sớ vải (0 = trơn), `skin` = bộ ảnh, `jacket` = có tà áo. */
+export function dress(mesh, store, { wrinkle = 0, skin = 'cloth', jacket = false, ...opt }) {
   const m = mesh.material = new Cloth({ map: store.tex[skin], vertexColors: !!mesh.geometry.attributes.color, side: THREE.DoubleSide, ...opt }, !!mesh.geometry.attributes._loose);
-  if (wrinkle) m.normalNode = layered(store.tex[skin + '_n'], weave, 44, wrinkle); else m.normalMap = store.tex[skin + '_n'];
+  if (wrinkle) m.normalNode = layered(store.tex[skin + '_n'], weave, 44, wrinkle, jacket && tail()); else m.normalMap = store.tex[skin + '_n'];
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
 }
@@ -71,7 +73,7 @@ export function costume(pants, ...jackets) {
   t.anisotropy = 8;
   const tint = uniform(new THREE.Color(1, 1, 1)), light = uniform(0), art = uniform(0), [trim, belt, edge] = [0, 0, 0].map(() => uniform(new THREE.Vector4())); // w = 0: giữ màu đen có sẵn trong ảnh
   const color = (inked) => Fn(() => {
-    const pic = materialColor.rgb.toVar(), col = pic.mul(tint).toVar();
+    const pic = (inked ? mix(materialColor.rgb, vec3(0.768, 0.783, 0.799), tail()) : materialColor.rgb).toVar(), col = pic.mul(tint).toVar();
     If(trim.w.add(belt.w).add(edge.w).greaterThan(0), () => {
       const x = abs(p.x).toVar(), y = p.y, black = smoothstep(0.025, 0.06, max(pic.r, max(pic.g, pic.b))).oneMinus().toVar();
       If(art.greaterThan(0.5), () => { col.assign(mix(paint(art, p, col, pic.g.mul(1.2)), col, black)); });

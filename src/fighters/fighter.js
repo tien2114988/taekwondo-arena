@@ -27,7 +27,7 @@ export class Fighter extends FighterCore {
     this.rig = new Rig(this.model);
     keepOnly(this.model, ['body', 'gear', 'coat', 'armor', 'helmet', ...['skin_', 'eyes_', 'hair_'].map((k) => k + side)]);
     const part = (n) => this.model.getObjectByName(n);
-    for (const n of ['body', 'gear', 'coat']) dress(part(n), store, { roughness: 0.86, wrinkle: 0.3, skin: n === 'coat' ? 'coat' : 'cloth' });
+    for (const n of ['body', 'gear', 'coat']) dress(part(n), store, { roughness: 0.86, wrinkle: 0.3, skin: n === 'coat' ? 'coat' : 'cloth', jacket: n !== 'body' });
     this.sway = part('body').material.sway.value;
     for (const n of ['gear', 'coat']) part(n).material.sway.value = this.sway; // vạt áo và đuôi đai đung đưa cùng nhau
     this.costume = costume(part('body'), part('gear'), part('coat'));

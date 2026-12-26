@@ -74,7 +74,13 @@ function straighten(m) {
       back[i] = mix(back[i], +r, smooth(TOP, TOP - 0.03, m.p[i][1])); return i;
     });
   });
-  p.forEach((q, i) => { q[2] = mix(q[2], -0.142 + 0.6 * q[0] ** 2, 0.85 * back[i] * smooth(0.985, 0.9, q[1]) * smooth(0.21, 0.14, Math.abs(q[0]))); });
+  p.forEach((q, i) => { // mặt sau theo một đường cong trơn, xoè dần từ đai xuống gấu
+    if (!back[i] || Math.abs(q[0]) > 0.25) return;
+    const k = back[i] * smooth(0.985, 0.94, q[1]), t = Math.min(1, Math.max(0, (q[1] - 0.79) / 0.19)), a = Math.atan2(Math.max(0, -q[2]), Math.abs(q[0]));
+    const r = ((Math.cos(a) / mix(0.21, 0.171, t)) ** 2.5 + (Math.sin(a) / mix(0.145, 0.121, t)) ** 2.5) ** -0.4;
+    q[0] = mix(q[0], Math.sign(q[0]) * r * Math.cos(a), k); q[2] = mix(q[2], -r * Math.sin(a), k);
+    if (q[1] < 0.768 && Math.abs(q[0]) < 0.035) q[1] = 0.754; // gấu lõm ở giữa
+  });
   const sum = new Map(), at = p.map((q, i) => q.map((v) => v.toFixed(5)).join() + Math.round(back[i]));
   for (const [a, b, c] of f) { const v = V(p[b]).sub(V(p[a])).cross(V(p[c]).sub(V(p[a]))); for (const i of [a, b, c]) sum.set(at[i], (sum.get(at[i]) ?? V([0, 0, 0])).add(v)); }
   return { ...m, p, uv, f, back, n: n.map((v, i) => (back[i] && p[i][1] < 0.985 && Math.abs(p[i][0]) < 0.25 && sum.get(at[i])?.clone().normalize().toArray()) || v) };
