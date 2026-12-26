@@ -129,7 +129,7 @@ export class Rig {
    * @param {number} k trọng số so với clip Mixamo đang phát
    */
   apply(P, mir, k) {
-    if (k <= 0) return;
+    if (k <= 0) return this.tail();
     const s = mir ? -1 : 1, B = this.bind;
     const v = (i) => V(P[i] * s, P[i + 1], P[i + 2]);
     const hipD = facingQ(P[3] * s, P[4], P[5] * s), chD = facingQ(P[6] * s, P[7], P[8] * s);
@@ -183,5 +183,19 @@ export class Rig {
       const r = this.ik(limb, side + 'Shoulder', target, this.clearPole(limb, side + 'Shoulder', target, out), k);
       this.set(side + 'Hand', side + 'ForeArm', r.q2.multiply(B[side + 'Hand'].q), k);
     }
+    this.tail();
+  }
+
+  /** Tà áo sau rủ thẳng xuống đất, chỉ bị đùi đưa ra sau hoặc mặt thảm hất lên. Tính từ xương nên clip hay IK đều đúng. */
+  tail() {
+    const B = this.bind, b = this.bones, back = (v) => Math.atan2(-v.z, Math.abs(v.x) - v.y);
+    const legs = ['Left', 'Right'].map((s) => back(V().copy(B[s + 'Leg'].local).applyQuaternion(b[s + 'UpLeg'].quaternion).applyQuaternion(B.Hips.q).normalize()));
+    const turn = b.Hips.quaternion.clone().multiply(_q.copy(B.Hips.q).invert()), down = V(0, -1, 0).applyQuaternion(turn.invert()); // hướng rơi, nhìn từ hông
+    const lean = Math.atan2(-down.z, Math.max(0.2, -down.y)), hang = lean * THREE.MathUtils.smoothstep(-down.y, 0.3, 0.8);
+    let a = Math.max(-0.4 /* mông chặn lại */, hang, legs[0] - 0.2, legs[1] - 0.2);
+    const room = (b.Hips.position.y - 0.05) / 0.23; // ngồi bệt thì gấu áo xoè ra trên thảm
+    if (room < 1 && Math.cos(a - lean) > room) a = lean + Math.acos(Math.max(-1, room));
+    _m.makeRotationZ(Math.max(-0.35, Math.min(0.35, Math.atan2(down.x, Math.max(0.2, -down.y)) * 0.5)));
+    b.Tail.quaternion.setFromAxisAngle(SIDE, Math.min(a, 1.9)).multiply(_q.setFromRotationMatrix(_m)).premultiply(B.Tail.lq);
   }
 }

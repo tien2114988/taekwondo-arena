@@ -9,6 +9,7 @@ for (const [s, k] of [['Left', 1], ['Right', -1]]) Object.assign(J, {
   [s + 'Shoulder']: [k * 0.045, 1.49, -0.01], [s + 'Arm']: [k * 0.185, 1.472, -0.005], [s + 'ForeArm']: [k * 0.468, 1.472, -0.005], [s + 'Hand']: [k * 0.724, 1.472, -0.005],
   [s + 'UpLeg']: [k * 0.093, 0.975, 0], [s + 'Leg']: [k * 0.1, 0.527, 0.008], [s + 'Foot']: [k * 0.105, 0.09, -0.015], [s + 'ToeBase']: [k * 0.112, 0.025, 0.1], [s + 'Toe_End']: [k * 0.115, 0.022, 0.17],
 });
+J.Tail = [0, 0.965, -0.12]; // tà áo sau, xoay quanh mép đai (rig.js tail)
 export const K = structuredClone(J);
 export const D1 = norm([0.64, -0.77, 0.02]), D2 = norm([0.52, -0.84, 0.16]); // hướng bắp tay, cẳng tay trái
 const ARMPIT = norm([D1[1], -D1[0], 0]); // vuông góc bắp tay, chỉ vào sườn
@@ -50,3 +51,5 @@ export function skirtW(p) {
   const l = blend({ RightUpLeg: 1 }, { LeftUpLeg: 1 }, smooth(-0.09, 0.09, p[0]));
   return blend({ Hips: 1 }, l, 0.9 * smooth(1.0, 0.84, p[1]));
 }
+/** Tà áo sau: một tấm phẳng theo khớp Tail, không theo đùi thì chữ mới khỏi méo. */
+export const tailW = (p) => blend({ Hips: 1 }, { Tail: 1 }, smooth(1.0, 0.92, p[1]));

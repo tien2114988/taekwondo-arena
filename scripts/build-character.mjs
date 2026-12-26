@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { clamp, smooth } from './sdf.mjs';
-import { J, K, spineW, armW, torsoW, jacketW, pantsW, footW, skirtW } from './model.mjs';
+import { J, K, spineW, armW, torsoW, jacketW, pantsW, footW, skirtW, tailW } from './model.mjs';
 
 globalThis.window ??= globalThis;
 globalThis.self ??= globalThis;
@@ -30,6 +30,7 @@ hipsSrc.traverse((o) => { // rig FBX lồng bone trùng tên
   if (!(n in parent)) parent[n] = p?.isBone ? p.name.replace('mixamorig', '') : null;
   worldQ[n] ??= o.getWorldQuaternion(new THREE.Quaternion());
 });
+parent.Tail = 'Hips'; worldQ.Tail = new THREE.Quaternion();
 const one = V([1, 1, 1]), wm = {}, sculpt = {};
 const childOf = { Arm: 'ForeArm', ForeArm: 'Hand', Hand: 'Hand', UpLeg: 'Leg', Leg: 'Foot' };
 for (const n of names) {
@@ -57,11 +58,33 @@ const W = {
   head, hand: armW, foot: footW, eyes: head, brows: head, lashes: head, hair: head, tail: (p) => spineW(p[1] + 0.03),
 };
 const mixW = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k] * (1 - t); for (const k in b) o[k] = (o[k] || 0) + b[k] * t; return o; };
+const mix = (a, b, t) => a + (b - a) * t;
+/** Xẻ áo hai bên hông, từ dưới đai xuống, rồi kéo tà sau thành tấm phẳng rủ thẳng, chừa lại chút nếp. `back` = phần thuộc tà sau, 0..1. */
+function straighten(m) {
+  const p = m.p.map((q) => [...q]), n = [...m.n], uv = [...m.uv], TOP = 0.89, back = p.map((q) => smooth(0.04, -0.04, q[2])), twin = new Map();
+  const key = m.p.map((q) => q.map((v) => v.toFixed(5)).join()), low = (t) => t.every((i) => m.p[i][1] < TOP), rear = (t) => t.reduce((z, i) => z + m.p[i][2], 0) < 0;
+  const [fore, aft] = [false, true].map((r) => new Set(m.f.filter((t) => low(t) && rear(t) === r).flat().map((i) => key[i])));
+  const f = m.f.map((t) => {
+    if (!low(t)) return t;
+    const r = rear(t);
+    return t.map((i) => {
+      const cut = fore.has(key[i]) && aft.has(key[i]) && m.p[i][1] < TOP - 0.012;
+      if (cut) p[i][2] = 0; // mép xẻ thẳng một đường, không răng cưa
+      if (cut && r) { if (!twin.has(i)) { twin.set(i, p.length); p.push([m.p[i][0], m.p[i][1], 0]); n.push(n[i]); uv.push(uv[i]); back.push(1); } return twin.get(i); }
+      back[i] = mix(back[i], +r, smooth(TOP, TOP - 0.03, m.p[i][1])); return i;
+    });
+  });
+  p.forEach((q, i) => { q[2] = mix(q[2], -0.142 + 0.6 * q[0] ** 2, 0.85 * back[i] * smooth(0.985, 0.9, q[1]) * smooth(0.21, 0.14, Math.abs(q[0]))); });
+  const sum = new Map(), at = p.map((q, i) => q.map((v) => v.toFixed(5)).join() + Math.round(back[i]));
+  for (const [a, b, c] of f) { const v = V(p[b]).sub(V(p[a])).cross(V(p[c]).sub(V(p[a]))); for (const i of [a, b, c]) sum.set(at[i], (sum.get(at[i]) ?? V([0, 0, 0])).add(v)); }
+  return { ...m, p, uv, f, back, n: n.map((v, i) => (back[i] && p[i][1] < 0.985 && Math.abs(p[i][0]) < 0.25 && sum.get(at[i])?.clone().normalize().toArray()) || v) };
+}
 /** Trọng số từng đỉnh; quanh nách thì san đều theo lưới để giơ tay không gãy khúc. */
 function weights(kind, m) {
   let w = m.p.map((q, i) => W[m.tag?.[i] ?? kind](q));
+  if (m.back) w = w.map((v, i) => { const k = m.back[i] * flap(m.p[i]); return k ? mixW(v, tailW(m.p[i]), k) : v; });
   if (kind !== 'jacket') return w; // sơ mi có nếp gấp trong nách, san là lòi ra ngoài
-  const id = new Map(), key = m.p.map((q) => { const k = q.map((v) => v.toFixed(5)).join(); if (!id.has(k)) id.set(k, id.size); return id.get(k); }), near = [...id].map(() => new Set()), at = []; // đỉnh trùng chỗ (đường cắt UV) tính là một
+  const id = new Map(), key = m.p.map((q, i) => { const k = q.map((v) => v.toFixed(5)).join() + Math.round(m.back?.[i] ?? 0); if (!id.has(k)) id.set(k, id.size); return id.get(k); }), near = [...id].map(() => new Set()), at = []; // đỉnh trùng chỗ (đường cắt UV) tính là một, trừ hai mép xẻ hông
   key.forEach((k, i) => { at[k] = i; });
   for (const t of m.f) for (let e = 0; e < 3; e++) { const a = key[t[e]], b = key[t[(e + 1) % 3]]; near[a].add(b); near[b].add(a); }
   const pit = at.map((i) => { const [x, y] = m.p[i]; return smooth(0.08, 0.13, Math.abs(x)) * smooth(0.36, 0.3, Math.abs(x)) * smooth(1.12, 1.2, y) * smooth(1.46, 1.4, y); });
@@ -96,10 +119,11 @@ function build(name, parts) {
   console.log(name.padEnd(12), f.length / 3, 'tam giác,', p.length / 3, 'đỉnh');
   return mesh;
 }
+cloth.jacket = straighten(cloth.jacket);
 const part = (...names) => names.map((k) => [k, cloth[k]]);
 const root = new THREE.Group(); root.name = 'fighter'; root.add(bones.Hips);
 // lên bục thì cởi giáp: 'gear' nhường chỗ cho 'coat' (áo đủ thân, scripts/blender/coat.py)
-root.add(build('body', part('pants', 'belt', 'sock')), build('gear', part('jacket', 'vest', 'glove')), build('coat', [['jacket', read('coat')]]), build('armor', part('panel')), build('helmet', part('helmet', 'chin')), build('suit', [...part('shirt', 'collar', 'tie', 'strapbelt', 'shoe'), ['trousers', cloth.pants, NAVY]]));
+root.add(build('body', part('pants', 'belt', 'sock')), build('gear', part('jacket', 'vest', 'glove')), build('coat', [['jacket', straighten(read('coat'))]]), build('armor', part('panel')), build('helmet', part('helmet', 'chin')), build('suit', [...part('shirt', 'collar', 'tie', 'strapbelt', 'shoe'), ['trousers', cloth.pants, NAVY]]));
 const EXTRA = ['minjun', 'kofi', 'omar', 'nils', 'linh', 'anna', 'ada', 'mina', 'bao', 'thu']; // mỗi người một file, web chỉ tải khi có mặt trong trận
 function person(who) {
   const m = read(who + '_mesh');

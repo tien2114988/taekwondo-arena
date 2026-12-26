@@ -97,3 +97,18 @@ describe('bàn chân bám sàn', () => {
     expect(steps).toBeGreaterThan(6);
   });
 });
+
+it('tà áo sau không bao giờ bị đùi chọc qua, và đứng thì rủ thẳng', () => {
+  const o = new THREE.Vector3(), inv = new THREE.Matrix4(), tail = model.getObjectByName('Tail');
+  let worst = [1];
+  for (const mir of [false, true]) for (const [name, p] of frames()) {
+    pose(p, mir); inv.copy(tail.matrixWorld).invert();
+    for (const s of ['Left', 'Right']) for (const d of [0.1, 0.15, 0.2]) {
+      o.copy(at(s + 'Leg')).sub(at(s + 'UpLeg')).setLength(d).add(at(s + 'UpLeg')).applyMatrix4(inv); // hệ của tà áo: gốc ở mép đai, tấm vải ở z = -0,022
+      if (o.y < 0.03 && o.y > -0.21 && Math.abs(o.x) < 0.17 && o.z + 0.022 < worst[0]) worst = [o.z + 0.022, name, s, d, mir];
+    }
+  }
+  expect(worst[0], worst.join(' ')).toBeGreaterThan(0.075); // đùi dày chừng 7 cm
+  pose(P.STANCE);
+  expect(new THREE.Vector3(0, -1, 0).transformDirection(tail.matrixWorld).y).toBeLessThan(-0.93);
+});

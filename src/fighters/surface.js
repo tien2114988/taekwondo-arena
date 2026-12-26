@@ -1,7 +1,7 @@
 /** Vật liệu của người: vải và da, viết bằng TSL nên chạy được cả trên WebGPU lẫn WebGL 2. */
 import * as THREE from 'three';
 import { MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu';
-import { Fn, If, abs, atan, attribute, bitangentViewFrame, diffuseColor, dot, float, floor, fract, length, max, mod, select, sin, smoothstep, step, vec2, materialColor, mix, normalMap, normalView, normalViewGeometry, positionLocal, positionGeometry, positionViewDirection, texture, uniform, uv, vec3 } from 'three/tsl';
+import { Fn, If, abs, atan, attribute, bitangentViewFrame, diffuseColor, dot, float, floor, fract, frontFacing, length, max, mod, select, sin, smoothstep, step, vec2, materialColor, mix, normalMap, normalView, normalViewGeometry, positionLocal, positionGeometry, positionViewDirection, texture, uniform, uv, vec3 } from 'three/tsl';
 import { weave, pores } from '../core/detail.js';
 import { BELTS, KITS } from './looks.js';
 
@@ -65,12 +65,12 @@ const paint = Fn(([art, p, col, fold]) => {
  * Võ phục, đai (looks.js) và tên đơn vị in sau tà áo, dưới mép giáp (WT: chữ Verdana đậm, vùng 30 x 12 cm; tên dài thì ép hẹp lại cho vừa).
  * @returns {{print:(text:string)=>void, wear:(code:string)=>void}} đổi chữ, đổi đồ ("võ phục.đai", mã lạ hoặc trống thì đồ thường)
  */
-export function costume(...meshes) {
+export function costume(pants, ...jackets) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), t = new THREE.CanvasTexture(c), p = positionGeometry;
   c.width = 512; c.height = 205;
   t.anisotropy = 8;
   const tint = uniform(new THREE.Color(1, 1, 1)), light = uniform(0), art = uniform(0), [trim, belt, edge] = [0, 0, 0].map(() => uniform(new THREE.Vector4())); // w = 0: giữ màu đen có sẵn trong ảnh
-  const color = Fn(() => {
+  const color = (inked) => Fn(() => {
     const pic = materialColor.rgb.toVar(), col = pic.mul(tint).toVar();
     If(trim.w.add(belt.w).add(edge.w).greaterThan(0), () => {
       const x = abs(p.x).toVar(), y = p.y, black = smoothstep(0.025, 0.06, max(pic.r, max(pic.g, pic.b))).oneMinus().toVar();
@@ -83,10 +83,11 @@ export function costume(...meshes) {
       const stripe = abs(p.z.add(0.012)).lessThan(0.014).and(select(onLeg, leg.greaterThan(0), y.greaterThan(1).and(arm.greaterThan(0)).and(x.greaterThan(0.1)))).and(abs(art.sub(2)).greaterThan(0.5));
       col.assign(mix(col, trim.rgb.mul(pic), select(stripe, trim.w, 0)));
     });
+    if (!inked) return col;
     const at = p.xy.sub(vec2(0.15, 0.8)).div(vec2(-0.3, 0.12));
-    return mix(col, vec3(light), select(p.z.lessThan(0), texture(t, at).a, 0).mul(0.94));
-  });
-  for (const m of meshes) m.material.colorNode = color();
+    return mix(col, vec3(light), select(p.z.lessThan(0).and(frontFacing), texture(t, at).a, 0).mul(0.94));
+  })();
+  for (const m of [pants, ...jackets]) m.material.colorNode = color(m !== pants); // quần không in chữ: tà áo hất lên là lộ
   const paintIn = (u, hex) => { const k = new THREE.Color(hex || 0); u.value.set(k.r, k.g, k.b, hex ? 1 : 0); };
   return {
     print(text) {
