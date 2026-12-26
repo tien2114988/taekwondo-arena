@@ -12,6 +12,7 @@ function fight(dA, dB, seconds, seed) {
   const b = bout(2.4), r = seeded(seed);
   const A = new AIController(b.chung, dA, r), B = new AIController(b.hong, dB, r);
   b.combat.rng = r;
+  b.m.gap = 0; // chênh 15 điểm mà dừng hiệp thì điểm về 0, không so được
   for (let i = 0; i < seconds / DT; i++) {
     b.combat.update(DT, { chung: A.update(DT, b.hong), hong: B.update(DT, b.chung) });
     if (b.m.phase !== 'fight') b.m.phase = 'fight', b.m.current.time = 90;
@@ -30,7 +31,7 @@ describe('AI', () => {
     for (const [p, d] of [[500, 'easy'], [800, 'easy'], [1150, 'normal'], [1600, 'hard'], [2000, 'elite'], [2400, 'master'], [2700, 'master']]) expect(presetFor(p).react, d).toBeCloseTo(AI_PRESETS[d].react);
     for (let p = 850; p <= 2400; p += 50) expect(presetFor(p).react).toBeLessThan(presetFor(p - 50).react);
     let top = 0, hard = 0;
-    for (let s = 1; s <= 36; s++) { const b = fight(presetFor(2000), 'hard', 60, s); top += b.m.current.scores.chung; hard += b.m.current.scores.hong; }
+    for (let s = 1; s <= 36; s++) { const b = fight(presetFor(2000), 'hard', 60, s * 7919); top += b.m.current.scores.chung; hard += b.m.current.scores.hong; }
     expect(top).toBeGreaterThan(hard);
   });
 

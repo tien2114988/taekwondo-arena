@@ -237,14 +237,21 @@ export class Combat {
 
   /** Khả năng cú của `att` trượt khỏi `def` vì hai bên khắc chế nhau (CFG.counter, clash, jolt). */
   slipChance(att, def, move) {
+    if (att.linked && def.state === 'step' && !def.stepBack) return CFG.stepIn;
     if (def.state !== 'attack' || (def.phase === 'recovery' && !def.struck)) return 0;
+    const p = this.beats(att, def, move);
+    return !att.stale || def.stale ? p : p || def.move.kind === 'push' ? Math.ceil(p) : CFG.stale.slip;
+  }
+
+  beats(att, def, move) {
     const a = move.group, d = def.move.group;
     if ((a === 'che' && d === 'heel') || (a === 'heel' && d === 'che')) {
       if (def.struck) return def.slid ? 0 : 1; // cú kia đã phân định rồi
       const p = CFG.clash[a === 'che' ? def.move.id : move.id], same = att.footOf(move) === def.footOf(def.move);
       return same === (a === 'che') ? 1 - p : p;
     }
-    if (a === 'dap' && def.rounding && def.t > def.startup * 0.35) return CFG.outkick;
+    const hitAt = def.startup + def.move.active; // vòng cầu đã trúng rồi mà cú đạp ra trong lúc đó thì vẫn tính là gặp nhau
+    if (a === 'dap' && d === 'kick' && !def.linked && (def.phase === 'recovery' ? att.t > def.t - hitAt : def.t > def.startup * 0.35)) return CFG.outkick[def.move.leg];
     return Math.max(a === 'heel' && att.jolt ? CFG.jolt : 0, (def.counter && CFG.counter.slip[d]?.[att.linked ? 'turn' : a]) || 0);
   }
 
@@ -265,7 +272,6 @@ export class Combat {
     }
     const attacking = def.phase === 'active' || (def.phase === 'startup' && def.t > def.startup * 0.35 && def.move.kind === 'kick');
     const st = m.stats[att.side], trip = def.move?.leg === 'back' ? RULES.trip.heel : RULES.trip.turn;
-    const low = !graze && move.group === 'kick' && move.leg === 'back' && !att.linked && def.state === 'attack' && def.move.group === 'dap' && def.phase !== 'recovery' && def.t > def.startup * 0.35;
     const out = def.receiveHit(move, att, this.rng() < (graze ? 0 : downChance(m, def.side, move)), this.rng() < trip, graze);
     if (out === 'blocked') att.extraRec = CFG.blockExtra + (def.read ? CFG.read.extra : 0);
     else att.gas = Math.min(1, att.gas + att.cost * CFG.gas.touch); // trúng người là đánh thật; đá vào tay đỡ hay đá gió thì mất sức
@@ -299,7 +305,6 @@ export class Combat {
     else if (both) this.onEvent({ type: 'both' });
     if (down && !this.training) this.knockdown(out, def, move);
     this.onEvent({ type: 'hit', side: att.side, move, counter: hit.counter, points: pts });
-    if (low && out === 'hit') this.lowKick(def);
   }
 
   /** Đạp vào người đang đá chân sau: chân đạp dễ trúng dưới thắt lưng. */
@@ -315,6 +320,7 @@ export class Combat {
     resetCombo(this.match, att.side);
     this.cue(att, def, hit, 'jam', 0);
     this.fx.floatScore(hit.x, hit.y + 0.3, hit.z, att.slid ? tr('SƯỢT') : tr('DƯ CHÂN'), '#9aa6bd');
+    if (att.slid && att.stale && !def.stale) this.hud.callout(tr('BẮT BÀI!'), def.side); // cho người lặp bài biết vì sao trượt
     this.onEvent({ type: 'jam', side: def.side, move: hit.move });
   }
 

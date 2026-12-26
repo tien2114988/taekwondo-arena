@@ -83,7 +83,7 @@ export class AIController {
     const gap = me.gapTo(opp), tired = me.evade > 1, spent = me.evade + CFG.backStep.dist >= RULES.evadeLimit; // lùi hai nhịp rồi thì không lùi nữa kẻo bị phạt
 
     // --- mắt nhìn: trễ `react` giây ---
-    this.seen.push({ at: now, x: opp.x, z: opp.z, no: opp.attackNo, move: opp.move, phase: opp.phase, exposed: opp.exposed, t: opp.t, startup: opp.startup, far: opp.far, linked: opp.linked, foot: opp.move && opp.footOf(opp.move), rush: opp.state === 'step' && !opp.stepBack });
+    this.seen.push({ at: now, x: opp.x, z: opp.z, no: opp.attackNo, move: opp.move, phase: opp.phase, exposed: opp.exposed, t: opp.t, startup: opp.startup, far: opp.far, linked: opp.linked, stale: opp.stale, foot: opp.move && opp.footOf(opp.move), rush: opp.state === 'step' && !opp.stepBack });
     while (this.seen.length > 1 && this.seen[1].at <= now - c.react) this.seen.shift();
     const s = this.seen[0].at <= now - c.react ? this.seen[0] : null;
 
@@ -98,7 +98,7 @@ export class AIController {
     if (s && s.phase === 'startup' && s.no !== this.handled) {
       this.handled = s.no;
       if (gap < spanOf(s.move, s.far).far + (s.far ? CFG.chase.dist : 0) + 0.2) {
-        const ans = me.canAct && this.chance(c.read * (now < this.wiseTo ? 1 : 0.35)) && this.chooseAnswer(s, gap);
+        const ans = me.canAct && this.chance(c.read * (now < this.wiseTo || s.stale ? 1 : c.counter * 0.5)) && this.chooseAnswer(s, gap);
         if (ans) return this.attack(it, ans, now);
         const contact = s.at + s.startup - s.t; // ước lượng lúc đòn chạm
         const r = this.rng(), bare = me.clock + contact - now < me.guardAt; // vừa đỡ xong, cú tới này tay chưa kịp về
@@ -257,7 +257,8 @@ export class AIController {
   chooseAttack(gap, opp) {
     const c = this.cfg, stale = (id) => opp.clock - (opp.known[id.replace('+', '')] ?? -9) < CFG.read.time; // họ vừa nếm đòn này rồi: ra nữa dễ bị bắt bài
     const set = opp.canAct && opp.clock >= opp.guardAt; // họ đang thủ sẵn: đòn thu chân chậm mà bị đỡ là ăn đá trả
-    const wise = ([id, w]) => [id, w * (stale(id) ? 1 - 0.9 * c.read : 1) * (set && MOVES[id.replace('+', '')].recovery > SLOW ? 1 - 0.85 * c.punish : 1)];
+    const same = (id) => { const m = MOVES[id.replace('+', '')], me = this.self; return me.streak + 1 >= CFG.stale.from && me.kind === m.group + m.leg; }; // ra nữa là thành lặp bài
+    const wise = ([id, w]) => [id, w * (stale(id) || same(id) ? 1 - 0.9 * c.read : 1) * (set && MOVES[id.replace('+', '')].recovery > SLOW ? 1 - 0.85 * c.punish : 1)];
     const L = this.inReach(gap, [['nhanh', 2], ['tat', 2], ['dap', 0.6], ['dap_sau', 0.6], ['nhanh_mat', 2.6 * c.head], ['tat_mat', 2.6 * c.head], ['che_truoc', 1.2 * c.head], ['che_sau', 1.2 * c.head],
       ['tuyt', 1.2 * c.spin], ['tuyt+', 1.6 * c.spin], ['lai', 0.8 * c.spin], ['lai+', 1.1 * c.spin], ['xoay', 0.9 * c.spin], ['xoay_mat', 0.6 * c.spin]].map(wise), 0.12);
     if (gap < 1.4) L.push(['dam', 0.4]);
@@ -270,9 +271,9 @@ export class AIController {
     const c = this.cfg, me = this.self, g = s.linked ? 'turn' : s.move.group, spin = 2 * c.spin, che = 2 * c.head;
     const good = (id) => s.move.id !== 'tuyt' || me.footOf(MOVES[id]) === s.foot; // tuýt: chẻ cùng chân mới ăn
     const L = g === 'heel' ? [['nhanh', 2], ['tat', 2], ['dap', 1.5], ['dap_sau', 1.5], ['che_truoc', good('che_truoc') ? che : 0], ['che_sau', good('che_sau') ? che : 0]]
-      : g === 'turn' ? [['dap', 2], ['dap_sau', 2], ['che_truoc', che], ['che_sau', che], ['tuyt', spin], ['tuyt+', spin], ['lai+', spin]]
+      : g === 'turn' ? [['dap', 2], ['dap_sau', 2], ['che_truoc', che], ['che_sau', che], ['tuyt', spin], ['tuyt+', spin], ['lai+', spin], ['dam', 2]]
         : g === 'kick' ? [['tuyt', spin], ['tuyt+', spin], ['lai', spin], ['lai+', spin], ['che_truoc', che], ['che_sau', che]]
-          : g === 'dap' ? [['nhanh', 3], ['tat', 3], ['nhanh_mat', che], ['tat_mat', che]] : [];
+          : g === 'dap' ? [['nhanh', 4], ['tat', 1], ['nhanh_mat', che], ['tat_mat', che]] : [];
     const R = this.inReach(gap, L, 0.05);
     return R.length ? this.pick(R) : null;
   }
