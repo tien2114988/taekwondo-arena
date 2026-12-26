@@ -113,6 +113,8 @@ export class Hud {
     this.el.athlete.className = 'athlete ' + s;
     this.el.athlete.innerHTML = `<b>${esc(n[s][0])}</b><span>${n[s][1]}</span>`;
   }
+  /** Thầy nhắc giữa hiệp, nằm dưới bảng thống kê. */
+  corner(text) { this.tipText = text; }
   /** Thống kê lúc nghỉ giữa hiệp. */
   roundStats(r, w, secs) {
     const el = this.el.rstats;
@@ -123,6 +125,8 @@ export class Hud {
     if (!r) return;
     let left = secs;
     el.innerHTML = `<h3>${tr('%s thắng hiệp %d', esc(this.el.name[r.winner].textContent), r.index)}<small>${r.reason}</small></h3><div class="rs-score"><b class="chung">${r.scores.chung}</b><span>${tr('Tỉ số hiệp %d – %d', w.chung, w.hong)}<em></em></span><b class="hong">${r.scores.hong}</b></div>${techRows(r.tech, r.gamjeom)}`;
+    if (this.tipText) el.insertAdjacentHTML('beforeend', `<p class="corner"><b>${tr('Thầy')}</b>${this.tipText}</p>`);
+    this.tipText = '';
     const tick = () => { el.querySelector('em').textContent = tr('Hiệp %d sau %d giây', r.index + 1, Math.max(0, left--)); };
     tick();
     this.timers.rest = setInterval(tick, 1000);

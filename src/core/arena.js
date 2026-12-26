@@ -45,6 +45,7 @@ export class Arena {
   /** @param {THREE.Scene} scene sàn đấu  @param {THREE.Scene} far mọi thứ quanh sàn (được xoá phông) */
   constructor(scene, far) {
     this.group = new THREE.Group();
+    this.stageScene = scene; this.glows = [];
     scene.add(this.group);
     this.time = uniform(0);
     this.excite = uniform(0.15);
@@ -74,6 +75,16 @@ export class Arena {
     const { inner, outer, led, seat } = this.v;
     this.skirt.color.set(blend(outer, '#000000', 0.35)); this.desk.color.set(blend(led, '#000000', 0.35)); this.seats.color.set(seat);
     for (const h of this.bounce) h.groundColor.set(blend(inner, '#6a6a80', 0.35)); // sàn hắt màu ngược lên người
+  }
+
+  /** Phòng tập ban đêm: tắt khán đài và bảng đèn, chỉ còn một bóng trên trần. */
+  night(b) {
+    if (b === !!this.dark) return;
+    this.dark = b;
+    this.group.visible = !b;
+    for (const g of this.glows) g.visible = !b;
+    for (const [l, k] of [[this.key, 0.5], [this.fill, 0.3], [this.rim, 0.8], [this.bounce[0], 0.35]]) l.intensity = b ? (l.userData.day = l.intensity) * k : l.userData.day;
+    this.stageScene.environmentIntensity *= b ? 0.35 : 1 / 0.35;
   }
 
   add(geo, mat, x = 0, y = 0, z = 0, ry = 0) {
@@ -111,8 +122,8 @@ export class Arena {
     // vệt đèn quanh sàn: bên xanh, bên đỏ
     for (const [c, s] of [[0x3f7dff, -1], [0xff3b52, 1]]) {
       const glow = new THREE.MeshBasicMaterial({ color: c }), half = (STAGE + 0.56) / 2;
-      this.add(new THREE.BoxGeometry(0.05, 0.05, half * 2), glow, s * half, -0.06);
-      for (const z of [-half, half]) this.add(new THREE.BoxGeometry(half, 0.05, 0.05), glow, (s * half) / 2, -0.06, z);
+      this.glows.push(this.add(new THREE.BoxGeometry(0.05, 0.05, half * 2), glow, s * half, -0.06));
+      for (const z of [-half, half]) this.glows.push(this.add(new THREE.BoxGeometry(half, 0.05, 0.05), glow, (s * half) / 2, -0.06, z));
     }
   }
 
@@ -129,7 +140,7 @@ export class Arena {
   lights() {
     this.bounce = [new THREE.HemisphereLight(0xe4e6ff, 0x6a5fc0, 0.55)];
     this.group.add(this.bounce[0]);
-    const key = new THREE.DirectionalLight(0xfffaf2, 2.5);
+    const key = this.key = new THREE.DirectionalLight(0xfffaf2, 2.5);
     key.position.set(1.6, 12, 3.2);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);

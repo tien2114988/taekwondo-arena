@@ -98,13 +98,14 @@ export const eventNow = (C) => describe(C, CALENDAR[C.i]);
 export const table = (C, key) => { const r = ranking(C).map((x) => x.c); return Object.entries(C[key]).map(([c, pts]) => ({ c, pts })).sort((a, b) => b.pts - a.pts || r.indexOf(a.c) - r.indexOf(b.c)); };
 /** Vé Olympic không phải đánh vòng loại: đầu bảng Grand Slam và 5 người đầu bảng thế giới. */
 const direct = (C) => { const s = table(C, 'slam')[0]?.c; return [...ranking(C).map((r) => r.c).filter((c) => c !== s).slice(0, 5), ...(s ? [s] : [])]; };
-const team = (C) => (C.nat > 0 && C.nat <= (C.unit ? 5 : 3)) || rankOf(C) <= 32; // nước khác chỉ có 8 đội nên phải có huy chương
+export const team = (C) => (C.nat > 0 && C.nat <= (C.unit ? 5 : 3)) || rankOf(C) <= 32; // nước khác chỉ có 8 đội nên phải có huy chương
 const teamText = (C) => tr('%s đại hội toàn quốc hoặc top 32 thế giới', tr(C.unit ? 'Tứ kết' : 'Huy chương'));
 /** Điều kiện dự giải: [đủ chưa, chữ hiện cho người chơi]. */
 export function need(C, id) {
   switch (id) {
     case 'open2': case 'chal': return [points(C) >= 3, tr('Từ 3 điểm xếp hạng')];
-    case 'region': case 'cont': return [team(C), teamText(C)];
+    case 'region': if (C.story?.trial === 'lost' && rankOf(C) > 32) return [false, tr('Thua trận đấu tuyển')]; // rơi xuống: cùng điều kiện với cont
+    case 'cont': return [team(C), teamText(C)];
     case 'games': return [C.qf.includes(C.me) || rankOf(C) <= 32, tr('Tứ kết Vô địch %s hoặc top 32 thế giới', CONT_NAME[NATIONS[C.me].cont])];
     case 'gp1': case 'gp2': case 'gp3': return [rankOf(C) <= 32, tr('Top 32 thế giới')];
     case 'final': return [C.gpf.includes(C.me) || rankOf(C) <= 10, tr('Vào chung kết một chặng Masters hoặc top 10')];

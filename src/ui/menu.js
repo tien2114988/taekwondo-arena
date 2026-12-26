@@ -172,7 +172,9 @@ export class Menu {
   passed(i, gold = 0) {
     this.root.querySelector('#pas-title').textContent = tr('ĐẠT BÀI %d', i + 1);
     this.root.querySelector('#pas-note').textContent = LESSONS[i].title + (gold ? tr('  ·  +%d xu', gold) : '');
-    this.show('passed'); this.screens.passed.querySelector('[data-act="next"]').hidden = i + 1 >= LESSONS.length;
+    const next = this.screens.passed.querySelector('.primary'), story = !!this.mode.story; // bài tập trong cốt truyện: xong thì về lại mùa giải
+    [next.dataset.act, next.textContent] = story ? ['career', tr('TIẾP TỤC')] : ['next', tr('Bài tiếp theo')];
+    this.show('passed'); next.hidden = !story && i + 1 >= LESSONS.length;
   }
 
   /** @param {{side:string, room:boolean, foe:string}|{career:boolean, side:string}|null} net trận online: mình là bên nào, có đang trong phòng không, tên đối thủ nếu là người; hoặc trận của giải đấu  @param {{chung:string, hong:string}} names */
@@ -202,7 +204,7 @@ export class Menu {
   }
   resultButtons(net) {
     const b = this.screens.result.querySelector('nav .gold');
-    [b.dataset.act, b.textContent] = !net ? ['restart', tr('ĐẤU LẠI')] : net.career ? ['bracket', tr('NHÁNH ĐẤU')] : net.room ? ['backroom', net.cup ? tr('Về giải') : tr('Về phòng')] : ['find', tr('Đấu tiếp')];
+    [b.dataset.act, b.textContent] = !net ? ['restart', tr('ĐẤU LẠI')] : net.trial ? ['bracket', tr('TIẾP TỤC')] : net.career ? ['bracket', tr('NHÁNH ĐẤU')] : net.room ? ['backroom', net.cup ? tr('Về giải') : tr('Về phòng')] : ['find', tr('Đấu tiếp')];
     this.screens.result.querySelector('.foe').hidden = !net?.foe;
     this.points(net && !net.room && !net.career ? '…' : '');
   }

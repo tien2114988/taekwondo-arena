@@ -2,7 +2,8 @@
 import { MEDAL as MEDAL_GOLD, add } from '../core/purse.js';
 import { settings } from '../core/settings.js';
 import { lang, tr } from '../core/lang.js';
-import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, levelOf, LATE, places, award, entrants, lands } from '../career/career.js';
+import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, levelOf, LATE, places, award, entrants, lands, strength } from '../career/career.js';
+import * as story from '../career/story.js';
 import { btn, head, el } from './parts.js';
 import { icon } from './icons.js';
 import { emblem, tint } from './emblems.js';
@@ -27,13 +28,14 @@ export const CAREER_SCREENS = [
   ['unit', `${head(tr('Bạn đấu cho đoàn nào?'), '', 'renewed')}<div class="picks units" data-allow-scroll><div>${Object.values(UNITS).map((u) => `<button data-act="unit" data-code="${u.code}">${crest(u.code)}<b>${u.name}</b><em>${'★'.repeat(u.str >= 1150 ? 3 : u.str >= 970 ? 2 : 1)}</em></button>`).join('')}</div></div>`, 'page'],
   ['renew', `<h2>${tr('LÀM LẠI TỪ ĐẦU?')}</h2><p class="note">${tr('Điểm và huy chương sẽ mất hết')}</p><nav>${btn('career', tr('Giữ lại'), 'primary')}${btn('renewed', tr('Làm lại'), 'ghost')}</nav>`],
   ['career', `${head('<span id="cr-me"></span>', '<span id="cr-medals" class="medals"></span><button class="btn ghost" data-act="world" id="cr-rank"></button>')}<div class="hero" id="cr-hero"></div><ol class="road" id="cr-road" data-allow-scroll></ol>`, 'page ev'],
-  ['draw', `${head('<span id="cr-cup"></span>', '', 'career')}<div class="bk" id="cr-bracket"></div><div class="fixture" id="cr-bout"></div>`, 'page ev'],
+  ['draw', `${head('<span id="cr-cup"></span>', '', 'career')}<div class="bk" id="cr-bracket"></div><p class="taunt" id="cr-taunt" hidden></p><div class="fixture" id="cr-bout"></div>`, 'page ev'],
   ['prize', `<div class="won" id="cr-prize"></div><div class="podium" id="cr-podium"></div><p class="gain" id="cr-gain"></p>${btn('career', tr('TIẾP TỤC'), 'gold')}`, 'result ev'],
   ['world', `${head(tr('Xếp hạng'), '<div class="seg" id="cr-tabs"></div>', 'career')}<div class="list world"><ol id="cr-world" data-allow-scroll></ol></div>`, 'page'],
+  ['story', `<button class="say" data-act="say"><b id="cr-by"></b><span id="cr-line" aria-live="polite"></span><i>›</i></button><nav id="cr-picks"></nav><button class="btn ghost hush" data-act="hush">${tr('Bỏ qua')}</button>`, 'tale'],
 ];
 
 export class CareerScreens {
-  /** @param {{menu:object, onHome:()=>void, onAward:(a:object)=>void}} d onHome: bỏ trận đang có, về cảnh nền; onAward: lễ trao huy chương */
+  /** @param {{menu:object, onHome:()=>void, onAward:(a:object)=>void, onStage:(sc:object, cast:object)=>void, onLine:(i:number)=>void}} d onHome: bỏ trận đang có, về cảnh nền; onAward: lễ trao huy chương; onStage, onLine: dựng cảnh truyện, tới câu nào */
   constructor(d) {
     Object.assign(this, d);
     this.live = false; // đang trong một trận chưa ngã ngũ
@@ -47,29 +49,75 @@ export class CareerScreens {
     if (this.live) { // bỏ giữa chừng là thua, nên hỏi lại
       if (act === 'quit') { this.menu.show('leave'); return true; }
       if (act === 'stay') { this.menu.show('pause'); return true; }
-      if (act === 'leave') { this.report(false, { chung: 0, hong: 2 }); this.onHome(); this.showDraw(); return true; }
+      if (act === 'leave') { this.report(false, { chung: this.side === 'hong' ? 2 : 0, hong: this.side === 'hong' ? 0 : 2 }); this.back(); return true; }
     }
     switch (act) {
-      case 'career': if (!this.C) this.menu.show('nation'); else if (this.C.me === 'VN' && !this.C.unit) this.menu.show('unit'); else this.showCareer(); return true;
+      case 'career': if (!this.C) this.menu.show('nation'); else if (this.C.me === 'VN' && !this.C.unit) this.menu.show('unit'); else { story.before(this.C); this.tell(() => this.showCareer()); } return true;
       case 'nation': if (data.code === 'VN') { this.C = null; this.menu.show('unit'); } else this.begin(data.code); return true;
       case 'unit': if (this.C) { this.C.unit = data.code; this.save(); this.showCareer(); } else this.begin('VN', data.code); return true;
       case 'renewed': this.menu.show('nation'); return true;
       case 'look': this.showCareer(+data.i); return true;
       case 'enter': if (!this.C.cup) { enter(this.C); this.save(); this.showDraw(true); } else this.showDraw(); return true;
-      case 'pass': { const { C } = this, y = C.year; do finish(C); while (C.year === y && !need(C, eventNow(C).id)[0]); this.save(); this.showCareer(); return true; } // giải chưa đủ điều kiện thì qua luôn một lượt
+      case 'pass': { const { C } = this, y = C.year; do this.close(); while (C.year === y && !need(C, eventNow(C).id)[0]); this.save(); this.act('career'); return true; } // giải chưa đủ điều kiện thì qua luôn một lượt
       case 'fight': this.fight(); return true;
-      case 'bracket': this.onHome(); this.showDraw(); return true;
-      case 'prize': { const ev = eventNow(this.C), r = finish(this.C); this.save(); if (r.id !== 'qual') r.gold = add(MEDAL_GOLD[r.place] || 0); this.showPrize(r, ev); return true; }
+      case 'bracket': this.back(); return true;
+      case 'prize': { const ev = eventNow(this.C), r = this.close(); this.save(); if (r.id !== 'qual') r.gold = add(MEDAL_GOLD[r.place] || 0); this.showPrize(r, ev); return true; }
       case 'world': this.showWorld(data.tab); return true;
+      case 'say': if (!this.ends()) this.line(this.at + 1); return true;
+      case 'pick': story.pick(this.C, +data.i); this.line(this.at + 2); return true;
+      case 'hush': { const { lines, end } = this.sc; if (this.sc.id === 'start') story.pick(this.C, 0); if (end === 'trial') this.line(lines.length - 1); else this.told(); return true; }
+      case 'told': this.told(); return true;
+      case 'lesson': { const i = story.cure(this.C); story.told(this.C); story.state(this.C).up = true; this.save(); this.menu.start({ type: 'train', lesson: i, story: true }); return true; }
+      case 'trial': this.fightTrial(); return true;
+      case 'yield': story.tried(this.C, false); this.save(); this.tell(); return true;
       default: return false;
     }
   }
-  begin(me, unit) { this.C = newCareer(me, unit); this.save(); this.showCareer(); }
+  begin(me, unit) { this.C = newCareer(me, unit); this.save(); this.act('career'); }
+  /** Khép giải hiện tại (vừa đánh xong hoặc bỏ qua) rồi ghi vào truyện. */
+  close() { const { C } = this, { away } = story.state(C), there = eventNow(C).id === 'oly' && !!away && entrants(C, 'oly').includes(away), r = finish(C); story.after(C, r, there); return r; }
+  /** Từ trận đấu trở ra. */
+  back() { this.onHome(); this.tell(() => (this.C.cup ? this.showDraw() : this.showCareer())); }
+
+  // ---------- cốt truyện ----------
+  /** Kể hết các cảnh đang chờ rồi mới làm tiếp `next`. */
+  tell(next = this.next) {
+    const { C } = this, s = story.state(C), rival = (c, id) => (c ? this.who(c, id) : { short: '' }), home = rival(s.home, 'nat'), away = rival(s.away, '');
+    this.next = next;
+    this.sc = story.scene(C, { me: this.who(C.me, 'nat').short, home: home.short, away: away.short });
+    if (!this.sc) { this.next = null; if (this.staged) { this.staged = false; this.onHome(); } return next(); }
+    this.staged = true;
+    this.names = { me: this.who(C.me, 'nat').name, coach: tr('Thầy'), home: home.name, away: away.name };
+    this.onStage(this.sc, { me: this.unit(C.me, this.who(C.me, 'nat')), home: s.home && [home.name, s.home[0] === '#' ? C.me : s.home, this.unit(s.home, home)], away: s.away && [away.name, s.away, this.unit(s.away, away)] });
+    this.menu.show('story');
+    this.line(0);
+  }
+  told() { story.told(this.C); this.save(); this.tell(); }
+  /** Câu cuối của cảnh có nút riêng thì phải bấm nút đó. */
+  ends() { return this.$('picks').children.length > 0; }
+  line(i) {
+    const { lines, end } = this.sc, l = lines[i], last = i === lines.length - 1, ask = lines[i + 1]?.by === 'ask';
+    if (!l) return this.told();
+    this.at = i;
+    if (i) this.onLine(i);
+    this.$('by').textContent = this.names[l.by]; this.$('by').parentElement.className = `say ${l.by}`;
+    this.$('line').innerHTML = l.text;
+    this.$('picks').innerHTML = ask ? lines[i + 1].text.map((t, k) => `<button class="btn" data-act="pick" data-i="${k}">${t}</button>`).join('')
+      : last && end === 'trial' ? btn('trial', tr('VÀO TRẬN'), 'gold') + btn('yield', tr('Nhường suất này'), 'ghost') : last && end === 'lesson' ? btn('lesson', tr('TẬP NGAY'), 'gold') + btn('told', tr('Để sau'), 'ghost') : '';
+    this.menu.screens.story.classList.toggle('asks', this.ends());
+    (this.$('picks').firstChild || this.$('by').parentElement).focus({ preventScroll: true });
+  }
+  /** Trận đấu tuyển với kình địch trong nước, ngoài nhánh đấu. */
+  fightTrial() {
+    const { C } = this, { home } = story.state(C), [chung, hong] = [C.me, home].map((c) => this.card(c, 'nat')), title = tr('Đấu tuyển');
+    this.live = this.trial = true; this.side = 'chung';
+    this.menu.start({ type: 'ai', career: { trial: true, foe: [this.who(home, 'nat').name, C.me], id: 'nat', title, board: [title.toUpperCase(), ''], side: 'chung', chung, hong, level: strength(C, home) } });
+  }
 
   /** Võ sĩ `c` ở giải đang đánh; mình thì hiện tên người chơi. */
   who(c, id = eventNow(this.C).id) { const w = who(this.C, c, id); return c === this.C.me ? { ...w, name: esc(settings.name || tr('Bạn')), short: esc(settings.name || tr('Bạn')) } : w; }
   /** Tên, đoàn kèm hạng, cờ, cờ dạng chữ cho bảng điểm, chữ trên áo. */
-  card(c) { const w = this.who(c); return [c === this.C.me ? settings.name || tr('Bạn') : w.name, c[0] === '#' || w.crest ? w.team : tr('%s · Hạng %d', w.team, rankOf(this.C, c)), mark(w), w.crest ? '' : w.flag, this.unit(c, w)]; }
+  card(c, id) { const w = this.who(c, id); return [c === this.C.me ? settings.name || tr('Bạn') : w.name, c[0] === '#' || w.crest ? w.team : tr('%s · Hạng %d', w.team, rankOf(this.C, c)), mark(w), w.crest ? '' : w.flag, this.unit(c, w)]; }
   /** Chữ trên áo: giải trong nước là tên đoàn, giải quốc tế là mã nước. */
   unit(c, w) { const u = w.crest || c[0] === '#' ? w.team.toUpperCase() : IOC[c]; return c === this.C.me ? myUnit(u) : u; }
 
@@ -80,7 +128,13 @@ export class CareerScreens {
     this.side = side;
   }
   /** Trận vừa ngã ngũ: ghi ngay, để tải lại trang không đánh lại được trận đã thua. */
-  report(win, rounds) { if (!this.live) return; this.live = false; played(this.C, win, this.side === 'hong' ? [rounds.hong, rounds.chung] : [rounds.chung, rounds.hong]); this.save(); }
+  report(win, rounds, hurt) {
+    if (!this.live) return;
+    const { C } = this, s = this.side === 'hong' ? [rounds.hong, rounds.chung] : [rounds.chung, rounds.hong];
+    this.live = false;
+    if (this.trial) { this.trial = false; story.tried(C, win, hurt); } else { const { foe, k } = bout(C); story.fought(C, foe, win, s.join('–'), k, hurt); played(C, win, s); }
+    this.save();
+  }
 
   theme(id, ev) { this.menu.screens[id].style.cssText = tint(ev); }
 
@@ -125,6 +179,8 @@ export class CareerScreens {
     box.className = `bk n${size * 2} ${fresh ? 'fresh' : ''} ${cup.id === 'oly' ? 'rep' : ''}`; box.style.setProperty('--end', `${size * 0.16 + 0.4}s`);
     box.innerHTML = `${left}<div class="mid">${emblem(ev)}<h4>${cup.stop === 2 ? tr('Vé Thế giới') : tr('Chung kết')}</h4>${match(top, false)}</div>${right}${cup.id === 'oly' ? `<div class="bronze">${extra('rep')}${extra('br')}</div>` : ''}`;
     this.$('cup').innerHTML = ev.name;
+    const say = b && story.taunt(C, b.foe, b.k).replace('{me}', this.who(C.me).short);
+    this.$('taunt').hidden = !say; this.$('taunt').innerHTML = say ? `<b>${this.who(b.foe).short}</b>${say}` : '';
     if (b) { const face = (c, r) => { const w = this.who(c), t = this.card(c)[1]; return `<div class="face ${r}">${mark(w)}<span><b>${w.name}</b><small>${t}</small></span></div>`; }; this.$('bout').innerHTML = `${face(b.side === 'chung' ? C.me : b.foe, 'chung')}<em>${STAGE[b.k]}</em>${face(b.side === 'chung' ? b.foe : C.me, 'hong')}${btn('fight', tr('VÀO TRẬN'), 'gold')}`; }
     else this.$('bout').innerHTML = `<p>${this.standing(cup)}</p>${btn('prize', tr('NHẬN KẾT QUẢ'), 'gold')}`;
     this.menu.show('draw');
