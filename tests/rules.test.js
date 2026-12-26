@@ -77,9 +77,27 @@ describe('hai người cùng đá', () => {
       if (!(stop(fast) || stop(slow)) || fast.startup === slow.startup) expect(n, `${p} – ${q}`).toEqual([1, 1]);
     }
   });
-  it('cú đạp tới trước rõ ràng thì chặn đứng cú đá; chạm gần như cùng lúc thì cả hai có điểm', () => {
-    const go = (late) => { const b = bout(1.4).run(late, { attack: 'dap' }).run(1.3, {}, { attack: 'tat' }); return [b.count('hit', 'chung'), b.count('hit', 'hong')]; };
-    expect([go(0.15), go(DT)]).toEqual([[1, 0], [1, 1]]);
+  /** CHUNG đạp, HONG đá `q`; `late` > 0 là HONG ra sau. `roll` là số ngẫu nhiên của trọng tài. */
+  const meet = (p, q, late, roll = 0.5, hong = {}) => {
+    const b = bout(1.42), a = { attack: p }, k = { ...hong, attack: q }; b.combat.rng = () => roll;
+    b.run(Math.abs(late) || DT, late < 0 ? {} : a, late > 0 ? {} : k).run(1.2, late < 0 ? a : {}, late > 0 ? k : {});
+    return { pts: ['chung', 'hong'].map((s) => b.events.filter((e) => e.type === 'hit' && e.side === s).reduce((n, e) => n + e.points, 0)), low: b.m.current.gamjeom.chung };
+  };
+  it('đạp gặp vòng cầu chân trước hay chân sau thì không có điểm, còn vòng cầu thì có', () => {
+    for (const p of ['dap', 'dap_sau']) for (const q of ['nhanh', 'nhanh_mat', 'tat', 'tat_mat']) for (const late of [-0.1, 0, 0.1]) {
+      const { pts, low } = meet(p, q, late);
+      expect([pts[0], pts[1] > 0, low], `${p} – ${q} ${late}`).toEqual([0, true, 0]);
+    }
+  });
+  it('đạp vào người đang đá chân sau thì có khi trúng dưới thắt lưng: gam-jeom; chân trước thì không', () => {
+    for (const late of [-0.1, 0, 0.1]) expect([meet('dap', 'tat', late, 0.1).low, meet('dap', 'nhanh', late, 0.1).low], late).toEqual([1, 0]);
+  });
+  it('đạp đã gần chạm mà họ mới nhấc chân thì vẫn chặn được', () => {
+    expect(meet('dap', 'tat', 0.28).pts).toEqual([2, 0]);
+  });
+  it('vòng cầu nhanh hơn đạp rõ rệt', () => {
+    expect(MOVES.dap.startup / MOVES.nhanh.startup).toBeGreaterThan(1.4);
+    expect(MOVES.dap_sau.startup / MOVES.tat.startup).toBeGreaterThan(1.35);
   });
   /** HONG tung cú xoay, CHUNG đạp chặn; `roll` là số ngẫu nhiên của trọng tài. */
   const trip = (id, roll, wait = 0.1) => { const near = id !== 'xoay', b = bout(near ? 1.5 : 1.8); b.combat.rng = () => roll; return b.run(wait, {}, { attack: id }).run(1.5, { attack: near ? 'dap' : 'dap_sau' }); };

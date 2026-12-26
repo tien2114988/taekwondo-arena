@@ -52,8 +52,8 @@ Luật chọn đòn ở `moveFor()`. Nút sáng viền xanh khi đối thủ đa
 | Tạt mặt khi áp sát | Geunjeop eolgul chagi | 3 | 0,25 | 0,08 | 0,27 | 0,47 | 0,75–0,98 | – |
 | Chẻ chân trước | Ap-bal naeryo chagi | 3 | 0,28 | 0,09 | 0,29 | 0,49 | 0,85–1,45 | – |
 | Chẻ chân sau | Naeryo chagi | 3 | 0,32 | 0,09 | 0,33 | 0,63 | 1,35–2,00 | đuổi theo |
-| Đạp bụng chân trước | Ap-bal mireo chagi | 2 | 0,24 | 0,08 | 0,27 | 0,47 | 0,80–1,45 | chặn áp sát |
-| Đạp bụng chân sau | Mireo chagi | 2 | 0,29 | 0,08 | 0,31 | 0,61 | 1,40–2,10 | đuổi theo |
+| Đạp bụng chân trước | Ap-bal mireo chagi | 2 | 0,30 | 0,08 | 0,27 | 0,47 | 0,80–1,45 | chặn áp sát |
+| Đạp bụng chân sau | Mireo chagi | 2 | 0,35 | 0,08 | 0,31 | 0,61 | 1,40–2,10 | đuổi theo |
 | Tuýt (xoay vào bụng) | Dwi chagi | 4 | 0,33 | 0,08 | 0,33 | 0,53 | 1,05–1,65 | – |
 | Tuýt (xoay vào bụng, giữ TỚI) | Dwi chagi | 4 | 0,33 | 0,08 | 0,33 | 0,63 | 1,45–2,15 | đuổi theo |
 | Lái (xoay vào mặt) | Dwi huryeo chagi | 6 | 0,375 | 0,08 | 0,365 | 0,565 | 0,95–1,60 | – |
@@ -112,18 +112,19 @@ Trong bài tập, đối thủ ra đòn chậm hơn (×1,75) và hồi đòn lâ
 
 Để người thủ có cửa trước người lao vào đánh liên tục. Có hiệu lực khi đối thủ đang tung đòn mà mình đã nghỉ ra đòn ít nhất 0,33 giây (`ready`), nên bấm loạn thì không bao giờ được hưởng.
 
-Khởi động khi đón (`speed`): đạp ×0,6, tuýt ×0,95, lái ×1,1, đòn khác như thường. Vừa lao tới thì không tính là đón.
+Khởi động khi đón (`speed`): đạp ×0,5 (gặp vòng cầu đơn thì không được hưởng), tuýt ×0,95, lái ×1,1, đòn khác như thường. Vừa lao tới thì không tính là đón.
 
 Khả năng cú đang tới trượt khỏi người đón (`slip`, 0 điểm, hở như đá hụt); không trượt thì cả hai cùng có điểm:
 
 | Đón bằng | Vòng cầu | Tuýt, lái | 360, cú nối của kẹp leo |
 |---|---|---|---|
 | Vòng cầu | – | 70% | – |
-| Đạp | – (chạm trước thì chặn đứng) | 70% | 70% |
-| Chẻ | – | xem dưới | 70% |
+| Đạp | thua, xem dưới | 70% | 70% |
+| Chẻ | 50% | xem dưới | 70% |
 | Tuýt, lái | 70% | – | 70% |
 | Đấm | 40% | – | 70% |
 
+- **Đạp gặp vòng cầu đơn** (chân trước, chân sau, bụng hay mặt): vòng cầu đã đi quá 35% khởi động thì cú đạp trượt 95% (`outkick`); vòng cầu chạm trước thì cú đạp bị chặn đứng. Gặp **chân sau** thì thêm 30% (`RULES.low`) bị phạt đá thấp. Đạp chỉ còn ăn khi họ mới nhấc chân, hoặc đá hụt rồi. Cú nối của kẹp leo không tính: đạp vẫn trị được.
 - **Chẻ gặp tuýt** (`clash`), ai ra trước cũng vậy: đá cùng chân (cùng trái hoặc cùng phải) thì 85% chẻ ăn, ngược chân thì 85% tuýt ăn. **Chẻ gặp lái**: 50–50. Mỗi lần chỉ một bên có điểm.
 - Chân nào (`footOf`): vào hiệp CHUNG chân trái trước, HONG chân phải trước; đá chân sau xong thì chân đó xuống trước (`swap`). Hình và luật dùng chung một giá trị.
 - **Lưng** (`back` của từng đòn, đo từ góc hông trong `poses.js`): tuýt quay lưng từ 28% khởi động tới hết va chạm, lái 25–70%, 360 20–52%. Trúng lưng thì vòng cầu, chẻ vẫn có điểm; đạp chỉ 10% có điểm nhưng vẫn chặn đứng, hất ra, dễ làm ngã; tuýt không có điểm nên hai cú tuýt cùng lúc là 0–0.
@@ -140,16 +141,16 @@ Vòng khắc chế theo khoảng cách: xem mục Khoảng cách. Theo đòn:
 | Nhích tới rồi đấm | Đạp hoặc chẻ tại chỗ: đấm vào chân đang đạp, đang chẻ thì 0 điểm, trúng chân là cú đấm bị chặn đứng, đạp còn hất ra xa (`push.dap`). Hoặc đứng yên đỡ rồi đá trả |
 | Nhích tới rồi đá trước, đạp, chẻ, tuýt | Đỡ rồi trả, hoặc lùi 1 nhịp rồi đá |
 | Đứng thủ chờ đỡ | Đá liên hoàn |
-| Đạp liên tục | Đỡ rồi trả, lùi rồi trả. Đạp tốn sức hơn, chậm hơn, tại chỗ ngắn hơn đá trước |
+| Đạp | Đá trước hoặc đá sau: nhanh hơn hẳn và chặn được cú đạp. Hoặc đỡ rồi trả, lùi rồi trả. Đạp tốn sức hơn, chậm hơn, tại chỗ ngắn hơn đá trước |
 | Tuýt, lái | Đá trước, đá sau hoặc đạp vào lưng; tuýt thì chẻ cùng chân |
-| Đá sau | Tuýt, lái. Đá trước nhanh quá nên phải đoán trước mới kịp |
+| Đá trước, đá sau | Tuýt, lái, chẻ, hoặc đỡ rồi trả. Đá trước nhanh quá nên phải đoán trước mới kịp |
 | 360, kẹp leo | Áp sát, đạp, chẻ, tuýt, lái. Kẹp leo trúng cú đầu rồi thì lùi hoặc áp vào ngay lúc hết choáng là cú sau hụt |
 | Đá xong bị họ lùi rồi đá trả | Vòng cầu hụt thì kéo lùi ngay (`canPull`, sau `pull` 0,04 giây thu chân): họ trả chậm từ 0,1 giây thì 1 nhịp là thoát, trả tức thì thì phải 2 nhịp |
 
 ## Hai người cùng đá
 
 - Đang tung đòn mà trúng một cú đá thì đòn vẫn đi tiếp, hai bên cùng ghi điểm nếu cùng chạm.
-- Ngoại lệ: trúng cú đạp thì đòn bị chặn, trừ khi cú đá của mình còn dưới 0,08 giây là chạm (`both`) (đang tuýt, lái thì 60% ngã, đang xoay 360 thì 5%, xem `RULES.trip`); trúng lái hoặc xoay 360 vào mặt, hoặc cú nào làm ngã, thì cũng dừng.
+- Ngoại lệ: trúng cú đạp thì đòn bị chặn (vòng cầu đơn thì cú đạp thường trượt trước, xem Đón đòn), trừ khi cú đá của mình còn dưới 0,08 giây là chạm (`both`) (đang tuýt, lái thì 60% ngã, đang xoay 360 thì 5%, xem `RULES.trip`); trúng lái hoặc xoay 360 vào mặt, hoặc cú nào làm ngã, thì cũng dừng.
 
 ## Thể lực (`CFG.gas`, `CFG.tired`)
 
@@ -188,7 +189,7 @@ Máy chỉ thấy đòn của bạn sau một khoảng trễ (`react`), không �
 
 Thấy bạn ra đòn, máy có lúc đón bằng đúng đòn khắc chế (`chooseAnswer`, 35% × `read`); vòng cầu hụt thì có lúc lùi lại ngay (50% × `read`).
 
-Thấy đối thủ lặp một đòn thì máy đổi cách đánh theo đòn đó (`stopIt`): đấm và đá chân trước thì đạp, chẻ chặn lại; đạp, chẻ, tuýt, đòn chân sau thì đứng đỡ rồi trả bằng cú nhanh nhất vừa tầm.
+Thấy đối thủ lặp một đòn thì máy đổi cách đánh theo đòn đó (`stopIt`): đấm thì đạp, chẻ chặn lại; đòn khác thì đón bằng đòn khắc chế (100% × `read`), không thì đứng đỡ rồi trả bằng cú nhanh nhất vừa tầm.
 
 "Vô địch" chỉ gặp ở các giải lớn nhất và ở máy đấu thay trong online trên 2000 điểm, không chọn được trong Đấu máy.
 
@@ -215,6 +216,7 @@ Theo thể thức thắng 2 trong 3 hiệp của luật WT 06/2026; thông số 
 | Trọng tài phạt | Chỉ người phạm lỗi, làm lại động tác lỗi (chỉ vạch, đẩy tay, nhấc gối, chỉ sàn, xua tay), rồi giơ nắm tay (`signalTime`). Lần thứ 4 báo "thêm 1 lỗi là thua hiệp". Luật mới không có hình minh hoạ nên động tác theo thói quen trên sàn |
 | Vào lại sau khi ra vạch | Hai người đi bộ (`markSpeed`) về chỗ cách nhau như cũ, gần nơi vừa dừng, trong vạch khoảng 1 m (`resumeIn`, theo hướng dẫn trọng tài Paris 2024) |
 | Lùi né | Lùi quá `evadeLimit` 1,88 m (nhịp thứ 3) mà không ra đòn. Né trúng cú đá cũng vẫn tính; ra đòn thì xoá hết, đứng lại thì quên dần 0,3 m mỗi giây |
+| Đá thấp | Đạp vào người đang đá vòng cầu chân sau: 30% (`low`) chân đạp trúng dưới thắt lưng, gam-jeom |
 | Nhấc chân doạ | 4 lần liền (`feintLimit`) không đá thật |
 | Luật 5 giây | Một người 5 giây (`passiveLimit`) không ra đòn: gam-jeom. Cả hai đứng im 3 giây thì "Gong-gyeok", đủ 5 giây thì phạt người lùi hoặc cả hai. Đẩy không tính là ra đòn |
 | Đẩy | Gam-jeom nếu đẩy đối thủ ra vạch mà không đá theo (có đá theo thì người ra vạch bị phạt), đẩy lúc đối thủ đang đá, hoặc đẩy tiếp trong 2 giây |
@@ -222,4 +224,4 @@ Theo thể thức thắng 2 trong 3 hiệp của luật WT 06/2026; thông số 
 | Áp sát 3 giây (`clinchTime`) không ai ra đòn | "Kal-yeo", tách hai người, không phạt |
 | Ngã vì trúng đòn | "Kal-yeo", dừng giờ, đếm tới 8, "Kye-sok" |
 
-Khác luật thật: hiệp 90 giây (luật mặc định 2 phút), nghỉ 10 giây, bỏ khiếu nại video và các lỗi ôm, đá dưới thắt lưng (game không có động tác đó).
+Khác luật thật: hiệp 90 giây (luật mặc định 2 phút), nghỉ 10 giây, bỏ khiếu nại video và lỗi ôm (game không có động tác đó).

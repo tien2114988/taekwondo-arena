@@ -100,6 +100,8 @@ export class FighterCore {
     if (this.t < this.startup) return 'startup';
     return this.t < this.startup + m.active ? 'active' : 'recovery';
   }
+  /** Đang tung vòng cầu đơn (không tính cú nối liên hoàn): khắc chế đạp. */
+  get rounding() { return this.state === 'attack' && this.move.group === 'kick' && !this.linked && this.phase !== 'recovery'; }
   get startup() { return this.move ? this.move.startup * this.tempo * this.slow(CFG.tired.startup) * (this.counter ? CFG.counter.speed[this.move.id] ?? 1 : 1) + this.glide : 0; }
   get recovery() { return this.move.recovery * this.slow(CFG.tired.recovery) + this.extraRec + (this.presses > 1 ? CFG.mash : 0); }
   /** Mệt tới đâu: 0 = còn khoẻ, 1 = cạn sạch. Lúc đang ra đòn thì thể lực không đổi nên nhịp đòn cũng không đổi. */
@@ -200,7 +202,7 @@ export class FighterCore {
     this.combo = combo;
     this.linked = !!link;
     this.slid = this.jolt = false;
-    this.counter = !lunging && this.clock - this.busyAt > CFG.counter.ready && opp?.state === 'attack' && opp.t > 0.04 && opp.move.kind !== 'push' && opp.phase !== 'recovery';
+    this.counter = !lunging && this.clock - this.busyAt > CFG.counter.ready && opp?.state === 'attack' && opp.t > 0.04 && opp.move.kind !== 'push' && opp.phase !== 'recovery' && !(this.move.group === 'dap' && opp.rounding); // đạp không đón được vòng cầu
     if (this.move.kind !== 'push') this.evade = 0;
     this.struck = false;
     this.presses = 0;
@@ -319,7 +321,7 @@ export class FighterCore {
 
   updateAttack(dt, opp) {
     const m = this.move, want = this.wants(opp), foot = this.gapTo(opp) - m.ext;
-    if (this.t < this.startup && this.t < (this.startup - this.glide) * CFG.commit || opp.state === 'hit') this.lunge = clamp(want, Math.max(this.lo, -this.roomBehind), this.hi); // còn chỉnh được cự ly
+    if (this.t < this.startup && this.t < (this.startup - this.glide) * CFG.commit || opp.state === 'hit') this.lunge = clamp(want, Math.max(m.group === 'dap' && opp.rounding ? 0 : this.lo, -this.roomBehind), this.hi); // còn chỉnh được cự ly; đang bị đá vòng cầu thì đạp không kịp bật lùi lấy chỗ
     if (this.far && this.t < this.startup) { // họ lùi: đuổi theo đúng quãng họ vừa lùi, có giới hạn; `lead`: nhắm trước vài bước vì họ còn đang chạy
       const lead = Math.max(0, (opp.x - opp.ox) * this.fx + (opp.z - opp.oz) * this.fz) * CFG.chase.lead, base = clamp(this.want0, this.lo, this.hi);
       if (want + lead > this.lunge && want > this.want0) {
@@ -329,7 +331,7 @@ export class FighterCore {
     }
     // chân trước duỗi gần hết mà đối thủ đang lao vào (nhảy bước hoặc đấm) thì họ tự chạy vào chân; đạp mà họ đã vào sát thì bật lùi lấy chỗ đã
     const rushing = (opp.state === 'step' && !opp.stepBack) || (opp.phase === 'startup' && opp.move.kind === 'punch');
-    if (m.stop && !this.combo && this.t < this.startup && this.t > this.startup * CFG.meet && rushing && (m.id !== 'dap' || foot >= CFG.full.near) && foot <= (m.zone === 'head' ? CFG.strikeR + CFG.hurt.head.r : CFG.full.far)) {
+    if (m.stop && !this.combo && this.t < this.startup && this.t > this.startup * (m.meet ?? CFG.meet) && rushing && (m.id !== 'dap' || foot >= CFG.full.near) && foot <= (m.zone === 'head' ? CFG.strikeR + CFG.hurt.head.r : CFG.full.far)) {
       this.glide += this.t - this.startup;
       this.lunge = this.moved;
     }
@@ -397,7 +399,7 @@ export class FighterCore {
     this.hits++;
     this.hurtZone = move.zone;
     this.invuln = CFG.invuln;
-    const outreached = kicking && this.move.kind === 'punch' && move.kind === 'kick' && !light; // chân dài hơn tay: đang đấm mà ăn đá thì cú đấm bị chặn đứng
+    const outreached = kicking && !light && (this.move.kind === 'punch' ? move.kind === 'kick' : this.move.group === 'dap' && move.group === 'kick' && !from.linked); // đang đấm mà ăn đá, đang đạp mà ăn vòng cầu: bị chặn đứng
     if (kicking && !falls && !knock && !dap && !outreached) { this.push = CFG.push.trade; return 'trade'; }
     this.push = CFG.push[dap ? 'dap' : move.zone];
     this.buffered = null;

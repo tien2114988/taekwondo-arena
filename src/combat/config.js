@@ -33,8 +33,9 @@ export const CFG = {
   perfectExtra: 0.15,     // né hoàn hảo → cửa sổ dài thêm
   // Đón đòn: đang thủ mà ra đòn đúng lúc đối thủ đang ra đòn. Phải nghỉ ra đòn `ready` giây trước đó (bấm loạn thì không có), không phải vừa lao tới.
   // `speed`: khởi động nhân với số này. `slip[đòn đón][đòn đang tới]`: khả năng cú đang tới trượt khỏi người đón (nhóm đòn: `group` ở MOVES; cú nối liên hoàn tính như `turn`), không trượt thì hai bên cùng có điểm
-  counter: { ready: 0.33, speed: { tuyt: 0.95, lai: 1.1, dap: 0.6, dap_sau: 0.6 }, stun: 0.1, // stun: trúng đòn đúng lúc vừa đá hụt thì choáng thêm bấy nhiêu giây
-    slip: { kick: { heel: 0.7 }, dap: { heel: 0.7, turn: 0.7 }, che: { turn: 0.7 }, heel: { kick: 0.7, turn: 0.7 }, punch: { kick: 0.4, turn: 0.7 } } },
+  counter: { ready: 0.33, speed: { tuyt: 0.95, lai: 1.1, dap: 0.5, dap_sau: 0.5 }, stun: 0.1, // stun: trúng đòn đúng lúc vừa đá hụt thì choáng thêm bấy nhiêu giây
+    slip: { kick: { heel: 0.7 }, dap: { heel: 0.7, turn: 0.7 }, che: { turn: 0.7, kick: 0.5 }, heel: { kick: 0.7, turn: 0.7 }, punch: { kick: 0.4, turn: 0.7 } } },
+  outkick: 0.95,          // đạp gặp cú vòng cầu đơn đang bay tới: khả năng cú đạp trượt (và ai bị vòng cầu trúng lúc đang đạp thì cú đạp bị chặn). Kẹp leo thì đạp vẫn trị được
   jolt: 0.7,              // đang tuýt, lái mà ăn đá vào lưng trước thì cú xoay lệch đi: khả năng trượt
   clash: { tuyt: 0.85, lai: 0.5 }, // chẻ gặp tuýt: cùng chân thì chẻ thắng, ngược chân thì tuýt thắng, với khả năng này; gặp lái thì chia đều. Chỉ một bên có điểm
   back: { dap: 0.1, tuyt: 0 },     // đạp, tuýt trúng lưng: khả năng được điểm (đá thì vẫn tính như trước ngực)
@@ -98,6 +99,7 @@ export const RULES = {
   countTime: 0.38,        // mỗi nhịp đếm (luật là 1 giây)
   // Đang tuýt / lái mà bị đạp thì dễ ngã (`heel`); đang xoay 360 thì hiếm (`turn`). Không ngã thì cú xoay vẫn bị chặn đứng
   trip: { heel: 0.6, turn: 0.05 },
+  low: 0.3,               // đạp vào người đang đá vòng cầu chân sau: khả năng chân đạp trúng dưới thắt lưng → gam-jeom
   // Khả năng ngã phải đếm theo loại đòn: [ngay cú đầu, chịu được mấy cú cùng loại, mỗi cú sau đó thêm bao nhiêu, knock-out]. Căn cứ: RESEARCH.md §1.9
   down: { punch_body: [0, 7, 0.01, 0.08], dap: [0.002, 99, 0, 0.1], kick_body: [0.002, 6, 0.004, 0.1], spin_body: [0.015, 3, 0.015, 0.18], kick_head: [0.015, 3, 0.012, 0.2], spin_head: [0.08, 2, 0.05, 0.35] },
   downMax: 0.25,          // ngấm bao nhiêu cú thì một cú cũng không quá mức này
@@ -134,8 +136,8 @@ export const MOVES = {
   ap_mat:    kick({ zone: 'head', startup: 0.25, active: 0.08, recovery: 0.27, ext: 0.62, y: 1.62, near: 0.75, far: 0.98, label: 'Tạt mặt khi áp sát', ko: 'Geunjeop eolgul chagi' }),
   che_truoc: kick({ group: 'che', leg: 'front', zone: 'head', startup: 0.28, active: 0.09, recovery: 0.29, ext: 0.8, y: 1.62, near: 0.85, far: 1.45, label: 'Chẻ chân trước', ko: 'Ap-bal naeryo chagi' }),
   che_sau:   kick({ group: 'che', zone: 'head', startup: 0.32, active: 0.09, recovery: 0.33, ext: 0.82, y: 1.62, near: 1.35, far: 2.0, chase: true, label: 'Chẻ chân sau', ko: 'Naeryo chagi' }),
-  dap:       kick({ group: 'dap', leg: 'front', startup: 0.24, active: 0.08, recovery: 0.27, ext: 1.08, y: 1.22, near: 0.8, far: 1.45, stop: true, label: 'Đạp bụng chân trước', ko: 'Ap-bal mireo chagi' }),
-  dap_sau:   kick({ group: 'dap', startup: 0.29, active: 0.08, recovery: 0.31, ext: 1.08, y: 1.22, near: 1.4, far: 2.1, chase: true, label: 'Đạp bụng chân sau', ko: 'Mireo chagi' }),
+  dap:       kick({ group: 'dap', leg: 'front', startup: 0.3, active: 0.08, recovery: 0.27, ext: 1.08, y: 1.22, near: 0.8, far: 1.45, stop: true, meet: 0.3, label: 'Đạp bụng chân trước', ko: 'Ap-bal mireo chagi' }),
+  dap_sau:   kick({ group: 'dap', startup: 0.35, active: 0.08, recovery: 0.31, ext: 1.08, y: 1.22, near: 1.4, far: 2.1, chase: true, label: 'Đạp bụng chân sau', ko: 'Mireo chagi' }),
   tuyt:      kick({ group: 'heel', back: [0.28, 1.25], spin: true, startup: 0.33, active: 0.08, recovery: 0.33, ext: 1.06, y: 1.22, near: 1.05, far: 1.65, long: { near: 1.45, far: 2.15 }, label: 'Tuýt (xoay vào bụng)', ko: 'Dwi chagi' }),
   lai:       kick({ group: 'heel', back: [0.25, 0.7], spin: true, zone: 'head', startup: 0.375, active: 0.08, recovery: 0.365, ext: 0.94, y: 1.64, near: 0.95, far: 1.6, long: { near: 1.4, far: 2.1 }, label: 'Lái (xoay vào mặt)', ko: 'Dwi huryeo chagi' }),
   xoay:      kick({ group: 'turn', back: [0.2, 0.52], spin: true, leg: 'front', startup: 0.425, active: 0.08, recovery: 0.365, ext: 1.02, y: 1.26, near: 1.6, far: 2.4, chase: true, label: 'Xoay 360 bụng', ko: 'Dolgae chagi' }),

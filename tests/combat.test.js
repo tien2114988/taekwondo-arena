@@ -23,7 +23,7 @@ describe('đòn & mục tiêu', () => {
     for (const b of BUTTONS.filter((x) => x !== 'dam' && x !== 'day')) for (const gap of [1, 1.5, 2.2]) {
       const body = MOVES[moveFor(b, false, gap)], head = MOVES[moveFor(b, true, gap)];
       expect(head.zone).toBe('head');
-      expect(head.startup).toBeGreaterThan(body.startup * 1.1);
+      if (body.group !== 'dap') expect(head.startup).toBeGreaterThan(body.startup * 1.1); // đạp cố ý chậm hơn chẻ: vòng cầu phải khắc chế được nó
       expect(head.recovery).toBeGreaterThan(body.recovery * 1.05);
     }
   });

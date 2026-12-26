@@ -17,7 +17,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 - **Đấu với máy** 3 mức, hơn nhau ở phản xạ; **Tập luyện** 9 bài: lùi nhịp – phản đòn, từng đòn và đá kẹp leo; thêm chế độ **Đá bao** đá tự do.
 - Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ; kéo trượt tới để áp sát rồi đẩy ra.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
-- Chỉ cú đạp chặn được cú đá của đối thủ. Ghi điểm thuần kỹ năng: đá thân phải đúng cự ly để cả bàn chân nằm trên giáp (kể cả giáp lưng), đá mặt chạm là có điểm.
+- Các đòn khắc chế nhau: đạp chặn được đấm và đòn xoay, vòng cầu khắc chế đạp, tuýt, lái và chẻ đón được vòng cầu. Ghi điểm thuần kỹ năng: đá thân phải đúng cự ly để cả bàn chân nằm trên giáp (kể cả giáp lưng), đá mặt chạm là có điểm.
 - Màn vào sân (vẫy tay, đi vào, chào, đội mũ) có khán giả hò hét và nhạc nền, bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
 - 12 nhân vật (7 nam, 5 nữ) để chọn; đối thủ mang gương mặt theo quốc gia, cùng giới với mình, mỗi người một kiểu thủ.
 - Thanh thể lực: chỉ người đá loạn xạ mới hụt hơi, đá nhanh và liên hoàn thoải mái; thở vài giây là hồi.

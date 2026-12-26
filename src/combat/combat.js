@@ -244,6 +244,7 @@ export class Combat {
       const p = CFG.clash[a === 'che' ? def.move.id : move.id], same = att.footOf(move) === def.footOf(def.move);
       return same === (a === 'che') ? 1 - p : p;
     }
+    if (a === 'dap' && def.rounding && def.t > def.startup * 0.35) return CFG.outkick;
     return Math.max(a === 'heel' && att.jolt ? CFG.jolt : 0, (def.counter && CFG.counter.slip[d]?.[att.linked ? 'turn' : a]) || 0);
   }
 
@@ -257,9 +258,14 @@ export class Combat {
     const graze = !!hit.off;
     att.struck = true;
     att.slid = hit.off === 'slip';
-    if (att.slid || (hit.off === 'near' && move.kind === 'kick' && (def.canAct || def.state === 'step'))) return this.jam(att, def, hit);
+    if (att.slid || (hit.off === 'near' && move.kind === 'kick' && (def.canAct || def.state === 'step'))) {
+      this.jam(att, def, hit);
+      if (att.slid && move.group === 'dap' && def.move.leg === 'back') this.lowKick(att);
+      return;
+    }
     const attacking = def.phase === 'active' || (def.phase === 'startup' && def.t > def.startup * 0.35 && def.move.kind === 'kick');
     const st = m.stats[att.side], trip = def.move?.leg === 'back' ? RULES.trip.heel : RULES.trip.turn;
+    const low = !graze && move.group === 'kick' && move.leg === 'back' && !att.linked && def.state === 'attack' && def.move.group === 'dap' && def.phase !== 'recovery' && def.t > def.startup * 0.35;
     const out = def.receiveHit(move, att, this.rng() < (graze ? 0 : downChance(m, def.side, move)), this.rng() < trip, graze);
     if (out === 'blocked') att.extraRec = CFG.blockExtra + (def.read ? CFG.read.extra : 0);
     else att.gas = Math.min(1, att.gas + att.cost * CFG.gas.touch); // trúng người là đánh thật; đá vào tay đỡ hay đá gió thì mất sức
@@ -293,6 +299,13 @@ export class Combat {
     else if (both) this.onEvent({ type: 'both' });
     if (down && !this.training) this.knockdown(out, def, move);
     this.onEvent({ type: 'hit', side: att.side, move, counter: hit.counter, points: pts });
+    if (low && out === 'hit') this.lowKick(def);
+  }
+
+  /** Đạp vào người đang đá chân sau: chân đạp dễ trúng dưới thắt lưng. */
+  lowKick(f) {
+    if (this.training || this.halted || this.count || this.match.current.winner || this.rng() >= RULES.low) return;
+    this.halt([{ side: f.side, reason: tr('Đá thấp dưới thắt lưng'), minor: true, foul: 'leg' }]);
   }
 
   /** Áp sát quá nên cú đá dư chân, hoặc trượt vì bị đón đòn: 0 điểm, người bị đá không khựng, người đá hở như đá hụt. */
