@@ -4,6 +4,7 @@
  */
 import { MOVES } from '../combat/config.js';
 import { tr } from '../core/lang.js';
+import { WEEKS } from './camp.js';
 import { NATIONS, describe, need, rankOf, team } from './career.js';
 
 /** Bài tập (ai/training.js) trị từng nhóm đòn. */
@@ -19,6 +20,12 @@ const add = (s, id, once = true) => { if (once && s.seen.includes(id)) return; i
 /** Mở màn sự nghiệp: chỉ kể trước Đại hội toàn quốc. */
 export function before(C) { const s = state(C); if (s.who < 0 && !C.i && !C.cup) add(s, 'start'); }
 
+/** Đang chuẩn bị cho giải: mở màn ba tuần, bữa khuya với bạn tập, và lần đầu đủ hoặc dư ký. Gọi lại bao nhiêu lần cũng được. */
+export function prep(C) {
+  const s = state(C), c = C.camp;
+  if (c.week >= WEEKS) { if (!c.dry) add(s, c.over > 0 ? 'over' : 'made'); } else if (!s.seen.includes('camp')) add(s, 'camp'); else if (!c.week && s.in && s.home) add(s, 'snack');
+}
+
 /** Vừa xong một trận của giải. @param {string} score số hiệp của mình trước  @param {string} hurt đòn làm mình thua nhiều điểm nhất, 'foul' = thua vì lùi né */
 export function fought(C, foe, win, score, stage, hurt = '') {
   const s = state(C), { id } = C.cup;
@@ -29,6 +36,7 @@ export function fought(C, foe, win, score, stage, hurt = '') {
     if (foe === s.away) { s.named ||= s.meet >= 3 || (id === 'oly' && stage === 'f'); s.meet++; s.beat = win; s.score = score; s.ev = id; }
     if (!win) s.lost = true;
   }
+  if (!win && C.camp?.dry) add(s, 'dry');
   if (win && s.up) { s.up = false; add(s, 'paid', false); }
 }
 /** Trận đấu tuyển vừa xong. */
@@ -106,6 +114,12 @@ const SCENES = {
   ticket: () => ['gym', 'win', '', [['home', tr('Có vé rồi! Có vé rồi! …Tôi la vậy chứ không có mừng giùm cậu đâu.')], ['coach', tr('Đại hội Thế giới. Thầy tưởng không bao giờ quay lại đó nữa.')]]],
   noticket: () => ['gym', 'sad', '', [me(tr('Sang năm em đi lại từ đầu.'), tr('Cho họ mượn cái vé đó một năm thôi.'), tr('Em biết mình thiếu chỗ nào rồi.')), ['coach', tr('Hồi đó thầy vô tới chung kết mà vẫn chưa học xong. Em học xong trước thầy rồi.')], ['home', tr('Sang năm hai đứa mình giành lại suất đó. Rồi một đứa đi lấy vé.')]]],
   eve: () => ['gym', 'bag', '', [['coach', tr('Ngủ đi.')], ['me', tr('Thầy cũng có ngủ đâu.')], ['coach', tr('Ngày mai nếu dẫn một điểm, còn mười giây, em làm gì?')], ['me', tr('Lùi một nhịp. Rồi đá.')]]],
+  camp: (s, C) => ['gym', 'bag', '', [['coach', tr('Ba tuần nữa cân. Hạng của em là dưới %s ký.', C.camp.max)], me(tr('Thầy cứ cho bài, em tập.'), tr('Dư có chút xíu. Em lo được.'), tr('Em ghi lại từng bữa rồi thầy.')),
+    ['coach', tr('Xuống ký từ từ, ăn cho đúng. Đừng có nhịn.')], ['coach', tr('Đủ cân là để được vô sân. Đủ sức là để ở lại trong sân.')]]],
+  snack: () => ['gym', '', '', [['home', tr('Cả đội đi ăn khuya rồi. Cậu không đi hả?')], me(tr('Mai tập sớm.'), tr('Nhà vô địch đâu có ăn khuya.'), tr('Tuần này tôi tính đủ bữa rồi.')), ['home', tr('Tôi cũng không đi. …Tại không đói thôi, đừng có nghĩ nhiều.')]]],
+  made: () => ['gym', 'win', '', [['coach', tr('Đủ cân. Xuống ăn cơm đi.')], me(tr('Dạ. Ăn xong em tập.'), tr('Thấy chưa thầy, em nói rồi mà.'), tr('Em ăn vừa thôi. Mai còn đánh.')), ['coach', tr('Ăn từ từ. No quá thì chân nặng.')]]],
+  over: () => ['gym', 'sad', '', [['coach', tr('Dư ký rồi. Được cân thêm một lần nữa thôi.')], me(tr('Em chạy.'), tr('Một lần là đủ.'), tr('Em tính sai một bữa.')), ['coach', tr('Ra mồ hôi thì kịp. Mà sức đổ ra đó là sức của ngày mai.')]]],
+  dry: () => ['gym', 'sad', '', [['coach', tr('Cuối trận chân em đứng yên. Em biết vì sao không?')], me(tr('Tại em để tới phút chót.'), tr('Tại cái cân, không phải tại em.'), tr('Em mất nước từ hôm cân.')), ['coach', tr('Lần sau lo từ tuần đầu. Đừng vắt kiệt người vì cái cân nữa.')]]],
   end: (s) => {
     const { place, there, in: chosen } = s.end, last = ['home', chosen ? tr('Đại hội toàn quốc tháng sau. Suất đó, tôi lấy lại.') : tr('Đại hội toàn quốc tháng sau. Muốn có suất thì thắng tôi đã.')];
     if (place === 1) return ['mat', 'win', '', [['coach', '…'], ['home', tr('Thầy khóc kìa.')], ['coach', tr('Đèn sân sáng quá thôi.')], ...(there ? [['away', s.named ? tr('%s. Sang năm, cũng chỗ này.', '{me}') : tr('%s. Lần này thì tôi nhớ.', '{me}')]] : []), last]];

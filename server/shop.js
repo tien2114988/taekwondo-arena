@@ -9,7 +9,7 @@ export const PRICE = {
 };
 export const PACK = ['kit.rong', 'belt.kim', 'hit.kim']; // chỉ có trong gói ủng hộ
 export const GOODS = { coins_1000: 1000, coins_5500: 5500, coins_12000: 12_000, supporter: 0 }; // mã món trên hai store → số xu
-const APP = 'io.github.tien2114988.taekwondo', DAY = 2500, MOST = 7 * DAY, ONE = 1000;
+const APP = 'io.github.tien2114988.taekwondo', IOS = 'com.kldh.taekwondotournament', DAY = 2500, MOST = 7 * DAY, ONE = 1000;
 
 /** Xu chơi được là do máy người chơi báo, nên mỗi ngày chỉ nhận thêm chừng DAY, để dành được tối đa 7 ngày. */
 export const refill = (w, now) => ({ ...w, room: Math.min(MOST, w.room + Math.floor((now - w.at) / 86_400_000 * DAY)), at: now });
@@ -35,13 +35,13 @@ export async function verify(env, via, sku, tx) {
   if (!stores(env).includes(via) || !Object.hasOwn(GOODS, sku)) return null;
   if (via === 'ios') {
     if (!/^\d{1,25}$/.test(tx)) return null;
-    const token = await jwt({ alg: 'ES256', kid: env.IAP_KEY, typ: 'JWT' }, { iss: env.IAP_ISSUER, iat: secs(), exp: secs() + 300, aud: 'appstoreconnect-v1', bid: APP }, env.IAP_SECRET);
+    const token = await jwt({ alg: 'ES256', kid: env.IAP_KEY, typ: 'JWT' }, { iss: env.IAP_ISSUER, iat: secs(), exp: secs() + 300, aud: 'appstoreconnect-v1', bid: IOS }, env.IAP_SECRET);
     for (const host of ['api.storekit', 'api.storekit-sandbox']) { // TestFlight và người duyệt app của Apple mua ở sandbox
       const r = await ask(`https://${host}.apple.com/inApps/v1/transactions/${tx}`, { headers: { Authorization: `Bearer ${token}` } });
       if (r.status === 404) continue;
       if (!r.ok) throw new Error(`${host} trả ${r.status}`);
       const p = JSON.parse(atob((await r.json()).signedTransactionInfo.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); // nhận thẳng từ Apple qua HTTPS nên không cần kiểm chữ ký
-      return p.bundleId === APP && p.productId === sku && !p.revocationDate ? { key: `ios:${p.originalTransactionId}` } : null;
+      return p.bundleId === IOS && p.productId === sku && !p.revocationDate ? { key: `ios:${p.originalTransactionId}` } : null;
     }
     throw new Error('Apple chưa thấy giao dịch'); // giao dịch mới có khi chậm vài phút
   }

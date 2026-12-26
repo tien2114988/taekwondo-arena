@@ -3,7 +3,10 @@ import { MEDAL as MEDAL_GOLD, add } from '../core/purse.js';
 import { settings } from '../core/settings.js';
 import { lang, tr } from '../core/lang.js';
 import { NATIONS, UNITS, STAGE, newCareer, migrate, season, eventNow, describe, need, points, ranking, rankOf, table, enter, played, bout, finish, who, levelOf, LATE, places, award, entrants, lands, strength } from '../career/career.js';
+import * as camp from '../career/camp.js';
 import * as story from '../career/story.js';
+import { LESSONS } from '../ai/training.js';
+import { isWoman } from '../fighters/looks.js';
 import { btn, head, el } from './parts.js';
 import { icon } from './icons.js';
 import { emblem, tint } from './emblems.js';
@@ -28,6 +31,7 @@ export const CAREER_SCREENS = [
   ['unit', `${head(tr('Bạn đấu cho đoàn nào?'), '', 'renewed')}<div class="picks units" data-allow-scroll><div>${Object.values(UNITS).map((u) => `<button data-act="unit" data-code="${u.code}">${crest(u.code)}<b>${u.name}</b><em>${'★'.repeat(u.str >= 1150 ? 3 : u.str >= 970 ? 2 : 1)}</em></button>`).join('')}</div></div>`, 'page'],
   ['renew', `<h2>${tr('LÀM LẠI TỪ ĐẦU?')}</h2><p class="note">${tr('Điểm và huy chương sẽ mất hết')}</p><nav>${btn('career', tr('Giữ lại'), 'primary')}${btn('renewed', tr('Làm lại'), 'ghost')}</nav>`],
   ['career', `${head('<span id="cr-me"></span>', '<span id="cr-medals" class="medals"></span><button class="btn ghost" data-act="world" id="cr-rank"></button>')}<div class="hero" id="cr-hero"></div><ol class="road" id="cr-road" data-allow-scroll></ol>`, 'page ev'],
+  ['camp', `${head('<span id="cr-for"></span>', '', 'road')}<div class="camp" id="cr-camp"></div>`, 'page ev'],
   ['draw', `${head('<span id="cr-cup"></span>', '', 'career')}<div class="bk" id="cr-bracket"></div><p class="taunt" id="cr-taunt" hidden></p><div class="fixture" id="cr-bout"></div>`, 'page ev'],
   ['prize', `<div class="won" id="cr-prize"></div><div class="podium" id="cr-podium"></div><p class="gain" id="cr-gain"></p>${btn('career', tr('TIẾP TỤC'), 'gold')}`, 'result ev'],
   ['world', `${head(tr('Xếp hạng'), '<div class="seg" id="cr-tabs"></div>', 'career')}<div class="list world"><ol id="cr-world" data-allow-scroll></ol></div>`, 'page'],
@@ -52,12 +56,18 @@ export class CareerScreens {
       if (act === 'leave') { this.report(false, { chung: this.side === 'hong' ? 2 : 0, hong: this.side === 'hong' ? 0 : 2 }); this.back(); return true; }
     }
     switch (act) {
-      case 'career': if (!this.C) this.menu.show('nation'); else if (this.C.me === 'VN' && !this.C.unit) this.menu.show('unit'); else { story.before(this.C); this.tell(() => this.showCareer()); } return true;
+      case 'career': if (!this.C) this.menu.show('nation'); else if (this.C.me === 'VN' && !this.C.unit) this.menu.show('unit'); else { story.before(this.C); if (this.C.camp && !this.C.cup) this.prep(); else this.tell(() => this.showCareer()); } return true;
       case 'nation': if (data.code === 'VN') { this.C = null; this.menu.show('unit'); } else this.begin(data.code); return true;
       case 'unit': if (this.C) { this.C.unit = data.code; this.save(); this.showCareer(); } else this.begin('VN', data.code); return true;
       case 'renewed': this.menu.show('nation'); return true;
       case 'look': this.showCareer(+data.i); return true;
-      case 'enter': if (!this.C.cup) { enter(this.C); this.save(); this.showDraw(true); } else this.showDraw(); return true;
+      case 'road': this.showCareer(); return true;
+      case 'enter': if (this.C.cup) this.showDraw(); else { if (!this.C.camp) camp.openCamp(this.C, isWoman(settings.look)); this.prep(); } return true;
+      case 'job': this.job(data.job); return true;
+      case 'sweat': camp.sweat(this.C); this.save(); this.showCamp(); return true;
+      case 'straight': this.C.camp = null; // không chuẩn bị: thể lực bình thường, coi như đủ cân
+      // falls through
+      case 'weighed': enter(this.C); this.save(); this.showDraw(true); return true;
       case 'pass': { const { C } = this, y = C.year; do this.close(); while (C.year === y && !need(C, eventNow(C).id)[0]); this.save(); this.act('career'); return true; } // giải chưa đủ điều kiện thì qua luôn một lượt
       case 'fight': this.fight(); return true;
       case 'bracket': this.back(); return true;
@@ -124,7 +134,7 @@ export class CareerScreens {
   fight() {
     const { C } = this, { k, foe, side } = bout(C), stage = STAGE[k], [chung, hong] = (side === 'chung' ? [C.me, foe] : [foe, C.me]).map((c) => this.card(c));
     this.live = true;
-    this.menu.start({ type: 'ai', career: { foe: [this.who(foe).name, foe[0] === '#' ? C.me : foe], id: C.cup.id, title: `${eventNow(C).name} · ${stage}`, board: [eventNow(C).name.toUpperCase(), stage.toUpperCase()], side, chung, hong, level: levelOf(C, foe, C.cup.id), late: LATE.includes(k) } });
+    this.menu.start({ type: 'ai', career: { foe: [this.who(foe).name, foe[0] === '#' ? C.me : foe], id: C.cup.id, title: `${eventNow(C).name} · ${stage}`, board: [eventNow(C).name.toUpperCase(), stage.toUpperCase()], side, daze: camp.daze(C), chung, hong, level: levelOf(C, foe, C.cup.id), late: LATE.includes(k) } });
     this.side = side;
   }
   /** Trận vừa ngã ngũ: ghi ngay, để tải lại trang không đánh lại được trận đã thua. */
@@ -147,7 +157,7 @@ export class CareerScreens {
     this.$('rank').innerHTML = `${icon('trophy')} ${tr('Hạng %d · %s điểm', rankOf(C), num(points(C)))}`;
     const gain = ev.g ? tr('+%s điểm', num(award(ev.g, 1))) : ev.id === 'slam' ? tr('+%d điểm Siêu Cúp', 100) : '', chips = [ev.id === 'nat' && C.unit ? tr('%d đoàn', n) : ev.id === 'nat' ? tr('%d đội', n) : tr('%d nước', all || n), all && tr('%d võ sĩ mỗi hạng cân', n), ev.g ? tr('Hệ số G%d', ev.g) : '', gain && `${icon('trophy')} ${gain}`];
     const state = ev.past ? `<p class="done">${ev.place ? PRIZE[ev.place] : tr('Không dự')}</p>` : !here ? `<p class="done">${tr('Sắp tới')}</p>`
-      : C.cup ? btn('enter', tr('Đấu tiếp'), 'gold') : ok ? btn('enter', tr('THAM DỰ'), 'gold') + btn('pass', tr('Bỏ qua'), 'ghost') : btn('pass', tr('Giải sau'), 'primary');
+      : C.cup ? btn('enter', tr('Đấu tiếp'), 'gold') : ok ? btn('enter', C.camp ? tr('TẬP TIẾP') : tr('THAM DỰ'), 'gold') + btn('pass', tr('Bỏ qua'), 'ghost') : btn('pass', tr('Giải sau'), 'primary');
     this.$('hero').innerHTML = `${emblem(ev)}<div class="what"><small>${tr('Mùa %d', C.year)}</small><h3>${ev.name}</h3><p class="chips">${chips.filter(Boolean).map((c) => `<span>${c}</span>`).join('')}</p>
       ${goal ? `<p>${goal}</p>` : ''}${why && !ev.past ? `<p class="${ok || free ? 'ok' : 'no'}">${icon(ok || free ? 'check' : 'lock')} ${why}</p>` : ''}</div><div class="go">${state}</div>`;
     this.$('road').innerHTML = evs.map((e, i) => `<li><button data-act="look" data-i="${i}" class="${e.now ? 'now' : e.past ? 'past' : ''} ${i === look ? 'on' : ''}" style="${tint(e)}">${emblem(e)}<b>${e.name}</b>${e.past ? (e.place && e.place <= 3 ? `<i class="md m${e.place}">${e.place}</i>` : `<i class="md">${e.place || '–'}</i>`) : need(C, e.id)[0] ? '' : `<i class="md">${icon('lock')}</i>`}</button></li>`).join('')
@@ -155,6 +165,29 @@ export class CareerScreens {
     this.menu.show('career');
     const li = this.$('road').children[look], road = this.$('road');
     road.scrollLeft = li.offsetLeft - road.offsetLeft - (road.clientWidth - li.offsetWidth) / 2;
+  }
+
+  // ---------- chuẩn bị trước giải ----------
+  prep() { story.prep(this.C); this.save(); this.tell(() => this.showCamp()); }
+  /** Việc của một tuần. Tập đòn thì vào bài tập thật; tuần đó tính ngay lúc vào bài, Đạt mới được cộng thêm. */
+  job(id) {
+    const { C } = this, i = camp.lesson(C, story.state(C).hurt ? story.cure(C) : null, LESSONS.length);
+    camp.work(C, id); this.save();
+    if (id === 'drill') this.menu.start({ type: 'train', lesson: i, story: true, camp: true }); else this.prep();
+  }
+  drilled() { camp.drilled(this.C); this.save(); }
+  showCamp() {
+    const { C } = this, c = C.camp, ev = eventNow(C), left = camp.WEEKS - c.week, heavy = c.over > 0, sign = (v) => (v > 0 ? '+' : '−') + num(Math.abs(v));
+    const meter = (name, value, pct, cls = '') => `<div class="gauge ${cls}"><span>${name}</span><b>${value}</b><i><u style="width:${Math.max(3, Math.min(100, pct))}%"></u></i></div>`;
+    const job = (id, name, note = '') => { const [fit, kg] = camp.JOBS[id]; return `<button data-act="job" data-job="${id}"><b>${name}</b><span>${tr('Thể lực %s', sign(fit))}</span><span>${tr('%s kg', sign(kg))}</span>${note && `<small>${note}</small>`}</button>`; };
+    this.theme('camp', ev);
+    this.$('for').innerHTML = ev.name;
+    this.$('camp').innerHTML = `<h3>${left ? tr('Còn %d tuần', left) : heavy ? tr('Dư %s kg', num(c.over)) : tr('Đủ cân')}</h3>
+      <div class="gauges">${meter(tr('Cân nặng · hạng dưới %d kg', c.max), tr('%s kg', num(c.max + c.over)), 60 + c.over * 13, heavy ? 'bad' : 'good')}${meter(tr('Thể lực'), c.fit, c.fit)}</div>
+      ${left ? `<div class="jobs">${job('drill', tr('Tập đòn'), tr('Đạt bài: thể lực +%d', camp.JOBS.drill[0] + camp.PASS))}${job('run', tr('Chạy bền'))}${job('diet', tr('Ăn kiêng'))}</div>` : ''}
+      <p>${left ? tr('Thể lực cao thì trúng đòn mau hồi lại') : heavy ? tr('Còn một lần cân nữa') : ''}</p>
+      <nav>${left ? (c.week ? '' : btn('straight', tr('Đi thẳng tới giải'), 'ghost')) : heavy ? btn('sweat', tr('Chạy ra mồ hôi · thể lực −%d', camp.toll(c)), 'gold') + btn('pass', tr('Rút khỏi giải'), 'ghost') : btn('weighed', tr('VÀO GIẢI'), 'gold')}</nav>`;
+    this.menu.show('camp');
   }
 
   /** @param {boolean} fresh vừa bốc thăm: tên hiện dần, hạt giống trước rồi tới người bốc thăm */

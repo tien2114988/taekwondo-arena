@@ -10,9 +10,9 @@ function enter(skipAt = Infinity) {
   for (const f of [chung, hong]) { f.wearHelmet = (b) => { f.helmet = b; }; f.perform = (a) => { f.act = a; f.t = 0; f.state = a ? 'act' : 'idle'; }; }
   const combat = new Combat({ fx: noop, hud: noop, onEvent: (e) => events.push(e.type) });
   combat.reset({ chung, hong }, { intro: true });
-  const intro = new Intro({ rig: noop, hud: noop, arena: noop, referee: noop, chung, hong, onEnd: (at) => combat.enterReady(at) });
+  const intro = new Intro({ rig: noop, hud: noop, arena: noop, referee: { root: {} }, escort: noop, chung, hong, onEnd: (at) => combat.enterReady(at) });
   intro.start({ title: '', chung: ['', ''], hong: ['', ''] });
-  for (let t = 0; t < 17; t += 1 / 120) {
+  for (let t = 0; t < 24; t += 1 / 120) {
     if (t >= skipAt) intro.skip();
     combat.update(1 / 120, { chung: NO_INTENT, hong: NO_INTENT });
     if (combat.match.phase === 'intro') for (const f of [chung, hong]) f.t += 1 / 120;
@@ -29,7 +29,7 @@ describe('màn vào sân', () => {
     expect([chung.helmet, hong.helmet]).toEqual([true, true]);
   });
   it('bấm Bỏ qua lúc nào cũng vào trận ở vạch, không bị phạt ra sân', () => {
-    for (const at of [0.1, 3, 6, 9.5, 12]) {
+    for (const at of [0.1, 3, 7, 10, 13, 16.9, 19]) {
       const { chung, hong, events } = enter(at);
       expect(events, `bỏ qua lúc ${at}`).toEqual(['ready', 'shijak']);
       expect(chung.outside || hong.outside).toBe(false);

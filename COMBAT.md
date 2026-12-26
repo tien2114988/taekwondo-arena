@@ -160,6 +160,8 @@ Chỉ để chặn người bấm loạn xạ, không để cản lối đánh n
 Dưới 0,35 bắt đầu chậm; cạn sạch thì khởi động ×1,4, hồi đòn ×1,5, đi chậm 30%. Bước lùi không chậm đi để người chơi vẫn đoán được cú né.
 Đá trượt liên tục không nghỉ: chừng 13 cú đầu bình thường rồi mới chậm dần. Đánh bình thường, kể cả đá liên hoàn, thì không bao giờ chậm (máy đấu máy: 0% thời gian bị chậm).
 
+Chế độ Giải đấu có thêm thể lực từ ba tuần chuẩn bị (`src/career/camp.js`): nó không đụng thanh sức mà đổi thời gian choáng khi trúng đòn, từ ×0,8 (thể lực 100) tới ×1,12 (thể lực 20). Máy Khó đấu máy Khó: ×0,85 thắng 60%, ×1 thắng 48%, ×1,1 thắng 42%. Đấu máy thường và đấu online luôn là ×1.
+
 ## Bị đếm, knock-out (`RULES.down`)
 
 | Loại đòn | Ngã ngay cú đầu | Chịu được | Mỗi cú sau đó thêm | Knock-out từ lần đếm thứ 3 |

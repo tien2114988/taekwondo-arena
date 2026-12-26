@@ -21,6 +21,7 @@ export class FighterCore {
   constructor(side) {
     this.side = side;
     this.facing = side === 'chung' ? 1 : -1;
+    this.daze = 1;  // trúng đòn thì choáng lâu gấp mấy lần; chỉ khác 1 ở chế độ Giải đấu (career/camp.js)
     this.tempo = 1; // >1: khởi động chậm hơn (AI mức Dễ)
     this.auto = false; // người chơi điều khiển: tự đỡ, giữ cần tới thì dừng ở cự ly đá
     this.reset(side === 'chung' ? -CFG.startGap / 2 : CFG.startGap / 2);
@@ -418,7 +419,7 @@ export class FighterCore {
     this.move = null;
     this.combo = 0;
     if (fall || falls) { this.to('down'); return fall ? 'fall' : 'down'; }
-    this.stun = CFG.stun[move.kind === 'punch' ? 'punch' : move.zone] + (caught ? CFG.counter.stun : 0);
+    this.stun = (CFG.stun[move.kind === 'punch' ? 'punch' : move.zone] + (caught ? CFG.counter.stun : 0)) * this.daze;
     this.to('hit');
     return 'hit';
   }

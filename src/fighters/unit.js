@@ -5,6 +5,9 @@ import { cleanUnit } from '../../server/rules.js';
 /** Mã cờ → mã Olympic. */
 export const IOC = Object.fromEntries('THTHA PHPHI VNVIE SGSGP IDINA MYMAS MMMYA LALAO TLTLS KHCAM BNBRU KRKOR IRIRI CNCHN UZUZB JOJOR TWTPE KZKAZ SAKSA JPJPN ININD PKPAK LBLBN AFAFG MNMGL KGKGZ TJTJK HKHKG NPNEP QAQAT AEUAE PSPLE LKSRI MOMAC BHBRN OMOMA BTBHU TRTUR HRCRO HUHUN GBGBR FRFRA ITITA ESESP BEBEL RSSRB GRGRE AZAZE PLPOL DKDEN DEGER BRBRA USUSA MXMEX CACAN COCOL CUCUB CLCHI ARARG DODOM TNTUN CICIV EGEGY MAMAR NENIG SNSEN MLMLI NGNGR BFBUR KEKEN AUAUS PGPNG FJFIJ TOTGA NZNZL WSSAM'.split(' ').map((s) => [s.slice(0, 2), s.slice(2)]));
 
+/** Cờ (dạng chữ) của một mã Olympic, không phải mã nước thì trống. */
+export const flagOf = (unit) => { const c = Object.keys(IOC).find((k) => IOC[k] === unit); return c ? String.fromCodePoint(...[...c].map((l) => 127397 + l.charCodeAt())) : ''; };
+
 /** Tên rút còn ba chữ: từ ba tiếng thì lấy chữ đầu mỗi tiếng, ngắn hơn thì lấy ba chữ đầu. */
 export function shortName(name) {
   const w = name.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').replace(/đ/gi, 'D').toUpperCase().replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean);

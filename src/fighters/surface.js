@@ -159,7 +159,7 @@ export function keepOnly(model, names) {
 
 /** Đổi gương mặt: bỏ da, mắt, tóc cũ, gắn lưới của người mới vào cùng bộ xương. */
 export function swapHead(model, from, who) {
-  const body = model.getObjectByName('body'), old = [], add = [];
+  const body = model.getObjectByName('body') || model.getObjectByName('suit'), old = [], add = [];
   model.traverse((o) => { if (/^(skin|eyes|hair|tail)_/.test(o.name)) old.push(o); });
   from.traverse((o) => { if (o.isSkinnedMesh && o.name.endsWith('_' + who)) add.push(o); });
   for (const o of old) { o.removeFromParent(); o.material.dispose(); }

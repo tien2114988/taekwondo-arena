@@ -18,7 +18,7 @@ Cốt lõi: **giữ nhịp → lùi nhịp cho đối thủ đá hụt → phả
 - Chỉ 4 nút mà đủ đòn, bụng hoặc mặt: vòng cầu chân trước/sau, đạp/chẻ, tuýt/lái, xoay 360, đấm, tạt. Tự đỡ; kéo trượt tới để áp sát rồi đẩy ra.
 - Đi lại tự do trên cả sân: tới, lùi, vòng quanh đối thủ; máy quay đi vòng theo như truyền hình.
 - Các đòn khắc chế nhau: đạp chặn được đấm và đòn xoay, đá chân trước khắc chế đạp, tuýt, lái và chẻ đón được vòng cầu. Ghi điểm thuần kỹ năng: đá thân phải đúng cự ly để cả bàn chân nằm trên giáp (kể cả giáp lưng), đá mặt chạm là có điểm.
-- Màn vào sân (vẫy tay, đi vào, chào, đội mũ) có khán giả hò hét và nhạc nền, bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
+- Màn vào sân: từng bên đi ra từ đường hầm sau người cầm bảng đơn vị, có huấn luyện viên theo sau, rồi lên sàn, chào, đội mũ; có khán giả hò hét và nhạc nền, bảng điểm kiểu truyền hình, thống kê giữa hiệp và cuối trận.
 - 12 nhân vật (7 nam, 5 nữ) để chọn; đối thủ mang gương mặt theo quốc gia, cùng giới với mình, mỗi người một kiểu thủ.
 - Thanh thể lực: chỉ người đá loạn xạ mới hụt hơi, đá nhanh và liên hoàn thoải mái; thở vài giây là hồi.
 - Né bằng khoảng cách thật, né hoàn hảo, đá liên hoàn 3 cú, giả đòn, đỡ.
@@ -83,7 +83,7 @@ https://taekwondo-arena.tiennguyen2283.workers.dev/auth/google
 https://taekwondo-arena.tiennguyen2283.workers.dev/auth/facebook
 ```
 
-**Apple** (<https://developer.apple.com/account/resources/identifiers>, cần tài khoản nhà phát triển trả phí): bật **Sign in with Apple** cho App ID `io.github.tien2114988.taekwondo` → tạo **Services ID**, gắn vào App ID đó, Domain `taekwondo-arena.tiennguyen2283.workers.dev`, Return URL ở dưới → tạo **Key** có Sign in with Apple, tải file `.p8` (chỉ tải được một lần).
+**Apple** (<https://developer.apple.com/account/resources/identifiers>, cần tài khoản nhà phát triển trả phí): bật **Sign in with Apple** cho App ID `com.kldh.taekwondotournament` → tạo **Services ID**, gắn vào App ID đó, Domain `taekwondo-arena.tiennguyen2283.workers.dev`, Return URL ở dưới → tạo **Key** có Sign in with Apple, tải file `.p8` (chỉ tải được một lần).
 
 ```
 https://taekwondo-arena.tiennguyen2283.workers.dev/auth/apple

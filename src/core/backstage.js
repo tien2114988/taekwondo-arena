@@ -6,18 +6,23 @@ import { Official } from './referee.js';
 const SPOT = { x: 0.1, z: -1.25 }, DOOR = { x: 3.4, z: -2.4 }, KICKS = ['tat', 'nhanh', 'tat_mat', 'dap'];
 const REST = stand([0.27, -0.37, 0.08], [-0.27, -0.37, 0.08], 0, 0.03, 0.17), TALK = [stand([0.2, -0.05, 0.4], [-0.27, -0.37, 0.08], 0.08, 0.05, 0.17), stand([0.26, -0.2, 0.32], [-0.2, -0.1, 0.36], -0.05, 0.05, 0.17)];
 
+/** Huấn luyện viên mặc đồ thể thao; dùng chung cho cốt truyện và màn vào sân. */
+export function makeCoach(scene, store) {
+  const o = new Official(scene, store, ['suit'], 'referee', { roughness: 0.86, wrinkle: 0.06 });
+  trackSuit(o.model.getObjectByName('suit'), store);
+  return o;
+}
+/** Tóc bạc là thầy của mình, tóc đen là thầy bên kia. */
+export const silver = (o, b) => o.model.getObjectByName('hair_referee').material.color.setRGB(...(b ? [4.2, 4.2, 4.4] : [1, 1, 1])); // ảnh gốc màu đen
+
 export class Backstage {
-  /** @param {{scene:object, store:object, rig:object, arena:object, bag:object, referee:object, chung:object, hong:object}} d */
+  /** @param {{coach:object, rig:object, arena:object, bag:object, referee:object, chung:object, hong:object}} d */
   constructor(d) { Object.assign(this, d); this.on = false; this.solo = false; }
 
   /** @param {{set:string, mood:string, lines:{by:string}[]}} sc  @param {{me:object, home?:object, away?:object}} cast mặt và đồ của từng người */
   start(sc, cast) {
     const { chung, hong } = this;
-    if (!this.coach) { // người thứ ba chỉ dựng khi có truyện
-      this.coach = new Official(this.scene, this.store, ['suit'], 'referee', { roughness: 0.86, wrinkle: 0.06 });
-      trackSuit(this.coach.model.getObjectByName('suit'), this.store);
-      this.coach.model.getObjectByName('hair_referee').material.color.setRGB(4.2, 4.2, 4.4); // tóc bạc: ảnh gốc màu đen
-    }
+    silver(this.coach, true);
     Object.assign(this, { on: true, sc, cast, t: 0, wait: 0.9, n: 0, by: '', guest: '' });
     this.solo = !sc.lines.some((l) => l.by === 'home' || l.by === 'away'); // không có kình địch thì đứng đó là cái bao
     this.arena.night(sc.set === 'gym');
@@ -58,7 +63,7 @@ export class Backstage {
   stop() {
     if (!this.on) return;
     this.on = false;
-    this.coach.root.visible = false; this.referee.root.visible = true;
+    this.coach.root.visible = false; this.coach.at = null; this.referee.root.visible = true;
     this.arena.night(false);
     this.bag.show(false); this.hong.root.visible = true;
     for (const f of [this.chung, this.hong]) { f.wearHelmet(true); f.armed(true); if (f.state === 'act') f.perform(null); }

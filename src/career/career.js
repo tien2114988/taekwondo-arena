@@ -275,7 +275,7 @@ export function finish(C, rng = Math.random) {
     if (id === 'nat') C.nat = place;
   }
   if (id !== 'nat') runOthers(C, id, cup ? [groupOf(C, id)] : [], rng);
-  C.cup = null;
+  C.cup = C.camp = null;
   C.hist[C.i] = place;
   const last = { ...ev, place, pts, podium, before, rank: rankOf(C), year: C.year, quota: id === 'qual' && C.quota.includes(C.me), slam: id === 'slam' && place ? slamPts(place) : 0 };
   if (++C.i >= CALENDAR.length) { C.i = 0; C.year++; newYear(C); }

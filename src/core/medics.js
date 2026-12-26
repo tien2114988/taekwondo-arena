@@ -13,6 +13,8 @@ const LOW = 0.16, HIGH = 0.76, WIDTH = 0.29; // cáng nằm dưới sàn / khiê
 /** Mốc giờ (giây từ lúc ngã). */
 const T = { run: 0.9, down: 2.7, go: 3.1, kneel: 4.2, lift: 5.4, back: 6.4, squat: 7.3, up: 7.7, out: 8.2, end: 11.4 };
 export const MEDIC_TIME = T.end;
+/** Sàn đấu cao hơn nền nhà 0,6 m: ra tới mép thì bước xuống. */
+export const ground = (x, z) => -0.6 * smooth(Math.max(Math.abs(x), Math.abs(z)), EDGE, EDGE + 0.9);
 
 const DIR = new THREE.Vector3(), FLAT = new THREE.Vector3(), GRAB = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), TILT = new THREE.Quaternion(), YAW = new THREE.Quaternion();
 const smooth = (t, a, b) => THREE.MathUtils.smoothstep(t, a, b), mix = THREE.MathUtils.lerp;
@@ -92,7 +94,7 @@ export class Medics {
     this.show(t > T.run);
     const high = 1 - smooth(t, T.down, T.go - 0.05) + smooth(t, T.up, T.out), lift = smooth(t, T.lift + 0.15, T.back - 0.15);
     // mỗi đầu cáng cao theo chỗ người khiêng đang đứng: người đi trước đã xuống bậc thì cáng dốc theo
-    const end = (e) => this.ground(...this.at(run + e * GRIP, BED)) + mix(LOW, HIGH, high), head = end(1), foot = end(-1), y = (head + foot) / 2, [x, z] = this.at(run, BED);
+    const end = (e) => ground(...this.at(run + e * GRIP, BED)) + mix(LOW, HIGH, high), head = end(1), foot = end(-1), y = (head + foot) / 2, [x, z] = this.at(run, BED);
     const slope = (head - foot) / (2 * GRIP), dir = DIR.set(this.u[0], slope, this.u[1]).normalize(), tilt = TILT.setFromUnitVectors(FLAT.set(this.u[0], 0, this.u[1]), dir);
     this.bed.position.set(x, y, z);
     this.bed.quaternion.copy(tilt).multiply(YAW.setFromAxisAngle(UP, this.yaw(1, 0)));
@@ -111,9 +113,6 @@ export class Medics {
     if (this.said === 2 && t > T.out + 1.6) { w.perform('attention'); this.said = 3; }
   }
 
-  /** Sàn đấu cao hơn nền nhà 0,6 m: ra tới mép thì bước xuống. */
-  ground(x, z) { return -0.6 * smooth(Math.max(Math.abs(x), Math.abs(z)), EDGE, EDGE + 0.9); }
-
   /** Một người y tế: e = +1 đứng đầu cáng phía đầu người nằm, -1 phía chân. */
   move(o, e, t, run, dt, bed) {
     const side = e > 0 ? 0.46 : -0.12; // chỗ quỳ: ngang vai / ngang hông
@@ -129,7 +128,7 @@ export class Medics {
     for (let i = 0; i < p.length; i++) p[i] += (want[i] - p[i]) * k;
     const last = o.last || { x, z, yaw: face }, dx = x - last.x, dz = z - last.z, d = Math.hypot(dx, dz), turn = face - last.yaw;
     o.v = (o.v || 0) + ((dt > 0 ? d / dt : 0) - (o.v || 0)) * k;
-    o.root.position.y = this.ground(x, z);
+    o.root.position.y = ground(x, z);
     o.at = o.last = { x, z, yaw: last.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt)) };
     o.t += dt;
     // tay nắm đúng cán cáng; lúc sơ cứu thì đặt lên người nằm; lúc nhấc thì luồn dưới lưng
@@ -150,7 +149,7 @@ export class Medics {
       }
     };
     o.show(p, d ? dx / d : Math.sin(face), d ? dz / d : Math.cos(face), o.v);
-    o.root.position.y = this.ground(x, z);
+    o.root.position.y = ground(x, z);
   }
 }
 

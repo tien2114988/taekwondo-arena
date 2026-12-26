@@ -6,6 +6,7 @@ import { Medics, MEDIC_TIME } from './core/medics.js';
 import { Ceremony } from './core/ceremony.js';
 import { CameraRig } from './core/cameraRig.js';
 import { Intro } from './core/intro.js';
+import { Escort } from './core/escort.js';
 import { settings, setSetting, onSettings } from './core/settings.js';
 import { Keyboard, PlayerInput } from './input/keyboard.js';
 import { TouchPad } from './input/touch.js';
@@ -13,13 +14,13 @@ import { isTouchDevice, isPortraitTouch } from './input/index.js';
 import { AIController, AI_PRESETS, presetFor } from './ai/aiController.js';
 import { Training, FIRST, FREE, LESSONS } from './ai/training.js';
 import { Bag } from './core/bag.js';
-import { Backstage } from './core/backstage.js';
+import { Backstage, makeCoach } from './core/backstage.js';
 import { Corner } from './career/story.js';
 import { AssetStore } from './fighters/assetStore.js';
 import { Fighter, THUD } from './fighters/fighter.js';
 import * as purse from './core/purse.js';
 import { FACES, HITS, isWoman, look, mine } from './fighters/looks.js';
-import { IOC, myUnit, shortName, unitOf } from './fighters/unit.js';
+import { IOC, flagOf, myUnit, shortName, unitOf } from './fighters/unit.js';
 import { NO_INTENT, STEP } from './fighters/fighterCore.js';
 import { CFG, RULES } from './combat/config.js';
 import { Combat } from './combat/combat.js';
@@ -61,17 +62,17 @@ async function boot() {
   await gpu;
   const chung = new Fighter(engine.scene, store, 'chung'), hong = new Fighter(engine.scene, store, 'hong');
   const referee = new Referee(engine.scene, store), medics = new Medics(engine.scene, store), ceremony = new Ceremony({ scene: engine.scene, camera: engine.camera, store, rig, arena, chung, hong });
-  const bag = new Bag(engine.scene), backstage = new Backstage({ scene: engine.scene, store, rig, arena, bag, referee, chung, hong });
+  const bag = new Bag(engine.scene), coach = makeCoach(engine.scene, store), escort = new Escort({ scene: engine.scene, store, coach }), backstage = new Backstage({ coach, rig, arena, bag, referee, chung, hong });
   const hud = new Hud(root, { onPause: () => pause(), onSkip: () => skip() });
   const fx = new CombatFX(engine.scene, engine.camera, rig, hud);
   const training = new Training({
     hud,
-    onDone: (i) => { if (!mode.first && !settings.lessons.includes(i)) { setSetting('lessons', [...settings.lessons, i]); mode.gold = purse.add(purse.LESSON); } overT = 1.6; },
+    onDone: (i) => { if (!mode.first && !settings.lessons.includes(i)) { setSetting('lessons', [...settings.lessons, i]); mode.gold = purse.add(purse.LESSON); } if (mode.camp) career.drilled(); overT = 1.6; },
   });
   const combat = new Combat({ fx, hud, onEvent: (e) => { react(e); if (mode.type === 'story' && backstage.solo && /^(hit|jam|push)$/.test(e.type)) bag.hit(e.move, chung); if (mode.type === 'train') training.onEvent(e); if (mode.lesson === FREE && /^(hit|jam|push)$/.test(e.type)) bag.hit(e.move, chung); } });
 
   const ahead = new Ahead(combat);
-  const intro = new Intro({ rig, hud, arena, referee, chung, hong, onEnd: (atMarks) => { combat.enterReady(atMarks); showPads(); } });
+  const intro = new Intro({ rig, hud, arena, referee, escort, chung, hong, onEnd: (atMarks) => { combat.enterReady(atMarks); showPads(); } });
   const skip = () => { if (mode.first && mode.type === 'train') return menu.act('quit'); intro.skip(); combat.skipRest(); if (medics.on && medics.t > 1.5 && overT < 99) overT = Math.min(overT, 0); }; // cảnh khiêng cáng: chờ báo kết quả xong mới cho bỏ qua
 
   const kb = new Keyboard(), player = new PlayerInput(kb), touch = new TouchPad(root);
@@ -199,10 +200,11 @@ async function boot() {
     if (intro.on) intro.stop();
     rig.play(null);
     kb.drain(); player.reset();
-    chung.tempo = hong.tempo = 1;
+    chung.tempo = hong.tempo = chung.daze = hong.daze = 1;
     combat.reset({ chung, hong }, { training: m.type === 'train', intro: m.type !== 'train', gap: c?.late ? 0 : undefined });
     chung.auto = side === 'chung'; hong.auto = side === 'hong';
-    if (m.type !== 'train') intro.start({ title, chung: c ? c.chung : [settings.name || tr('BẠN'), tr('%s · Giáp xanh (Chung)', units[0])], hong: c ? c.hong : [tr('MÁY'), tr('%s · Giáp đỏ (Hong)', units[1])] });
+    if (c) (side === 'chung' ? chung : hong).daze = c.daze ?? 1;
+    if (m.type !== 'train') intro.start({ title, mine: side, chung: c ? c.chung : [settings.name || tr('BẠN'), tr('%s · Giáp xanh (Chung)', units[0]), '', flagOf(settings.unit || (settings.name ? '' : 'VIE')), units[0]], hong: c ? c.hong : [tr('MÁY'), tr('%s · Giáp đỏ (Hong)', units[1]), '', flagOf(units[1]), units[1]] });
     if (m.type === 'ai') bot().setDifficulty(c ? presetFor(c.level) : m.difficulty);
     if (m.type === 'train') { training.start(m.lesson, hong, m.first ? FIRST : LESSONS); if (m.first && !m.lesson) hud.toast(tr('Tập nhanh 3 bước rồi vào trận thử nhé')); }
     chung.ring.visible = m.type === 'train' || m.difficulty === 'easy';
@@ -226,7 +228,7 @@ async function boot() {
     RULES.roundDuration = m.secs;
     let s = m.seed; // số ngẫu nhiên duy nhất trong trận (hoà mọi mặt) phải giống nhau ở hai máy
     combat.rng = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
-    chung.tempo = hong.tempo = 1;
+    chung.tempo = hong.tempo = chung.daze = hong.daze = 1;
     combat.reset({ chung, hong }, { intro: true, gap: m.gap ?? (m.late ? 0 : undefined) }); // giải của nhóm bạn: chủ giải chọn
     chung.auto = true; hong.auto = !m.bot;
     if (m.bot) ai.setDifficulty(presetFor(m.names.chung.pts));
@@ -299,7 +301,7 @@ async function boot() {
   /** Nhạc và khán đài theo cảnh: vào sân thì to, lúc chào thì lặng, đang đấu thì nhỏ và đục, nghỉ giữa hiệp thì to lại. */
   function soundtrack() {
     const ph = combat.match.phase;
-    sfx.stadium.update(paused || mode.type === 'story' || mode.story ? 'pause' : ceremony.on ? 'award' : cardT > 0 || (intro.on && intro.t < 8.7) ? 'intro' : intro.on ? 'hush' : ph === 'rest' || ph === 'over' ? 'rest' : 'fight', arena.level, settings.music / 100);
+    sfx.stadium.update(paused || mode.type === 'story' || mode.story ? 'pause' : ceremony.on ? 'award' : cardT > 0 || (intro.on && !intro.hush) ? 'intro' : intro.on ? 'hush' : ph === 'rest' || ph === 'over' ? 'rest' : 'fight', arena.level, settings.music / 100);
   }
 
   engine.onUpdate((dt) => {
@@ -339,6 +341,7 @@ async function boot() {
       bag.update(dt);
       for (const f of [chung, hong]) { const hit = f.state === 'down' && f.t >= THUD; if (hit && !f.floored) { fx.shake(0.45); sfx.boom(0.3); } f.floored = hit; } // lưng chạm thảm
       if (guess) ahead.back();
+      intro.draw(dt);
       if (medics.on) playMedics(dt);
       if (backstage.on) backstage.update(dt); else referee.update(dt, chung, hong, combat.count);
       if (mode.type === 'ai' || mode.type === 'net') { hud.sync(combat.match); hud.stamina(combat.f); const r = combat.match.phase === 'rest' ? combat.match.rounds.at(-1) : combat.match.current; const [ev, st] = mode.career?.board ?? ['TAEKWONDO']; arena.score([ev, `${st ? st + ' · ' : ''}${tr('HIỆP %d', r.index)}`]); }
@@ -366,9 +369,9 @@ async function boot() {
   startDemo();
   // dịch sẵn shader của những thứ chưa hiện ra (mũ cầm tay, tóc, vòng nhịp) ngay lúc đang tải, khỏi khựng khi vào trận
   for (const f of [chung, hong]) { f.wearHelmet(false); f.ring.visible = true; }
-  medics.show(true); ceremony.show(true); bag.show(true);
+  medics.show(true); ceremony.show(true); bag.show(true); escort.show(true); arena.entrance(1); for (const m of escort.puffs) m.visible = true;
   engine.render();
-  medics.show(false); ceremony.show(false); bag.show(false);
+  medics.show(false); ceremony.show(false); bag.show(false); escort.show(false); arena.entrance();
   for (const f of [chung, hong]) { f.wearHelmet(true); f.ring.visible = false; }
   menu.show('main');
   engine.idle = () => mode.type === 'demo' && !!menu.current && menu.screens[menu.current].classList.contains('page');

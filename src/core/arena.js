@@ -14,6 +14,9 @@ import FIGURE from '../assets/arena/figure.webp?url';
 const STAGE = 12, H = 0.6;                       // sàn nâng (m)
 const ROWS = 13, RISE = 0.44, DEPTH = 0.86, SEAT = 0.58;
 const FLOOR = -H;
+/** Cửa đường hầm giữa khán đài hai bên (x = ±12,5): nửa bề rộng, chiều cao, chiều sâu, số hàng ghế phải cắt. Màn vào sân (intro.js) đi ra từ đây. */
+const GATE = { x: 12.5, w: 1.5, h: 2.75, deep: 5, rows: 6 };
+const SIDES = [[0x3f7dff, -1], [0xff3b52, 1]];
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.9, ...o });
 /** Màu của từng kiểu sân (looks.js MATS và `violet` cho các trận lớn), theo VENUES trong view/arena.gd của app, nâng sáng cho hợp ánh sáng bên web. */
@@ -59,6 +62,7 @@ export class Arena {
     this.surround();
     this.boards();
     this.stands();
+    this.gates();
     this.walls();
     this.roof();
     this.tint();
@@ -120,7 +124,7 @@ export class Arena {
     mat.receiveShadow = true;
     this.add(new THREE.BoxGeometry(STAGE + 0.5, H, STAGE + 0.5), (this.skirt = std({})), 0, -H / 2);
     // vệt đèn quanh sàn: bên xanh, bên đỏ
-    for (const [c, s] of [[0x3f7dff, -1], [0xff3b52, 1]]) {
+    for (const [c, s] of SIDES) {
       const glow = new THREE.MeshBasicMaterial({ color: c }), half = (STAGE + 0.56) / 2;
       this.glows.push(this.add(new THREE.BoxGeometry(0.05, 0.05, half * 2), glow, s * half, -0.06));
       for (const z of [-half, half]) this.glows.push(this.add(new THREE.BoxGeometry(half, 0.05, 0.05), glow, (s * half) / 2, -0.06, z));
@@ -134,6 +138,50 @@ export class Arena {
     top.position.set(1.6, 12, 3.2); front.position.set(-3, 5, 6);
     this.bounce.push(new THREE.HemisphereLight(0xe4e6ff, 0x6a5fc0, 0.7));
     this.group.add(this.bounce[1], top, front);
+    this.house = [this.bounce[1], top, front].map((l) => [l, l.intensity]);
+  }
+
+  /** Màn vào sân: tối khán đài (k = 0..1), bóng đổ đi theo người ở chỗ x, bật thảm nét dưới chân họ. */
+  entrance(k = 0, x = 0) {
+    for (const [l, i] of this.house) l.intensity = i * (1 - 0.72 * k);
+    this.key.position.x = 1.6 + x; this.key.target.position.x = x;
+    for (const m of this.runway) m.visible = k > 0;
+    for (const m of this.doors) m.color.setScalar(k > 0 ? 1 : 0.3); // đang đấu thì cửa hầm dịu xuống, không hút mắt
+  }
+
+  /** Đường hầm, khung đèn và lối thảm của hai bên, bậc lên sàn đấu. */
+  gates() {
+    const { x: X, w, h, deep } = GATE, wall = std({ color: 0x171529, roughness: 0.6 }), rug = std({ color: 0x1b1838, roughness: 0.8 }), far = this.group, dim = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), fog: false });
+    this.runway = []; this.doors = [];
+    for (const [c, s] of SIDES) {
+      const glow = dim(c, 1.6), soft = new THREE.MeshBasicMaterial({ fog: false, map: canvasTexture(128, 128, (g, a, b) => { const r = g.createRadialGradient(a / 2, b * 0.6, 4, a / 2, b * 0.6, a * 0.7), t = new THREE.Color(c); r.addColorStop(0, '#ffffff'); r.addColorStop(0.35, `#${t.getHexString()}`); r.addColorStop(1, blend(`#${t.getHexString()}`, '#000000', 0.8)); g.fillStyle = r; g.fillRect(0, 0, a, b); }) }), white = dim(0xffffff, 1.5), parts = new Map(), put = (a, b, d, m, x, y, z) => parts.set(m, [...(parts.get(m) || []), new THREE.BoxGeometry(a, b, d).translate(s * x, FLOOR + y, z)]), join = () => { for (const [m, l] of parts) this.add(mergeGeometries(l), m); parts.clear(); }; // gộp theo vật liệu cho nhẹ máy
+      const mid = X + deep / 2;
+      this.doors.push(soft);
+      for (const z of [-1, 1]) {
+        put(deep, h, 0.1, wall, mid, h / 2, z * (w + 0.05));
+        put(deep, 0.05, 0.04, glow, mid, 0.12, z * (w - 0.02));
+        put(0.22, h + 0.22, 0.2, wall, X - 0.05, (h + 0.22) / 2, z * (w + 0.12)); put(0.05, h, 0.09, glow, X - 0.18, h / 2, z * (w + 0.06)); // khung cửa
+      }
+      put(deep, 0.1, w * 2, wall, mid, h + 0.02, 0);
+      this.add(new THREE.PlaneGeometry(w * 2, h), soft, s * (X + deep - 0.04), FLOOR + h / 2, 0, -s * Math.PI / 2);
+      for (let i = 0; i < 5; i++) { const x = X + 0.5 + i; put(0.07, 0.05, w * 2, white, x, h - 0.05, 0); for (const z of [-1, 1]) put(0.07, h, 0.05, glow, x, h / 2, z * (w - 0.03)); } // vòng đèn trong hầm
+      put(0.22, 0.62, w * 2 + 0.46, wall, X - 0.05, h + 0.36, 0); put(0.05, 0.05, w * 2 + 0.2, glow, X - 0.18, h + 0.06, 0);
+      join();
+      const name = new THREE.PlaneGeometry(w * 2 + 0.3, 0.46), t = name.attributes.uv; // chữ trên cửa: một ô của băng LED
+      for (let i = 0; i < t.count; i++) t.setX(i, t.getX(i) / 4);
+      this.add(name, new THREE.MeshBasicMaterial({ map: this.sign, color: 0xd8d6f0, fog: false }), s * (X - 0.17), FLOOR + h + 0.38, 0, -s * Math.PI / 2);
+      // lối thảm: bản mờ theo khán đài luôn có, bản nét có bóng người chỉ bật ở màn vào sân
+      const from = STAGE / 2 + 0.25, len = X + deep - from, lane = [[new THREE.PlaneGeometry(len, 2.4).rotateX(-Math.PI / 2), rug, 0, 0.012, 0], ...[-1, 1].map((z) => [new THREE.BoxGeometry(len, 0.03, 0.05), glow, 0, 0.02, z * 1.2])];
+      for (const near of [false, true]) {
+        if (near) this.stageScene.add((this.group = new THREE.Group()));
+        for (const [g, m, , y, z] of lane) this.add(g, m, s * (from + len / 2), FLOOR + y, z).receiveShadow = near;
+        if (near) { this.runway.push(this.group); this.group = new THREE.Group(); this.stageScene.add(this.group); this.glows.push(this.group);
+          for (let i = 0; i < 3; i++) { put(0.26 * (3 - i), 0.15, 2.4, wall, from + 0.13 * (3 - i), 0.075 + i * 0.15, 0); put(0.02, 0.02, 2.4, glow, from + 0.26 * (3 - i) + 0.005, 0.14 + i * 0.15, 0); }
+          join(); }
+      }
+      this.group = far;
+    }
+    this.entrance();
   }
 
   /* ---------------- ánh sáng: đèn trắng truyền hình treo trên cao ---------------- */
@@ -151,7 +199,7 @@ export class Arena {
     // hai đèn đi theo máy quay: một rọi mặt, một viền sau lưng
     this.fill = new THREE.DirectionalLight(0xfff4e6, 0.95);
     this.rim = new THREE.DirectionalLight(0xb9b4ff, 1.7);
-    this.group.add(key, this.fill, this.rim);
+    this.group.add(key, key.target, this.fill, this.rim);
   }
 
   /** Môi trường phản chiếu: phòng tối, giàn đèn trắng trên trần, tường tím. Cho giáp, mũ, da có độ bóng thật. */
@@ -179,8 +227,11 @@ export class Arena {
     const L = 18, geo = new THREE.BoxGeometry(L, 0.95, 0.14);
     this.add(geo, mat, 0, FLOOR + 0.48, -8.75);
     this.add(geo, mat, 0, FLOOR + 0.48, 8.75, Math.PI);
-    for (const s of [-1, 1]) this.add(geo, mat, s * 9.4, FLOOR + 0.48, 0, -s * Math.PI / 2);
+    const part = L / 2 - GATE.w - 0.3, half = new THREE.BoxGeometry(part, 0.95, 0.14), t = half.attributes.uv; // hai bên chừa lối vào sân
+    for (let i = 0; i < t.count; i++) t.setX(i, (t.getX(i) * part) / L);
+    for (const s of [-1, 1]) for (const e of [-1, 1]) this.add(half, mat, s * 9.4, FLOOR + 0.48, e * (L - part) / 2, -s * Math.PI / 2);
     this.led = led;
+    this.sign = led.clone(); // chữ trên cửa hầm đứng yên
 
     // trước bảng LED: bàn giám định; hai bên: huấn luyện viên; sau bảng: phóng viên
     const cloth = this.desk = std({}), top = std({ color: 0xd9dcec, roughness: 0.6 }), screen = new THREE.MeshBasicMaterial({ color: 0x9ecbff });
@@ -199,20 +250,24 @@ export class Arena {
   stands() {
     const step = new THREE.BoxGeometry(1, 1, 1), blocks = [], seats = [], rails = [], flashes = [], ribbon = new THREE.MeshBasicMaterial({ map: this.led, color: 0xb9b4e6, fog: false });
     const SHIRTS = [0xe9e6df, 0x2f4d8f, 0xa63238, 0x2d2f3a, 0xd9a441, 0x3f7f66, 0x7d8aa5, 0x693c78, 0xc97b52, 0x9fb7d6, 0x1f2430, 0xf2f2f5];
-    const bank = (cx, cz, ry, width) => { // mỗi khối một lưới người riêng để khối ngoài khung hình không phải vẽ; cx,cz = giữa mép trước; ry = hướng nhìn ra sân
+    const bank = (cx, cz, ry, width, gate = false) => { // mỗi khối một lưới người riêng để khối ngoài khung hình không phải vẽ; cx,cz = giữa mép trước; ry = hướng nhìn ra sân
       const c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [cx + u * c - v * s, cz - u * s - v * c];
       const people = [], fans = [...Array(5)].map(() => SHIRTS[Math.floor(this.rng() * SHIRTS.length)]); // mỗi khối ghế có một nhóm cổ động mặc cùng màu
       for (let r = 0; r < ROWS; r++) {
         const y = FLOOR + 1.5 + r * RISE, back = r * DEPTH + (r > 6 ? 1.1 : 0), [x, z] = at(0, back + DEPTH / 2), yy = y + (r > 6 ? 0.9 : 0);
-        blocks.push([x, (yy + FLOOR) / 2, z, width, yy - FLOOR, DEPTH, ry]);
+        const cut = gate && r < GATE.rows, side = width / 2 - GATE.w - 0.1, spans = cut ? [-1, 1].map((e) => [(e * (width - side)) / 2, side]) : [[0, width]];
+        for (const [u, w] of spans) { const [bx, bz] = at(u, back + DEPTH / 2); blocks.push([bx, (yy + FLOOR) / 2, bz, w, yy - FLOOR, DEPTH, ry]); }
+        if (cut && yy > FLOOR + GATE.h + 0.1) blocks.push([x, (yy + FLOOR + GATE.h + 0.1) / 2, z, GATE.w * 2 + 0.2, yy - FLOOR - GATE.h - 0.1, DEPTH, ry]);
         if (r === 0 || r === 7) { // mép mỗi tầng: lan can và dải LED
-          const [a, b] = at(0, back + 0.03), [lx, lz] = at(0, back - 0.02), strip = new THREE.PlaneGeometry(width, 0.42), t = strip.attributes.uv;
-          for (let i = 0; i < t.count; i++) t.setX(i, (t.getX(i) * width) / 8);
-          this.add(strip, ribbon, lx, yy - 0.16, lz, ry);
-          rails.push([a, yy + 0.62, b, width, 0.05, 0.05, ry], [a, yy + 0.32, b, width, 0.03, 0.03, ry]); }
+          for (const [u, w] of spans) {
+            const [a, b] = at(u, back + 0.03), [lx, lz] = at(u, back - 0.02), strip = new THREE.PlaneGeometry(w, 0.42), t = strip.attributes.uv;
+            for (let i = 0; i < t.count; i++) t.setX(i, (t.getX(i) * w) / 8);
+            this.add(strip, ribbon, lx, yy - 0.16, lz, ry);
+            rails.push([a, yy + 0.62, b, w, 0.05, 0.05, ry], [a, yy + 0.32, b, w, 0.03, 0.03, ry]);
+          } }
         const n = Math.floor(width / SEAT);
         for (let i = 0; i < n; i++) {
-          if (i % 13 === 6) continue; // lối đi
+          if (i % 13 === 6 || (cut && yy < FLOOR + GATE.h + 0.7 && Math.abs((i - (n - 1) / 2) * SEAT) < GATE.w + 0.4)) continue; // lối đi, miệng hầm
           const [px, pz] = at((i - (n - 1) / 2) * SEAT, back + 0.52);
           seats.push([px, yy + 0.32, pz, 0.46, 0.42, 0.08, ry]);
           if (this.rng() < 0.9) people.push([px, yy, pz, ry + (this.rng() - 0.5) * 0.5, this.rng() < 0.45 ? fans[Math.floor(i / 13) % 5] : SHIRTS[Math.floor(this.rng() * SHIRTS.length)]]);
@@ -225,8 +280,8 @@ export class Arena {
     };
     bank(0, -11, 0, 30);
     bank(0, 11, Math.PI, 30);
-    bank(-12.5, 0, Math.PI / 2, 20);
-    bank(12.5, 0, -Math.PI / 2, 20);
+    bank(-GATE.x, 0, Math.PI / 2, 20, true);
+    bank(GATE.x, 0, -Math.PI / 2, 20, true);
     const inst = (geo, mat, list) => {
       const m = new THREE.InstancedMesh(geo, mat, list.length), d = new THREE.Object3D();
       list.forEach(([x, y, z, sx, sy, sz, ry], i) => { d.position.set(x, y, z); d.rotation.y = ry; d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
