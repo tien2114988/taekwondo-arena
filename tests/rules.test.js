@@ -167,6 +167,10 @@ describe('đá vào thân: cả bàn chân phải nằm trên giáp mới có đ
     const at = (z) => b.combat.off(b.chung, { x: 0.26, z }, { x: 0, z: 0 });
     expect([at(0), at(0.1), at(0.15), at(-0.15)]).toEqual([null, null, 'graze', 'graze']);
   });
+  it('lách sang bên ngay lúc họ ra đòn thì cú đá sau, cú đạp hụt hẳn; lách trễ vẫn dính', () => {
+    for (const id of ['tat', 'dap']) expect(bout(1.4).run(1, { side: 1 }, { attack: id }).count('hit', 'hong')).toBe(0);
+    expect(bout(1.6).run(0.2, {}, { attack: 'tat' }).run(0.8, { side: 1 }).events.find((e) => e.type === 'hit' && e.side === 'hong')?.points).toBe(2);
+  });
   it('đá mặt: chạm là có điểm, kể cả chạm mép', () => expect(pts(bout(MOVES.tat_mat.far - 0.02).run(1.2, { attack: 'tat_mat' }))).toEqual([1, 3]));
 });
 

@@ -15,7 +15,7 @@ export const CFG = {
   accel: 24,              // m/s²: lấy đà và hãm lại từ từ, không vọt đi hay đứng khựng
   walkBack: 1.3,         // đi lùi — chậm, không đủ để né đòn
   walkBlock: 0.68,
-  walkSide: 1.65,          // đi vòng quanh đối thủ
+  walkSide: 2.3,          // đi vòng quanh đối thủ: lách đúng lúc họ vừa ra đòn thì cú đá sau, cú đạp hụt hẳn; nhanh hơn nữa thì cứ chạy vòng là không ai đá trúng
   stepAgain: 0.5,         // kéo lùi 2 cái nhanh: xong bấy nhiêu phần nhịp đầu thì nối luôn nhịp sau → thoát được đòn xa đang đuổi
   stepCancel: 0.45,       // sau bao nhiêu phần bước lùi thì được ra đòn
   clinch: 1.05,           // gần hơn mức này là đang áp sát: đẩy được, vòng cầu thành đá tạt

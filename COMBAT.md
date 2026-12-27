@@ -202,7 +202,7 @@ Trong Giải đấu, mức máy = sức của đối thủ + `up` của giải (
 ## Di chuyển
 
 Vị trí là hai chiều `(x, z)`; hai người luôn quay mặt vào nhau cho tới khi đòn đã khoá hướng (`commit`). CHUNG luôn ở bên trái màn hình
-vì máy quay đứng vuông góc với đường nối hai người. Đi tới `walk` 2 m/giây, đi lùi 1,3, đi vòng `walkSide` 1,65; `accel` 24 m/s² để lấy đà và hãm từ từ; lùi không bị chặn ở mép sân.
+vì máy quay đứng vuông góc với đường nối hai người. Đi tới `walk` 2 m/giây, đi lùi 1,3, đi vòng `walkSide` 2,3 (lách đúng lúc họ vừa ra đòn thì cú đá sau, cú đạp hụt hẳn, cú đá trước vẫn sượt); `accel` 24 m/s² để lấy đà và hãm từ từ; lùi không bị chặn ở mép sân.
 Đổi động tác giữa chừng (đang đi mà đá, nhảy bước hay rút chân) thì giữ đà đang có, tối đa bằng tốc độ đi (`brake()`, `coast()`): chân vẫn chạm đúng lúc, đúng tầm. Đòn đổi đích giữa chừng thì chỉ đi nhanh chậm dần trên phần đường còn lại.
 
 ## Luật trong game
@@ -212,7 +212,7 @@ Theo thể thức thắng 2 trong 3 hiệp của luật WT 06/2026; thông số 
 | Tình huống | Xử lý |
 |---|---|
 | Điểm | Đấm bụng 1, đá bụng 2, đá mặt 3, đòn xoay vào bụng (tuýt, 360) 4, vào mặt (lái, 360) 6. Về 0 khi sang hiệp mới |
-| Chênh 15 điểm | Dừng hiệp, người dẫn thắng hiệp. Từ bán kết trở lên (cả trận tranh huy chương đồng) thì bỏ luật này, đấu hết giờ. Phòng riêng và giải của nhóm bạn: chủ phòng chọn 12, 15, 20 điểm hoặc không dùng (giải thì áp cho mọi vòng) |
+| Chênh 15 điểm | Dừng hiệp, người dẫn thắng hiệp. Từ bán kết trở lên (cả trận tranh huy chương đồng) thì bỏ luật này, đấu hết giờ. Phòng riêng và giải của nhóm bạn: chủ phòng chọn 15 điểm hoặc không dùng (giải thì áp cho mọi vòng) |
 | Gam-jeom | Đối thủ +1; ra vạch, ngã, né tránh trong 10 giây cuối thì +2. Đủ 5 lần trong hiệp thì thua hiệp |
 | Trình tự phạt | "Kal-yeo" → dừng giờ (`kalyeoTime` 0,7 giây) → trọng tài chỉ người phạm lỗi, bảng điểm mới đổi (`signalTime` 2,1 giây) → đi bộ về chỗ → "Kye-sok" |
 | Ra vạch | Chân chạm ra ngoài hình bát giác (cạnh cách tâm 4 m), kể cả khi bị đá văng ra |

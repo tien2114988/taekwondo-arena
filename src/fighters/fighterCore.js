@@ -305,7 +305,7 @@ export class FighterCore {
         else {
           const k = this.axis && this.lat ? Math.SQRT1_2 : 1, most = CFG.accel * dt; // đi chéo không nhanh hơn đi thẳng
           this.va += clamp(adv * sp * k - this.va, -most, most);
-          this.vl += clamp(this.lat * Math.min(sp, CFG.walkSide) * k - this.vl, -most, most);
+          this.vl += clamp(this.lat * (this.blockHeld ? sp : CFG.walkSide * (1 - CFG.tired.walk * this.weary)) * k - this.vl, -most, most);
           this.go(this.va * dt, this.vl * dt);
           this.retreat(-this.va * dt);
         }

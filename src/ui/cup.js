@@ -8,7 +8,7 @@ import { sides } from './bracket.js';
 
 const EV = { id: 'cup', name: '' }, STAGE = { 1: tr('Chung kết'), 2: tr('Bán kết'), 4: tr('Tứ kết'), 8: tr('Vòng 1/8') };
 const seg = (act, opts, now, off) => `<div class="seg">${opts.map(([v, l]) => `<button data-act="${act}" data-${act}="${v}" aria-pressed="${v === now}" ${off ? 'disabled' : ''}>${l}</button>`).join('')}</div>`;
-export const gapRule = (now, off) => `<span>${tr('Điểm tuyệt đối')}</span>${seg('gap', [[12, 12], [15, 15], [20, 20], [0, tr('Không')]], now, off)}`;
+export const gapRule = (now, off) => `<span>${tr('Điểm tuyệt đối')}</span>${seg('gap', [[15, 15], [0, tr('Không')]], now, off)}`;
 export const CUP_SCREENS = [
   ['cup', `${head('<span id="cup-name"></span>', `<span class="code" id="cup-code"></span>${btn('share', tr('Mời bạn'), 'primary')}${btn('men', '')}${btn('exit', tr('Rời giải'), 'ghost')}`)}<div class="cup" id="cup-body"></div><div class="fixture" id="cup-bar"></div>`, 'page ev'],
   ['quitcup', `<h2>${tr('RỜI GIẢI?')}</h2><p class="note">${tr('Các trận còn lại của bạn sẽ bị xử thua')}</p><nav>${btn('friend', tr('Ở lại'), 'primary')}${btn('exitcup', tr('Rời giải'), 'ghost')}</nav>`],
