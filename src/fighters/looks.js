@@ -4,6 +4,8 @@ export const FACES = {
   chung: ['Khoa', 0, 1], bao: ['Bảo', 0, 0.88], minjun: ['Min-jun', 0, 1], hong: ['Leo', 0, 1], omar: ['Omar', 0, 0.82], nils: ['Nils', 0, 1], kofi: ['Kofi', 0, 0.5],
   linh: ['Linh', 1, 1], thu: ['Thu', 1, 0.88], mina: ['Mina', 1, 0.88], anna: ['Anna', 1, 1], ada: ['Ada', 1, 0.5],
 };
+/** Tên Việt đổi thành tên này khi game không để tiếng Việt. */
+export const ABROAD = { chung: 'Kai', bao: 'Rico', linh: 'Yuna', thu: 'Maya' };
 /** Nước → gương mặt có thể gặp: [các nước, nam, nữ]; dòng đầu tiên khớp thì lấy. */
 export const FACE_SETS = [
   ['KR CN JP TW HK MO MN', 'minjun chung', 'linh thu'],

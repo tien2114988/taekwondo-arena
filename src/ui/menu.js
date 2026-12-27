@@ -7,7 +7,7 @@ import { LESSONS, FREE, BAG } from '../ai/training.js';
 import { settings, setSetting, onSettings } from '../core/settings.js';
 import { LIST, lang, setLang, tr } from '../core/lang.js';
 import * as purse from '../core/purse.js';
-import { BELTS, FACES, HITS, KITS, MATS } from '../fighters/looks.js';
+import { ABROAD, BELTS, FACES, HITS, KITS, MATS } from '../fighters/looks.js';
 import { isTouchDevice } from '../input/index.js';
 import { SERVER } from '../net/online.js';
 import { LOBBY_SCREENS } from './lobby.js';
@@ -142,7 +142,7 @@ export class Menu {
     const seen = id && !have(id) ? id : '', now = tab === 'look' ? settings.look : purse.using(tab), shown = Object.entries(goods).filter(([x]) => have(x) || !purse.inPack(tab, x)), price = seen && purse.price(tab, seen), short = price - settings.gold;
     this.screens.faces.innerHTML = head(tr(tab === 'look' ? 'Nhân vật' : 'Cửa hàng'), `<span class="purse"></span><div class="seg">${Object.entries(SHOP).map(([k, [l]]) => `<button data-act="faces" data-tab="${k}" aria-pressed="${k === tab}">${l}</button>`).join('')}</div>`)
       + `<div class="goods g-${tab}" style="--n: ${tab === 'look' ? 6 : shown.length}" data-allow-scroll>${shown.map(([x, [name]]) => {
-        const title = tab === 'look' ? name : tr(name), mine = have(x), cost = purse.price(tab, x);
+        const title = tab === 'look' ? (lang !== 'vi' && ABROAD[x]) || name : tr(name), mine = have(x), cost = purse.price(tab, x);
         return `<button data-act="faces" data-tab="${tab}" data-id="${x}" class="${x === seen ? 'seen' : ''}" aria-pressed="${x === now}" ${mine ? '' : `aria-label="${tr('%s, giá %d xu', title, cost)}"`}><img src="${tab === 'look' ? pic(x) : shot(`wear/${tab}_${x}`)}" alt=""><b>${title}</b>${tab === 'look' ? '' : mine ? `<small>${x === now ? tr('Đang dùng') : tr('Đã có')}</small>` : `<small class="cost">${icon('coin')}${cost}</small>`}</button>`;
       }).join('')}</div>`
       + (!seen ? `<p class="note">${note}</p>` : short > 0 ? `<p class="tip">${tr('Còn thiếu %d xu. Thắng trận và thắng giải để nhận thêm.', short)}</p>` : `<button class="btn gold" data-act="buy" data-tab="${tab}" data-id="${seen}">${icon('coin')} ${tr('MUA · %d XU', price)}</button>`);
