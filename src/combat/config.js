@@ -62,13 +62,14 @@ export const CFG = {
   strikeR: 0.12,          // bán kính bàn chân / nắm tay
   hurt: { body: { y: 1.27, r: 0.24 }, head: { y: 1.68, r: 0.14 } },
   full: { near: 0.21, head: 0.15, far: 0.3, side: 0.12 }, // đứng dính sát thì chân chưa duỗi: đá không có điểm (`near` thân, `head` mặt). Cú vào thân có điểm khi tâm bàn chân cách trục người trong khoảng này và không lệch quá `side`: cả bàn chân nằm trên giáp
+  climb: { body: [0.7, 0.45, 0.12], head: [0.3, 0.1, 0.02] }, // cú nối của kẹp leo đã tới người: khả năng đủ chắc để có điểm khi bài này đã ăn điểm 0, 1, 2 cú. Không chắc thì chỉ sượt
   comboMax: 3,            // số cú tối đa khi đá liên hoàn
   comboGap: 0.03,
   buffer: 0.2,            // nhớ nút bấm sớm
   mash: 0.1,              // trong một cú mà bấm hoặc kéo cần tới từ 2 lần: mất nhịp, thu chân chậm thêm bấy nhiêu giây
 
   // --- thể lực (0..1): chỉ để chặn bấm loạn. Đá qua đá lại nhanh thì gần như không mệt; đá gió liên tục mới cạn, cạn thì chậm lại ---
-  gas: { punch: 0.025, push: 0.03, kick: 0.045, dap: 0.065, head: 0.055, spin: 0.09, step: 0.012, rest: 0.26, move: 0.2, touch: 0.6 }, // tốn mỗi cú / mỗi bước; hồi mỗi giây khi đứng yên / đang đi; cú chạm được người thì hoàn lại phần `touch`
+  gas: { punch: 0.025, push: 0.03, kick: 0.045, dap: 0.065, head: 0.055, spin: 0.09, step: 0.012, rest: 0.26, move: 0.2, touch: 0.6, link: 1.5 }, // tốn mỗi cú / mỗi bước; hồi mỗi giây khi đứng yên / đang đi; cú chạm được người thì hoàn lại phần `touch`; cú nối của kẹp leo tốn thêm `link` lần cho mỗi cú trước nó, và không được hoàn
   tired: { from: 0.35, startup: 0.4, recovery: 0.5, walk: 0.3 }, // dưới mức `from` thì bắt đầu chậm; các số sau là chậm thêm bao nhiêu phần khi cạn sạch
 
   // --- trúng đòn ---

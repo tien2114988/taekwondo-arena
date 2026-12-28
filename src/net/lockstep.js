@@ -4,12 +4,14 @@
  * nút của mình ăn gần như ngay, đối thủ thì đoán là giữ nguyên cần gạt (xem ahead.js). Đoán quá `GUESS` nhịp mà vẫn thiếu nút thì đứng chờ.
  * Thuần logic (không WebRTC, không DOM) nên test được với mạng giả.
  */
+import { Meter } from './meter.js';
 import { BUTTONS, CFG, MOVES, POINTS, RULES } from '../combat/config.js';
 
 export const TICK = 1 / 60;
 const HALF = TICK / 2; // mỗi nhịp là hai bước mô phỏng 1/120; cú bấm chỉ vào bước đầu
 const held = (i) => ({ ...i, step: 0, attack: null });
 const LAG = 2, GUESS = 9, MOST = 16; // nút của mình trễ ít nhất `LAG` nhịp; bình thường đoán tối đa `GUESS` nhịp, mạng khựng thì tới `MOST`
+const zip = (l) => l.reduce((o, v) => { if (o.at(-1)?.[0] === v) o.at(-1)[1]++; else o.push([v, 1]); return o; }, []).map(([v, n]) => v.toString(36) + (n > 1 ? '*' + n.toString(36) : '')).join(' ');
 const BTN = [null, ...BUTTONS], HEAD = 32, MAX_SEND = 240;
 
 /** Ý định ↔ 11 bit. Giá trị lạ từ máy kia vẫn ra một ý định hợp lệ. */
@@ -47,6 +49,29 @@ export class Lockstep {
     this.easeAt = 0;
     this.hashes = new Map(); this.theirHash = [0, 0]; this.myHash = [0, 0];
     this.desync = false;
+    this.stuck = false;            // đang đứng hình chờ nút của máy kia
+    this.meter = new Meter(now);
+  }
+
+  /** Toàn bộ nút hai bên từ đầu trận, cho máy kia vừa thoát ra vào lại. */
+  story() { return `${zip(this.mine)}|${zip(this.theirs)}`; }
+  /** Vừa mở lại game giữa trận: nhận `story` của máy kia. Sau đó gọi `replay` tới khi xong. @returns {boolean} đọc được không */
+  recall(text) {
+    const [theirs, mine] = text.split('|').map((s) => s.split(' ').filter(Boolean).flatMap((w) => { const [v, n = '1'] = w.split('*').map((x) => parseInt(x, 36)); return Array(Math.min(Number(n) || 1, 1e5)).fill(v & 0xffff); }));
+    if (!mine || this.tick || Math.max(mine.length, theirs.length) > 1e5) return false;
+    Object.assign(this, { mine, theirs, acked: mine.length, past: Math.min(mine.length, theirs.length) });
+    return true;
+  }
+  /** Diễn lại phần đã đấu, mỗi lần tối đa `ms` mili giây. @returns {boolean} đã kịp hiện tại */
+  replay(ms, step, hash) {
+    for (const end = this.now() + ms; this.tick < this.past && this.now() < end;) this.advance(step, hash);
+    this.half = this.tick * 2; this.lastAt = this.now();
+    return this.tick >= this.past;
+  }
+  advance(step, hash) {
+    const a = unpack(this.mine[this.tick]), b = unpack(this.theirs[this.tick]);
+    step(a, b); step(held(a), held(b));
+    if (++this.tick % 60 === 0) { this.myHash = [this.tick, hash()]; this.hashes.set(this.tick, this.myHash[1]); this.hashes.delete(this.tick - 1200); this.compare(); }
   }
 
   /** Mili giây không nghe thấy máy kia. */
@@ -62,17 +87,14 @@ export class Lockstep {
     // máy nào đi trước thì chạy chậm lại một chút để hai bên chờ nhau bằng nhau
     const ahead = (this.half >> 1) - (this.peer.tick + (this.now() - this.peer.at + this.rtt / 2) / 1000 / TICK);
     this.acc += dt * (this.heard && ahead > 1 ? 1 - Math.min(0.12, ahead * 0.02) : 1);
+    this.stuck = false;
     while (this.acc >= HALF) {
       while (this.mine.length <= (this.half >> 1) + this.delay) this.press(it);
-      if ((this.half >> 1) >= this.theirs.length + MOST) { this.acc = 0; break; }
+      if ((this.half >> 1) >= this.theirs.length + MOST) { this.acc = 0; this.stuck = true; break; }
       this.acc -= HALF;
       this.half++;
     }
-    while (this.tick < Math.min(this.theirs.length, this.half >> 1)) {
-      const a = unpack(this.mine[this.tick]), b = unpack(this.theirs[this.tick]);
-      step(a, b); step(held(a), held(b));
-      if (++this.tick % 60 === 0) { this.myHash = [this.tick, hash()]; this.hashes.set(this.tick, this.myHash[1]); this.hashes.delete(this.tick - 1200); this.compare(); }
-    }
+    while (this.tick < Math.min(this.theirs.length, this.half >> 1)) this.advance(step, hash);
     this.lead = (this.half - this.tick * 2) * HALF;
     this.flush();
   }
@@ -98,6 +120,7 @@ export class Lockstep {
     const from = this.acked, list = this.mine.slice(from, from + MAX_SEND), b = new Uint8Array(HEAD + list.length * 2), v = new DataView(b.buffer);
     [this.half >> 1, this.theirs.length, from, this.now() >>> 0, this.peer.stamp, this.peer.stamp ? Math.round(this.now() - this.peer.at) : 0, ...this.myHash].forEach((x, i) => v.setUint32(i * 4, x));
     list.forEach((x, i) => v.setUint16(HEAD + i * 2, x));
+    this.meter.d.sent++;
     this.send(b, this.urgent);
     this.urgent = false;
   }
@@ -110,6 +133,7 @@ export class Lockstep {
     const now = this.now();
     this.heard = true;
     this.lastAt = now;
+    this.meter.d.got++;
     this.acked = Math.max(this.acked, have);
     for (let i = this.theirs.length - from; i < (buf.byteLength - HEAD) / 2; i++) this.theirs.push(v.getUint16(HEAD + i * 2));
     if (tick >= this.peer.tick) { this.peer = { tick, at: now, stamp }; this.deaf = echo ? held : Infinity; }

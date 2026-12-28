@@ -53,3 +53,7 @@ export function verdict({ ra, rb, first, early, timeout }) {
   if (!timeout) return null;
   return (!early && (ra || rb)) || 'void';
 }
+
+const HOLD = [0, 0, 2, 10, 30]; // phút chờ sau lần bỏ trận xếp hạng thứ 0, 1, 2, 3, 4 trở lên trong 24 giờ; lần đầu coi như rớt mạng thật
+/** Còn phải chờ bao nhiêu ms mới được tìm trận xếp hạng. @param {number[]} times những lần bỏ trận trong 24 giờ qua */
+export const holdOff = (times, now) => Math.max(0, Math.max(0, ...times) + HOLD[Math.min(times.length, HOLD.length - 1)] * 60_000 - now);

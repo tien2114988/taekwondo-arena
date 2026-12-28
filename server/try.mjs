@@ -154,6 +154,25 @@ const tests = {
     a.say({ t: 'profile', key: 999999 }); assert.equal((await a.get('error')).code, 'nobody');
     b.say({ t: 'forget' }); await b.get('forgot'); a.say({ t: 'profile' }); assert.deepEqual((await a.get('profile')).games.map((g) => g.foe), ['', '', '']);
   },
+  async 'thoát app giữa trận: mở lại thì nhận đủ thông tin trận, xin diễn biến từ máy kia, trận đi tiếp'() {
+    const v = 'q1', a = await new P('Quý').open(v), b = await new P('Rin').open(v), [m] = await pair(a, b); assert.equal(m.ice, undefined, 'chưa cài TURN thì thôi'); b.ws.close(); await nap(80); a.ws.send(new Uint8Array(40)); await b.open(v);
+    const k = await b.get('check'); assert.deepEqual([k.match, k.m.id, k.m.side, k.m.seed, k.m.names.chung.name], [m.id, m.id, 'hong', m.seed, 'Quý']);
+    b.say({ t: 'playing', match: m.id }); b.say({ t: 'sync', d: { ask: 1 } }); assert.equal((await a.get('sync')).d.ask, 1); a.say({ t: 'sync', d: { a: '1*3' } }); assert.equal((await b.get('sync')).d.a, '1*3');
+    a.ws.send(new Uint8Array(40)); await nap(80); assert.equal(b.bins, 1, 'nút bấm đi vào đúng kết nối mới'); await nap(3200); assert.ok(!a.log.some((x) => x.t === 'rated'));
+    a.say({ t: 'result', match: m.id, win: true }); b.ws.close(); await a.get('rated', undefined, 14000); await b.open(v); const r = await b.get('rated'); assert.deepEqual([r.match, r.win, r.left], [m.id, false, true], 'trận chốt lúc vắng thì lúc về vẫn được báo');
+  },
+  async 'bỏ trận xếp hạng lần thứ hai trong ngày thì phải chờ mới được tìm trận'() {
+    const v = 'w1', a = await new P('Sáng').open(v), b = await new P('Tú').open(v);
+    for (let i = 0; i < 2; i++) { await pair(a, b); a.say({ t: 'leave' }); await a.get('rated'); await b.get('rated'); }
+    a.say({ t: 'find' }); const e = await a.get('error'); assert.equal(e.code, 'wait'); assert.ok(e.secs > 110 && e.secs <= 120); b.say({ t: 'find' }); await b.get('searching'); b.say({ t: 'cancel' });
+    a.say({ t: 'room' }); await a.get('room');
+  },
+  async 'số liệu mạng của trận: chỉ nhận số hợp lệ, không kèm tên, chỉ quản trị xem được'() {
+    const v = 'n1', a = await new P('Uyên').open(v), b = await new P('Vân').open(v), [m] = await pair(a, b), d = { s: 95, fps: 58, sent: 5000, got: 4100, rtt: 42, fz: 3, fzMs: 2100, fzMax: 900, direct: 80000, relay: 15000, turn: 0, end: 'win', app: 'web', ev: '12.4 freeze 900<b>', name: 'Uyên', x: 1 };
+    for (const p of [a, b]) p.say({ t: 'stats', match: m.id, side: p === a ? 'chung' : 'hong', d }); a.say({ t: 'stats', match: m.id, side: 'chung', d: { ...d, s: 1 } }); a.say({ t: 'stats', match: 'x', side: 'chung', d }); await nap(80);
+    const get = (key) => fetch(url.replace('ws', 'http').replace('/ws', '/admin/net'), { headers: { Authorization: `Bearer ${key}` } }); assert.equal((await get('sai')).status, 404); const t = await (await get('thu')).text();
+    assert.ok(t.includes('GIẬT') && t.includes('mất 18% gói') && t.includes('12.4 freeze 900b') && !t.includes('Uyên'), t); a.say({ t: 'leave' });
+  },
   async 'mở hai tab: tab cũ bị đóng; nguồn lạ bị chặn'() {
     const a = await new P('Phúc').open('v7'); await new P('Phúc', a.token).open('v7'); await nap(80); assert.equal(a.closed, 4001);
     await assert.rejects(new Promise((ok, no) => { const w = new WebSocket(url, { headers: { Origin: 'https://evil.example' } }); w.onopen = ok; w.onerror = no; }));

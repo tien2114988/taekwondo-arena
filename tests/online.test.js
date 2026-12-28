@@ -4,7 +4,9 @@ import { Ahead } from '../src/net/ahead.js';
 import { FIELDS } from '../src/fighters/fighterCore.js';
 import { bout, DT } from './helpers.js';
 import { BUTTONS } from '../src/combat/config.js';
-import { FLOOR, change, cleanCode, cleanName, roomCode, rude, stranger, verdict } from '../server/rules.js';
+import { FLOOR, change, cleanCode, cleanName, roomCode, rude, stranger, verdict, holdOff } from '../server/rules.js';
+import { blame, cleanStats } from '../server/nets.js';
+import { Meter } from '../src/net/meter.js';
 import { allNames } from '../src/career/names.js';
 import { NATIONS, UNITS } from '../src/career/career.js';
 
@@ -84,6 +86,34 @@ describe('đấu online khoá bước', () => {
     expect(same(P)).toBeGreaterThan(15);
     expect(Math.abs(P[0].net.tick - P[1].net.tick)).toBeLessThan(20);
     expect(P[0].net.tick).toBeGreaterThan(16 / TICK);
+  });
+  it('thoát app giữa trận rồi mở lại: diễn lại từ nút bấm của máy kia, ra đúng trận cũ rồi đấu tiếp', () => {
+    const [a, b] = network({ lag: 60, jitter: 20, loss: 0.05, seconds: 25 }), old = b.log.length;
+    let time = 25_000;
+    const c = bout(2.4), wire = [], net = new Lockstep({ now: () => time, send: (x) => wire.push([a.net, x]) }), run = (mine, theirs) => c.combat.update(DT, { chung: theirs, hong: mine }), h = () => stateHash(c.combat);
+    c.combat.rng = seeded(5);
+    expect(net.recall('zz')).toBe(false);
+    const story = a.net.story(); expect(story.length).toBeLessThan(12_000);
+    expect(net.recall(story)).toBe(true); expect(net.recall(story)).toBe(true);
+    net.now = () => (time += 0.01); // mỗi lần chỉ chạy một đoạn cho khỏi đứng máy
+    let slices = 0; while (!net.replay(1, run, h)) slices++;
+    expect(slices).toBeGreaterThan(3); expect(net.tick).toBeGreaterThan(old - 30); expect(h()).toBe(b.log[net.tick] ?? h());
+    const at = net.tick; net.now = a.net.now = () => time; a.net.send = (x) => wire.push([net, x]);
+    const idle = { axis: 1, side: 0, step: 0, block: false, attack: null, head: false };
+    for (let i = 0; i < 300; i++) { time += 1000 / 60; for (const [to, x] of wire.splice(0)) to.receive(x.slice().buffer); net.update(TICK, idle, run, h); a.net.update(TICK, idle, (m, t) => a.b.combat.update(DT, { chung: m, hong: t }), () => stateHash(a.b.combat)); }
+    expect(net.tick).toBeGreaterThan(at + 200); expect(net.desync || a.net.desync).toBe(false); expect(net.hashes.size).toBeGreaterThan(15);
+  });
+  it('số liệu mạng: đếm số lần đứng hình, mất gói; máy chủ chỉ ra đúng nguyên nhân', () => {
+    const P = network({ lag: 30, jitter: 10, loss: 0.1, seconds: 20, cut: (t) => t > 8000 && t < 9000 }); // Meter chỉ đọc số của Lockstep
+    const [x, y] = P.map((p) => { p.net.meter.d.relay = 1; return cleanStats(p.net.meter.done(p.net, 'win')); });
+    expect(blame(x, y).join()).toMatch(/mất 1\d% gói gửi đi/); expect(blame(x, null).join()).toMatch(/không gửi số liệu/);
+    let t = 0; const m = new Meter(() => t), net = { rtt: 40, jitter: 3, delay: 2, stuck: false };
+    for (let i = 0; i < 100; i++) { t += i === 50 ? 400 : 16; net.stuck = i > 20 && i < 40; m.frame(net, i > 25 ? 'relay' : 'direct'); } // đổi đường quá 0,4 giây mới ghi
+    const d = cleanStats(m.done(net, 'loss')); expect([d.fz, d.slow, d.slowMax, d.end]).toEqual([1, 1, 400, 'loss']); expect(d.fzMs).toBe(304); expect(d.ev).toMatch(/direct.*freeze 304.*slow 400.*relay/);
+    expect(cleanStats({ s: 1e9, rtt: NaN, x: 1, ev: 'a<b>"' })).toEqual({ s: 3600, ev: 'ab' }); expect(cleanStats('x')).toBe(null);
+  });
+  it('bỏ trận nhiều lần thì chờ lâu dần, lần đầu không phạt', () => {
+    const now = 1e12, m = 60_000; expect([[], [now], [now, now], [now, now - m, now], Array(9).fill(now), [now - 3 * m, now - 2 * m]].map((l) => holdOff(l, now) / m)).toEqual([0, 0, 2, 10, 30, 0]);
   });
   it('phát hiện khi hai máy tính ra khác nhau; bỏ gói rác', () => {
     const [a, b] = network({ lag: 10, jitter: 0, loss: 0, seconds: 3 });

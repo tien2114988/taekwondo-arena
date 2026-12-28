@@ -58,38 +58,40 @@ def keep(name, *obs):
 
 # ---------- giáp: tấm màu ôm trước và hai bên sườn, hở lưng ----------
 END = 2.62  # góc dừng ở lưng
-top_y = lambda th: 1.412 - ARMHOLE * near(np.abs(th), 1.52, 0.42) - 0.012 * smooth(2.0, 2.5, np.abs(th))
+top_y = lambda th: 1.412 - 0.062 * smooth(1.0, 0.7, np.abs(th)) - ARMHOLE * near(np.abs(th), 1.52, 0.42) - 0.012 * smooth(2.0, 2.5, np.abs(th))
 bot_y = lambda th: 1.048 + 0.02 * smooth(0.5, 1.6, np.abs(th)) + 0.008 * smooth(1.8, 2.6, np.abs(th))
 def panel(u, v, off=0.012):
     th = (u * 2 - 1) * END; y = bot_y(th) + (top_y(th) - bot_y(th)) * v
     p = hull(y, th); n = unit(np.stack([np.sin(th) * 1.0, 0 * y, np.cos(th) * 1.25], -1)); return p + n * off
-p, f = grid(panel, 73, 19); shell = slab('panel', p, f, 0.02, 0.008)
-keep('panel', shell)
+p, f = grid(panel, 73, 19); shell = slab('panel', p, f, 0.022, 0.009)
 
 # viền trắng chạy quanh mép tấm giáp
 rim = np.concatenate([panel(np.linspace(0, 1, 90), np.ones(90), 0.022), panel(np.ones(16), np.linspace(1, 0, 16), 0.022)[1:], panel(np.linspace(1, 0, 90), np.zeros(90), 0.022)[1:], panel(np.zeros(16), np.linspace(0, 1, 16), 0.022)[1:]])
-edge = tube('rim', rim, 0.0105, 8, 1.15)
+edge = tube('rim', rim, 0.007, 8, 1.3)
 
 # vai trắng: hai dải bản rộng vắt qua vai, nối yếm trước với lưng
 def cast(p, d):
     h, b = tree.ray_cast(Vector(p + d * 0.4), Vector(-d)), skin.ray_cast(Vector(p + d * 0.4), Vector(-d))
     return max([np.array(h[0])] * bool(h[0]) + [np.array(b[0]) + d * 0.012] * bool(b[0]) + [p], key=lambda q: q @ d)
+pipes = []
 def strap(s):
     def fn(u, v):
         res = []
         for a, b in zip(u, v):
             ph = -1.5 + 3.1 * b  # quanh trục ngang của vai: trước → đỉnh → sau
-            x = s * (0.062 + 0.086 * a + 0.022 * abs(ph) * (0.35 - a)); o = np.array([x, 1.392, -0.006]); d = np.array([0, np.cos(ph), np.sin(-ph)])
+            x = s * (0.06 + 0.108 * a + 0.022 * abs(ph) * (0.35 - a)); o = np.array([x, 1.392, -0.006]); d = np.array([0, np.cos(ph), np.sin(-ph)])
             res.append(cast(o, d) + d * 0.0045)
         return np.array(res)
     p, f = grid(fn, 9, 31); q = p.reshape(31, 9, 3)
     for _ in range(6): q[1:-1] = q[1:-1] * 0.5 + (q[:-2] + q[2:]) * 0.25; q[:, 1:-1] = q[:, 1:-1] * 0.5 + (q[:, :-2] + q[:, 2:]) * 0.25
-    return slab('strap', q.reshape(-1, 3), f if s > 0 else [t[::-1] for t in f], 0.016, 0.006)
+    pipes.extend(tube('pipe', q[:, k] + [s * (0.002 if k else -0.002), 0.007, 0], 0.0042, 6) for k in (0, -1))  # viền màu giáp chạy dọc hai mép vai
+    return slab('strap', q.reshape(-1, 3), f if s > 0 else [t[::-1] for t in f], 0.013, 0.005)
 def yoke(front):  # yếm trắng ngang ngực trên / lưng trên
     def fn(u, v):
-        w = 0.98 if front else 0.8; th = (u * 2 - 1) * w + (0 if front else np.pi); y = 1.392 + v * (0.052 - (0.022 if front else 0.0) * near(u, 0.5, 0.22))
-        p = hull(y, th); d = unit(np.stack([np.sin(th), 0 * y, np.cos(th) * 1.25], -1)); return p + d * (0.013 - 0.004 * v)[:, None]
-    return slab('yoke', *grid(fn, 25, 5), 0.017, 0.006)
+        w = 0.98 if front else 0.8; th = (u * 2 - 1) * w + (0 if front else np.pi); lo = 1.335 + 0.057 * smooth(0.72, 0.95, np.abs(th)) if front else 1.392; y = lo + v * (1.446 - lo - (0.026 if front else 0.0) * near(u, 0.5, 0.2))
+        p = hull(y, th); d = unit(np.stack([np.sin(th), 0 * y, np.cos(th) * 1.25], -1)); return p + d * (0.012 - 0.003 * v)[:, None]
+    t = np.linspace(0.16, 0.84, 30); q = fn(t, np.ones(30)); q[:, 2] += 0.007 if front else -0.007; pipes.append(tube('pipe', q, 0.0042, 6))
+    return slab('yoke', *grid(fn, 33, 7), 0.015, 0.006)  # yếm trước bản rộng, che ngực trên như giáp thi đấu
 # dây chéo sau lưng
 laces = []
 for i in range(5):
@@ -97,6 +99,7 @@ for i in range(5):
         y0, y1 = 1.09 + i * 0.062, 1.135 + i * 0.062; t = np.linspace(0, 1, 9); th = np.pi + s * (0.5 - t) * 2 * (np.pi - END); y = y0 + (y1 - y0) * t
         pp = hull(y, th); pp[:, 2] -= 0.017 + 0.003 * s; laces.append(tube('lace', pp, 0.0065, 6, 0.6))
 keep('vest', edge, strap(1), strap(-1), yoke(True), yoke(False), *laces)
+keep('panel', shell, *pipes)
 
 # ---------- đai ----------
 TH = np.linspace(0, 2 * np.pi, 65)

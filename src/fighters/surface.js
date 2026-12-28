@@ -1,7 +1,7 @@
 /** Vật liệu của người: vải và da, viết bằng TSL nên chạy được cả trên WebGPU lẫn WebGL 2. */
 import * as THREE from 'three';
 import { MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu';
-import { Fn, If, abs, atan, attribute, bitangentViewFrame, diffuseColor, dot, float, floor, fract, frontFacing, length, max, mod, select, sin, smoothstep, step, vec2, materialColor, mix, normalMap, normalView, normalViewGeometry, positionLocal, positionGeometry, positionViewDirection, texture, uniform, uv, vec3 } from 'three/tsl';
+import { Fn, If, abs, atan, attribute, bool, bitangentViewFrame, diffuseColor, dot, float, floor, fract, frontFacing, length, max, mod, select, sin, smoothstep, step, vec2, materialColor, mix, normalMap, normalView, normalViewGeometry, positionLocal, positionGeometry, positionViewDirection, texture, uniform, uv, vec3 } from 'three/tsl';
 import { weave, pores } from '../core/detail.js';
 import { BELTS, KITS } from './looks.js';
 
@@ -21,7 +21,7 @@ export class Cloth extends MeshStandardNodeMaterial {
     const w = this.sway;
     if (w) {
       const p = positionGeometry;
-      positionLocal.addAssign(attribute('_loose', 'float').mul(w.xyz.add(vec3(p.z, 0, p.x.negate()).mul(w.w)).add(vec3(p.x, 0.12, p.z).mul(w.w.mul(w.w).mul(2).min(0.3)))));
+      positionLocal.addAssign(attribute('_loose', 'float').mul(w.xyz.add(vec3(p.z, 0, p.x.negate()).mul(w.w)).add(vec3(p.x, 0.12, p.z).mul(w.w.mul(w.w).mul(2).min(0.06))))); // vải canvas dày: chỉ hé ra một chút, không xoè như váy
     }
     return super.setupPosition(builder);
   }
@@ -32,6 +32,25 @@ export function dress(mesh, store, { wrinkle = 0, skin = 'cloth', jacket = false
   if (wrinkle) m.normalNode = layered(store.tex[skin + '_n'], weave, 44, wrinkle, jacket && tail()); else m.normalMap = store.tex[skin + '_n'];
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
+}
+
+/** Chấm cảm biến in trên giáp và mũ (như giáp điện tử thi đấu) cùng ba vạch chéo làm dấu ở ngực và trán, trả về 0..1. Theo chỗ trên người ở dáng gốc, cùng số đo với print() trong shaders/gear.gdshader của app. */
+const sensor = Fn(([p0, helmet]) => {
+  const p = vec3(p0.x, select(p0.y.lessThan(0.6), p0.y.add(1.72), p0.y), p0.z).toVar(), th = atan(p.x, p.z).toVar(); // mũ cầm tay đã dời gốc
+  const cell = select(helmet, vec2(0.0125, 0.0108), vec2(0.024, 0.0208)).toVar(), g = vec2(th.mul(select(helmet, 0.1, 0.15)), p.y).div(cell).toVar(), odd = mod(floor(g.y), 2).mul(0.5).toVar();
+  const c = floor(vec2(g.x.add(odd), g.y)).toVar(), at = c.add(0.5).sub(vec2(odd, 0)).mul(cell).toVar(), a = abs(at.x).div(select(helmet, 0.1, 0.15)).toVar();
+  const big = select(helmet, smoothstep(0.35, 0.8, a).mul(smoothstep(1.782, 1.79, at.y)).mul(smoothstep(1.835, 1.8, at.y)).mul(smoothstep(2.4, 1.9, a)).mul(0.0038),
+    smoothstep(0.4, 0.85, a).mul(smoothstep(1.082, 1.09, at.y)).mul(smoothstep(1.325, 1.24, at.y)).mul(smoothstep(1.62, 1.45, a)).mul(0.0078));
+  const d = length(fract(vec2(g.x.add(odd), g.y)).sub(0.5).mul(cell)), dot_ = smoothstep(big, big.sub(0.0012), d).mul(step(0.0012, big));
+  const q = select(helmet, vec2(p.x.div(0.021), p.y.sub(1.75).div(0.008)), vec2(p.x.div(0.036), p.y.sub(1.262).div(0.017))).toVar(), s = q.x.sub(q.y.mul(0.35)).toVar();
+  const mark = step(abs(q.y), 1).mul(step(abs(s), 1.2)).mul(step(fract(s.add(1.2).div(0.86)), 0.62)).mul(step(0, p.z));
+  return max(dot_, mark);
+});
+/** Giáp và mũ: da nhân tạo lấm tấm trên mút, không bóng như nhựa đúc. */
+export function armour(mesh, store, color, helmet) {
+  dress(mesh, store, { roughness: helmet ? 0.52 : 0.66, color, wrinkle: helmet ? 0.12 : 0.2, envMapIntensity: helmet ? 0.8 : 0.55 });
+  const m = mesh.material, p = positionGeometry, worn = cloud(p.mul(1.4)).sub(0.5).toVar(); // chỗ sậm chỗ nhạt vì đã dùng nhiều
+  m.colorNode = mix(materialColor.rgb.mul(worn.mul(0.22).add(0.98)), vec3(0.72, 0.74, 0.77), sensor(p, bool(helmet)).mul(step(0.35, materialColor.b.add(materialColor.r).mul(4)).mul(0.88)));
 }
 
 const rnd = (c) => { const q = fract(c.mul(vec3(0.1031, 0.103, 0.0973))), r = q.add(dot(q, q.yxz.add(33.33))); return fract(r.x.add(r.y).mul(r.z)); };
@@ -64,7 +83,7 @@ const paint = Fn(([art, p, col, fold]) => {
 });
 
 /**
- * Võ phục, đai (looks.js) và tên đơn vị in sau tà áo, dưới mép giáp (WT: chữ Verdana đậm, vùng 30 x 12 cm; tên dài thì ép hẹp lại cho vừa).
+ * Võ phục, đai (looks.js) và tên đơn vị in sau tà áo, dưới mép giáp (chữ Verdana đậm, vùng 34 x 13,6 cm; tên dài thì ép hẹp lại cho vừa).
  * @returns {{print:(text:string)=>void, wear:(code:string)=>void}} đổi chữ, đổi đồ ("võ phục.đai", mã lạ hoặc trống thì đồ thường)
  */
 export function costume(pants, ...jackets) {
@@ -86,7 +105,7 @@ export function costume(pants, ...jackets) {
       col.assign(mix(col, trim.rgb.mul(pic), select(stripe, trim.w, 0)));
     });
     if (!inked) return col;
-    const at = p.xy.sub(vec2(0.15, 0.8)).div(vec2(-0.3, 0.12));
+    const at = p.xy.sub(vec2(0.17, 0.788)).div(vec2(-0.34, 0.136));
     return mix(col, vec3(light), select(p.z.lessThan(0).and(frontFacing), texture(t, at).a, 0).mul(0.94));
   })();
   for (const m of [pants, ...jackets]) m.material.colorNode = color(m !== pants); // quần không in chữ: tà áo hất lên là lộ

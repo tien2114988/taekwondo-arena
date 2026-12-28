@@ -134,6 +134,15 @@ Khả năng cú đang tới trượt khỏi người đón (`slip`, 0 điểm, h
 - Bắt bài (`read`): đối thủ vừa nếm đòn nào (trúng hay đỡ) trong 2,5 giây mà ra lại đúng đòn đó thì khi bị đỡ hở thêm 0,15 giây nữa, tức 0,3, và tay người đỡ về ngay sau 0,3 giây (`gap`, thường là 0,8) nên cú lặp sau nữa cũng đỡ được. Cú nối liên hoàn không tính là lặp.
 - Đấm trúng chỉ làm khựng 0,2 giây, đá thì 0,28 (thân) và 0,395 (mặt).
 
+**Kẹp leo** (cú nối, `linked`): tốn sức và khó ăn đủ. Cú thứ 2 tốn 2,5 lần, cú thứ 3 tốn 4 lần một cú thường, trúng cũng không được hoàn sức (`gas.link`). Chân tới người rồi vẫn phải đủ chắc mới có điểm (`climb`), không thì "SƯỢT": 0 điểm, chỉ đẩy nhẹ:
+
+| Bài này đã ăn điểm | 0 cú | 1 cú | 2 cú |
+|---|---|---|---|
+| Cú nối vào giáp | 70% | 45% | 12% |
+| Cú nối lên mặt | 30% | 10% | 2% |
+
+Đá 3 cú vào giáp người đứng yên: 30% ăn 1 cú, 63% ăn 2, 7% ăn cả 3. Leo mặt cả 3 cú: 20% ăn được từ 2 cú trở lên. Bài tập "Đá kẹp leo" và đá bao không tính phần may rủi này. Máy cũng theo đúng luật đó, và chỉ kẹp khi còn khoẻ.
+
 **Lặp bài** (`stale`): ra cùng một nút tới lần thứ 3 mà mỗi lần cách nhau dưới 2,2 giây, hoặc bấm dồn trong một cú. Đòn không chậm đi, nhưng họ đón đúng đòn khắc chế thì cú đó trượt chắc, hai bên cùng đá thì trượt 70%. Đổi đòn, nghỉ một nhịp, hoặc đón trúng nhịp thì hết. Cú nối liên hoàn không tính là lặp. Cú trượt vì lặp thì hiện "BẮT BÀI!".
 
 Vòng khắc chế theo khoảng cách: xem mục Khoảng cách. Theo đòn:
@@ -158,7 +167,7 @@ Vòng khắc chế theo khoảng cách: xem mục Khoảng cách. Theo đòn:
 
 Chỉ để chặn người bấm loạn xạ, không để cản lối đánh nhanh. Mỗi cú đá tốn 0,045 (đá mặt 0,055, đạp 0,065, đòn xoay 0,09, đấm 0,025), mỗi bước nhảy 0,012; trúng đối thủ thì được trả lại 60%, bị đỡ hay đá gió thì không. Đứng yên hồi 0,26 mỗi giây, đang đi 0,2. Sang hiệp mới thì đầy lại.
 Dưới 0,35 bắt đầu chậm; cạn sạch thì khởi động ×1,4, hồi đòn ×1,5, đi chậm 30%. Bước lùi không chậm đi để người chơi vẫn đoán được cú né.
-Đá trượt liên tục không nghỉ: chừng 13 cú đầu bình thường rồi mới chậm dần. Đánh bình thường, kể cả đá liên hoàn, thì không bao giờ chậm (máy đấu máy: 0% thời gian bị chậm).
+Đá trượt liên tục không nghỉ: chừng 13 cú đầu bình thường rồi mới chậm dần. Đánh bình thường thì không bao giờ chậm (máy đấu máy: 0% thời gian bị chậm); kẹp leo 3 cú hai lần liền thì hụt hơi.
 
 Chế độ Giải đấu có thêm thể lực từ ba tuần chuẩn bị (`src/career/camp.js`): nó không đụng thanh sức mà đổi thời gian choáng khi trúng đòn, từ ×0,8 (thể lực 100) tới ×1,12 (thể lực 20). Máy Khó đấu máy Khó: ×0,85 thắng 60%, ×1 thắng 48%, ×1,1 thắng 42%. Đấu máy thường và đấu online luôn là ×1.
 

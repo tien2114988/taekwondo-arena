@@ -262,6 +262,7 @@ export class Combat {
     const pBack = CFG.back[move.group === 'dap' ? 'dap' : move.id];
     if (!hit.off && back && pBack !== undefined && this.rng() >= pBack) hit.off = 'back';
     if (!hit.off && move.kind === 'punch' && def.state === 'attack' && def.phase !== 'recovery' && /^(dap|che)/.test(def.move.id)) hit.off = 'graze'; // đấm vào chân đang đạp, đang chẻ: không tới người
+    if (!hit.off && att.linked && !this.training && this.rng() >= CFG.climb[move.zone][att.won]) hit.off = 'link';
     const graze = !!hit.off;
     att.struck = true;
     att.slid = hit.off === 'slip';
@@ -274,7 +275,7 @@ export class Combat {
     const st = m.stats[att.side], trip = def.move?.leg === 'back' ? RULES.trip.heel : RULES.trip.turn;
     const out = def.receiveHit(move, att, this.rng() < (graze ? 0 : downChance(m, def.side, move)), this.rng() < trip, graze);
     if (out === 'blocked') att.extraRec = CFG.blockExtra + (def.read ? CFG.read.extra : 0);
-    else att.gas = Math.min(1, att.gas + att.cost * CFG.gas.touch); // trúng người là đánh thật; đá vào tay đỡ hay đá gió thì mất sức
+    else if (!att.linked) att.gas = Math.min(1, att.gas + att.cost * CFG.gas.touch); // trúng người là đánh thật; đá vào tay đỡ hay đá gió thì mất sức
     if (out === 'trade' && back && move.group === 'kick') def.jolt = true;
     if (out === 'shoved') return this.shove(att, def, hit, attacking);
 
@@ -289,6 +290,7 @@ export class Combat {
     const pts = graze ? 0 : this.training ? scoreFor(move) : awardHit(m, att.side, move);
     if (graze) { if (hit.off !== 'back') def.push *= CFG.push.graze; } else if (!this.training) hurt(m, def.side, move);
     if (pts) {
+      att.won++;
       st[move.zone]++;
       if (move.kind === 'punch') st.punches++;
       if (move.spin) st.spins++;

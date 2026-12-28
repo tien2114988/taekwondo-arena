@@ -13,7 +13,13 @@ export function shortName(name) {
   const w = name.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').replace(/đ/gi, 'D').toUpperCase().replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean);
   return [...(w.length > 2 ? w.slice(-3).map((x) => [...x][0]) : w).join('')].slice(0, 3).join('');
 }
-/** Của mình: chữ tự nhập, không thì đơn vị đang khoác áo ở giải (`team`), không thì tên rút gọn. */
-export const myUnit = (team = '') => cleanUnit(settings.unit) || team || shortName(settings.name) || 'VIE';
+/** Gửi cho máy kia khi người chơi ẩn chữ trên áo; bản cũ thì in ra đúng dấu gạch này. */
+const HIDDEN = '-';
+/** Của mình: chữ tự nhập (đang ẩn thì bỏ qua), không thì đơn vị đang khoác áo ở giải (`team`), không thì tên rút gọn. */
+export const myUnit = (team = '') => (settings.unitOn && cleanUnit(settings.unit)) || team || shortName(settings.name) || 'VIE';
 /** Của đối thủ online; máy và bản cũ không gửi thì rút từ tên. */
-export const unitOf = (p) => cleanUnit(p.unit) || shortName(p.name) || 'TKD';
+export const unitOf = (p) => { const u = cleanUnit(p.unit); return (u !== HIDDEN && u) || shortName(p.name) || 'TKD'; };
+/** Chữ in lên áo: như trên, nhưng ai ẩn thì để áo trắng. Bảng điểm và bảng dẫn đoàn vẫn cần chữ nên không dùng hàm này. */
+export const myPrint = (team) => (settings.unitOn ? myUnit(team) : '');
+export const printOf = (p) => (cleanUnit(p.unit) === HIDDEN ? '' : unitOf(p));
+export const sentUnit = () => myPrint() || HIDDEN;

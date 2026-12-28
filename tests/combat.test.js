@@ -222,10 +222,29 @@ describe('phản đòn', () => {
   });
   it('kẹp leo trúng cú đầu mà họ lùi hoặc áp vào ngay lúc hết choáng thì cú sau hụt; đứng yên thì dính', () => {
     const leo = (step) => {
-      const b = bout(1.3).run(0.12, { attack: 'nhanh' }).run(0.12, { attack: 'sau', head: true }).run(0.27); // cú đầu chạm ở 0,2 giây, choáng 0,28 giây
+      const b = bout(1.3); b.combat.rng = () => 0.09; // cú nối đủ chắc để có điểm (CFG.climb)
+      b.run(0.12, { attack: 'nhanh' }).run(0.12, { attack: 'sau', head: true }).run(0.27); // cú đầu chạm ở 0,2 giây, choáng 0,28 giây
       return b.run(0.8, {}, step ? { step } : {}).m.current.scores.chung;
     };
     expect([leo(0), leo(1), leo(-1)]).toEqual([5, 2, 2]);
+  });
+  it('kẹp leo tốn sức và hiếm khi ăn đủ: 3 cú thường được 1–2 cú, leo lên mặt thì khó ăn cú thứ hai', () => {
+    const N = 300, tries = (ids) => {
+      const by = [0, 0, 0, 0]; let gas = 0;
+      for (let k = 0; k < N; k++) {
+        const b = bout(1.2), f = b.chung; let s = k + 1, i = 1, low = 1;
+        b.combat.rng = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+        b.run(DT, { attack: ids[0] });
+        for (let t = 0; t < 150; t++) { const next = i < ids.length && f.phase === 'active' && f.attackNo === i; b.run(DT, next ? { attack: ids[i++] } : {}); low = Math.min(low, f.gas); }
+        gas += low / N;
+        by[b.events.filter((e) => e.type === 'hit' && e.points && e.side === 'chung').length]++;
+      }
+      return [by.map((n) => n / N), gas];
+    };
+    const [body, gas] = tries(['nhanh', 'tat', 'tat']), [head] = tries(['nhanh_mat', 'tat_mat', 'tat_mat']);
+    expect(body[1] + body[2]).toBeGreaterThan(0.85); expect(body[3]).toBeLessThan(0.12);
+    expect(head[2] + head[3]).toBeLessThan(0.25); expect(head[3]).toBeLessThan(0.02);
+    expect(gas).toBeLessThan(0.72);
   });
   it('bấm dồn thì không nối được liên hoàn; bấm một cái đúng nhịp thì nối', () => {
     const b = bout(1.5).run(0.12, { attack: 'nhanh' }).run(0.6, { attack: 'sau' });

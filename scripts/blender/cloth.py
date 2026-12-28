@@ -56,7 +56,7 @@ for n in ('vest', 'belt', 'glove', 'sock', 'panel') + REF: low[n] = new_mesh(n, 
 # giáp: hai đường may dọc ngực, hai đường bên sườn, một đường ngang trên bụng; cạnh rãnh có mũi chỉ
 hp = high['panel'] = new_mesh('panel_h', G['panel'], faces_of(G['panel_f'])); mod(hp, 'SUBSURF', levels=3, subdivision_type='SIMPLE'); p = coords(hp); th, y = np.arctan2(p[:, 0], p[:, 2]), p[:, 1]; r = np.hypot(p[:, 0], p[:, 2])
 line_x = np.min([np.abs(np.abs(th) - a - b * (y - 1.05)) * r for a, b in ((0.62, 0.25), (1.38, 0.0), (2.1, 0.0))], 0); line_y = np.where(np.abs(th) < 0.62 + 0.25 * (y - 1.05), np.abs(y - 1.135), 1); gap = np.minimum(line_x, line_y); run = np.where(line_x < line_y, y, th * r)
-c.set_coords(hp, p - normals(hp) * (0.0024 * np.exp(-(gap / 0.0026) ** 2) - 0.0012 * np.exp(-(((gap - 0.0075) / 0.0011) ** 2)) * (np.sin(run * 1100) > -0.3))[:, None])
+c.set_coords(hp, p - normals(hp) * (0.0042 * np.exp(-(gap / 0.0038) ** 2) - 0.0012 * np.exp(-(((gap - 0.0075) / 0.0011) ** 2)) * (np.sin(run * 1100) > -0.3))[:, None])
 high['helmet'] = new_mesh('helmet_h', H['helmet']['v'], H['helmet']['f']); mod(high['helmet'], 'SMOOTH', iterations=3)
 def light(src, name, faces):
     o = bpy.data.objects.new(name, src.data.copy()); sc.collection.objects.link(o); mod(o, 'DECIMATE', ratio=faces / len(o.data.polygons)); return o

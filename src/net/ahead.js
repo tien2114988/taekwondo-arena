@@ -6,7 +6,7 @@
 import { Combat } from '../combat/combat.js';
 import { NO_INTENT, STEP } from '../fighters/fighterCore.js';
 
-const quiet = new Proxy({}, { get: () => () => {} });
+export const quiet = new Proxy({}, { get: () => () => {} });
 
 export class Ahead extends Combat {
   constructor(real) {

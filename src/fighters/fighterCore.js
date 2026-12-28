@@ -55,6 +55,7 @@ export class FighterCore {
     this.presses = 0;     // đã bấm đòn hoặc kéo cần mấy lần từ lúc ra cú này
     this.checkedDodge = false;
     this.linked = false;  // cú nối sau một cú đá khác
+    this.won = 0;         // bài kẹp leo này đã ăn điểm mấy cú
     this.swap = false;    // đã đổi chân trước so với lúc vào hiệp
     this.landing = false; // chân sau vừa đá sẽ đặt xuống phía trước
     this.slid = false;    // cú này đã trượt khỏi người đối thủ
@@ -207,6 +208,7 @@ export class FighterCore {
     this.spend(this.cost = CFG.gas[this.move.kind !== 'kick' ? this.move.kind : this.move.spin ? 'spin' : this.move.group === 'dap' ? 'dap' : this.move.zone === 'head' ? 'head' : 'kick']);
     this.combo = combo;
     this.linked = !!link;
+    if (link) this.spend(this.cost *= CFG.gas.link * combo); else this.won = 0;
     this.slid = this.jolt = false;
     this.counter = (!lunging || (id === 'dam' && (opp?.linked || opp?.stale))) && this.clock - this.busyAt > CFG.counter.ready && opp?.state === 'attack' && opp.t > 0.04 && opp.move.kind !== 'push' && opp.phase !== 'recovery' && !(this.move.group === 'dap' && opp.rounding); // đạp không đón được vòng cầu
     if (!combo) {

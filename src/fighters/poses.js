@@ -341,7 +341,7 @@ export function footfall(u) {
   const a = mix(heel, -0.33, ease(w * 1.25)), [z, y] = roll(a);
   return [from * (2 * w3 - 3 * w2 + 1) + v * 0.4 * (w3 - 2 * w2 + w) + REACH * (3 * w2 - 2 * w3) + v * (w3 - w2), mix(0.027 + y0, G, ease(w)) + 0.035 * Math.sin(Math.PI * w), -z, -y];
 }
-/** Anh áo xanh dưới bục khui sâm panh, `t` giây: thò tay ra sau lấy chai, lắc, bật nút (POP) xịt tứ tung, tu một hơi (DRINK), rồi giơ chai nhảy nhót (UP). */
+/** Thầy đứng cạnh bục khui sâm panh, `t` giây: thò tay ra sau lấy chai, lắc, bật nút (POP) xịt tứ tung, tu một hơi (DRINK), rồi giơ chai nhảy nhót (UP). */
 export const POP = 1.5, DRINK = 4.4, UP = 6.4;
 export function champagne(t) {
   const o = Math.sin(t * 24) * 0.07, b = Math.sin(t * 9), at = (a, d = 0.25) => ease((t - a) / d);

@@ -208,7 +208,7 @@ export class AIController {
     this.axisTo = 0;
     this.nextThink = now + (id === 'day' ? 0.3 : this.rand(...this.cfg.think) + 0.3); // lao vào sát rồi thì ra tay ngay
     this.feinting = this.self.feints < RULES.feintLimit - 2 && this.chance(this.cfg.feint); // doạ nhiều quá thì bị phạt
-    this.chain = !this.feinting && /^(tat|nhanh)/.test(id) && this.self.gas > 0.4 && this.chance(this.cfg.combo[0])
+    this.chain = !this.feinting && /^(tat|nhanh)/.test(id) && this.self.gas > 0.6 && this.chance(this.cfg.combo[0])
       ? 1 + Math.floor(this.rng() * (this.cfg.combo[1] - 1)) : 0;
     this.chainNo = -1;
     return it;
@@ -233,10 +233,10 @@ export class AIController {
       this.feinting = false;
       this.nextThink = now + 0.25;
       it.block = true;
-    } else if (this.chain > 0 && me.attackNo !== this.chainNo && (me.phase === 'active' || me.phase === 'recovery')) {
+    } else if (this.chain > 0 && me.gas > 0.45 && me.attackNo !== this.chainNo && (me.phase === 'active' || me.phase === 'recovery')) {
       this.chain--;
       this.chainNo = me.attackNo;
-      it.attack = this.chance(this.cfg.head) ? 'tat_mat' : 'tat';
+      it.attack = this.chance(this.cfg.head * 0.4) ? 'tat_mat' : 'tat'; // leo lên mặt hiếm khi ăn
     }
     return it;
   }

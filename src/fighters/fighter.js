@@ -5,13 +5,13 @@ import { Rig } from './rig.js';
 import { CFG, MOVES, reachOf } from '../combat/config.js';
 import { STANCE, LIMP, BLOCK, CLINCH, idlePose, hitPose, actPose, buildKeys, sampleMove, lerpPose, flipPose, strikeIndex, live, afterHit } from './poses.js';
 import { Feet, SLACK } from './feet.js';
-import { costume, dress, dressSkin, keepOnly, swapHead } from './surface.js';
+import { armour, costume, dress, dressSkin, keepOnly, swapHead } from './surface.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 const KEYS = Object.fromEntries(Object.values(MOVES).map((m) => [m.id, buildKeys(m)]));
 const HEEL = /^(dap|tuyt|che)/; // chạm bằng gót hoặc lòng bàn chân
 const JUMP = 3; // m/s, rad/s: dáng đích đổi vận tốc quá mức này trong một khung là nhảy phắt
-const COLOR = { chung: 0x1f5fe0, hong: 0xd8203a };
+const COLOR = { chung: 0x1a4fc4, hong: 0xc41c30 };
 // [clip, từ giây, tới giây, tốc độ]: ngã ngửa thì dừng lúc lưng nằm hẳn trên thảm (phần sau của clip lật úp), chống tay ngồi dậy, rồi đứng lên
 const CLIP = { down: ['knocked_down', 0.38, 1.47, 1.35], sit: ['getting_up', 0, 0, 0], getup: ['getting_up', 0, 1.85, 1.85 / CFG.getupTime], win: ['victory'], lose: ['defeated'] };
 export const THUD = 0.56;       // giây từ lúc trúng đòn tới lúc lưng chạm sàn
@@ -32,8 +32,8 @@ export class Fighter extends FighterCore {
     for (const n of ['gear', 'coat']) part(n).material.sway.value = this.sway; // vạt áo và đuôi đai đung đưa cùng nhau
     this.costume = costume(part('body'), part('gear'), part('coat'));
     this.armed(true);
-    dress(part('armor'), store, { roughness: 0.42, color: COLOR[side] });
-    dress(part('helmet'), store, { roughness: 0.34, color: COLOR[side] });
+    armour(part('armor'), store, COLOR[side], false);
+    armour(part('helmet'), store, COLOR[side], true);
     this.store = store;
     this.wearFace(side);
     this.makeHeldHelmet();
@@ -228,8 +228,8 @@ export class Fighter extends FighterCore {
       let d = now[i] - c.at[i];
       if (i === 3) d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
       if (Math.abs(d) > 0.5) d = 0; // đổi hướng nhìn hoặc về vạch
-      c.v[i] += (-230 * c.lag[i] - 9 * c.v[i]) * dt - d * (i === 3 ? 9 : 11);
-      const max = i === 3 ? 0.4 : 0.07;
+      c.v[i] += (-520 * c.lag[i] - 30 * c.v[i]) * dt - d * (i === 3 ? 9 : 11); // vải canvas dày: trễ theo hông một chút rồi thôi, không nhún nhảy
+      const max = i === 3 ? 0.16 : 0.035;
       c.lag[i] = Math.max(-max, Math.min(max, c.lag[i] + c.v[i] * dt));
     }
     c.at = now;

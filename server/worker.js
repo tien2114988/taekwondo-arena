@@ -4,7 +4,8 @@
  * Trận đấu chạy trên máy người chơi; máy chủ chỉ tin kết quả khi hai bên báo giống nhau hoặc một bên bỏ đi.
  */
 import { DurableObject } from 'cloudflare:workers';
-import { START, change, stranger, cleanName, cleanLook, cleanWear, cleanUnit, cleanCode, roomCode, rude, verdict } from './rules.js';
+import { START, change, stranger, cleanName, cleanLook, cleanWear, cleanUnit, cleanCode, roomCode, rude, verdict, holdOff } from './rules.js';
+import { cleanStats, report } from './nets.js';
 import { askUrl, lastPage, logins, unlinkApple, whoIs } from './login.js';
 import { GOODS, PACK, apply, fresh, refill, stores, verify, worn } from './shop.js';
 import { MIN, MAX, draw, late, open, over, sweep, table, walkover, win as advance } from './cup.js';
@@ -20,15 +21,18 @@ const CALL = 180_000, LATE = 60_000; // gọi vào sân: 3 phút; một người
 const MAX_TEXT = 16_384, MAX_BIN = 512;
 const LOGIN = 10 * 60_000, TRIES = 5; // đăng nhập dở dang giữ 10 phút; nhập sai mã 5 lần là làm lại
 const APP = 'io.github.tien2114988.taekwondo', LOOP = '/ma/'; // đường quay về của bản iPhone, Android
+const DAY = 86_400_000, NETS = 4000; // số liệu mạng giữ 30 ngày, tối đa bấy nhiêu dòng
+const ICE_OLD = 3600_000, ICE_TTL = 3 * 3600; // chìa khoá TURN: quá một giờ thì xin cái mới, mỗi cái sống 3 giờ (giây)
 const GAMES = 30; // nhớ bấy nhiêu trận xếp hạng gần nhất của mỗi người
 const WHY = ['name', 'cheat', 'other'], REPORTS = 20, BLOCKS = 200; // lý do báo cáo; số báo cáo mỗi người mỗi ngày; số người chặn được
 
 const shown = (name) => (rude(name) ? 'Võ sĩ' : name); // tên tục đặt từ trước khi có bộ lọc
 const digest = (s) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
 /** Xem báo cáo và khoá người chơi (cách dùng: README). Chưa đặt ADMIN_KEY thì coi như không có trang này. */
-async function admin(req, env, lobby) {
+async function admin(req, env, lobby, net) {
   const key = req.headers.get('Authorization')?.replace(/^Bearer /, '');
   if (!env.ADMIN_KEY || !key || !crypto.subtle.timingSafeEqual(await digest(key), await digest(env.ADMIN_KEY))) return new Response('Không có trang này', { status: 404 });
+  if (net) return new Response(report(await lobby.nets()), { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   if (req.method === 'POST') await lobby.moderate(Object.fromEntries(new URL(req.url).searchParams));
   return Response.json(await lobby.reports());
 }
@@ -45,7 +49,7 @@ async function signIn(url, env, via, lobby) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), { pathname } = url, lobby = () => env.LOBBY.get(env.LOBBY.idFromName('main-2'), { locationHint: 'apac' });
-    if (pathname === '/admin') return admin(req, env, lobby());
+    if (pathname === '/admin' || pathname === '/admin/net') return admin(req, env, lobby(), pathname !== '/admin');
     const via = logins(env).find((v) => pathname === `/auth/${v}`);
     if (via) return signIn(url, env, via, lobby());
     if (pathname !== '/ws') return new Response('Taekwondo Tournament: máy chủ đấu online', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
@@ -77,10 +81,17 @@ export class Lobby extends DurableObject {
       CREATE TABLE IF NOT EXISTS told (dev TEXT PRIMARY KEY, n INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS bought (tx TEXT PRIMARY KEY, id TEXT, sku TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS bought_by ON bought (id);
+      CREATE TABLE IF NOT EXISTS nets (id TEXT NOT NULL, side TEXT NOT NULL, at INTEGER NOT NULL, place TEXT NOT NULL, d TEXT NOT NULL, PRIMARY KEY (id, side));
+      CREATE INDEX IF NOT EXISTS nets_at ON nets (at);
+      CREATE TABLE IF NOT EXISTS quits (id TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS missed (id TEXT PRIMARY KEY, at INTEGER NOT NULL, m TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS ice (k INTEGER PRIMARY KEY, at INTEGER NOT NULL, d TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS banned (id TEXT PRIMARY KEY, name TEXT);`); // banned.name: chỉ cấm tên đó; null = khoá hẳn
     if (!this.one("SELECT 1 AS x FROM pragma_table_info('away') WHERE name = 'gap'")) this.sql.exec('ALTER TABLE away ADD COLUMN gap INTEGER NOT NULL DEFAULT 15');
     if (!this.one("SELECT 1 AS x FROM pragma_table_info('matches') WHERE name = 's'")) this.sql.exec('ALTER TABLE matches ADD COLUMN s TEXT');
+    if (!this.one("SELECT 1 AS x FROM pragma_table_info('matches') WHERE name = 'info'")) this.sql.exec('ALTER TABLE matches ADD COLUMN info TEXT');
     if (!this.one("SELECT 1 AS x FROM pragma_table_info('players') WHERE name = 'peak'")) this.sql.exec(`ALTER TABLE players ADD COLUMN peak INTEGER NOT NULL DEFAULT ${START}; ALTER TABLE players ADD COLUMN run INTEGER NOT NULL DEFAULT 0; ALTER TABLE players ADD COLUMN best INTEGER NOT NULL DEFAULT 0; UPDATE players SET peak = MAX(peak, pts)`); // run: đang thắng (dương) hoặc thua (âm) mấy trận liền; best: chuỗi thắng dài nhất
+    this.foes = new Map(); // kết nối → kết nối của đối thủ, để khỏi dò cả danh sách cho từng gói nút bấm
     this.paying = new Set(); // đang hỏi store về hoá đơn của ai
     this.queue = []; // đang tìm trận; có người chờ thì luôn có hẹn giờ nên object không bị cho ngủ
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
@@ -89,14 +100,14 @@ export class Lobby extends DurableObject {
   async fetch(req) {
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
-    this.put(server, { from: req.headers.get('Origin'), base: new URL(req.url).origin });
+    this.put(server, { from: req.headers.get('Origin'), base: new URL(req.url).origin, place: [req.cf?.colo, req.cf?.country, req.cf?.asOrganization].filter(Boolean).join(' ').slice(0, 60) });
     return new Response(null, { status: 101, webSocket: client });
   }
 
   /* ---------------------------------------------- tiện ích */
   // Thông tin mỗi người gắn vào chính kết nối của họ nên còn nguyên khi object ngủ rồi thức lại.
   info(ws) { return ws.deserializeAttachment() || {}; }
-  put(ws, o) { ws.serializeAttachment({ ...this.info(ws), ...o }); }
+  put(ws, o) { if ('match' in o || 'lost' in o) this.foes.clear(); ws.serializeAttachment({ ...this.info(ws), ...o }); }
   tell(ws, m) { try { ws?.send(JSON.stringify(m)); } catch { /* vừa đóng */ } }
   sockets(test) { return this.ctx.getWebSockets().filter((w) => w.readyState === WebSocket.OPEN && test(this.info(w))); }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
@@ -107,7 +118,11 @@ export class Lobby extends DurableObject {
 
   /* ---------------------------------------------- nhận tin */
   async webSocketMessage(ws, data) {
-    if (typeof data !== 'string') { if (this.info(ws).lost) this.put(ws, { lost: false }); if (data.byteLength <= MAX_BIN) try { this.foeOf(ws)?.send(data); } catch { /* vừa đóng */ } return; }
+    if (typeof data !== 'string') {
+      if (!this.foes.has(ws)) { if (this.info(ws).lost) this.put(ws, { lost: false }); this.foes.set(ws, this.foeOf(ws)); }
+      if (data.byteLength <= MAX_BIN) try { this.foes.get(ws)?.send(data); } catch { /* vừa đóng */ }
+      return;
+    }
     if (data.length > MAX_TEXT) return;
     let m; try { m = JSON.parse(data); } catch { return; }
     const me = this.info(ws);
@@ -115,7 +130,8 @@ export class Lobby extends DurableObject {
     if (!me.id) return;
     if (m.t === 'top') return this.top(ws);
     if (m.t === 'profile') return this.profile(ws, m.key);
-    if (m.t === 'rtc') return this.tell(this.foeOf(ws), { t: 'rtc', match: me.match, d: m.d });
+    if (m.t === 'rtc' || m.t === 'sync') return this.tell(this.foeOf(ws), { t: m.t, match: me.match, d: m.d });
+    if (m.t === 'stats') return this.keepStats(me, m);
     if (me.lost && me.match === m.match && (m.t === 'result' || m.t === 'playing')) this.put(ws, { lost: false });
     if (m.t === 'result') return this.result(me.id, m);
     if (m.t === 'playing') { this.sql.exec('UPDATE matches SET early = 1 WHERE id = ? AND first IS NOT NULL AND first != ? AND (a = ? OR b = ?)', String(m.match), this.sideOf(m.match, me.id), me.id, me.id); return; }
@@ -151,7 +167,7 @@ export class Lobby extends DurableObject {
     for (const w of this.sockets((i) => i.id === id)) if (w !== ws) { await this.gone(w); this.put(w, { id: null, match: null, room: null }); w.close(4001, 'other tab'); }
     const ban = this.one('SELECT name FROM banned WHERE id = ?', id);
     if (ban && !ban.name) return this.tell(ws, { t: 'me', name: null, banned: true });
-    const live = this.one('SELECT id, a, b, na, nb FROM matches WHERE (a = ? OR b = ?) AND b IS NOT NULL', id, id), sent = cleanName(m.name), name = sent && sent === ban?.name ? null : sent, p = this.player(id), unit = cleanUnit(m.unit), badUnit = rude(unit);
+    const live = this.one('SELECT id, a, b, na, nb, info FROM matches WHERE (a = ? OR b = ?) AND b IS NOT NULL', id, id), sent = cleanName(m.name), name = sent && sent === ban?.name ? null : sent, p = this.player(id), unit = cleanUnit(m.unit), badUnit = rude(unit);
     if (name && p.name && name !== p.name) this.sql.exec('UPDATE players SET name = ? WHERE id = ?', name, id);
     const seat = this.one('DELETE FROM away WHERE id = ? RETURNING room, host, wins, secs, gap', id); // còn chỗ trong phòng thì ngồi lại
     if (m.purse) this.take(id, dev, m.purse);
@@ -159,11 +175,14 @@ export class Lobby extends DurableObject {
     this.greet(ws, badUnit);
     if (m.purse) this.showPurse(ws);
     if (seat) await this.roomChanged(seat.room);
-    if (live) this.stillIn(ws, live.id);
+    const late = this.one('DELETE FROM missed WHERE id = ? RETURNING m', id); // trận đã chốt trong lúc rớt mạng
+    if (late) ws.send(late.m);
+    this.freshIce();
+    if (live) this.stillIn(ws, live);
   }
-  /** Vừa nối lại mà trận cũ chưa xong. Máy còn đấu thì gửi nút, kết quả hoặc 'playing'; im lặng là đã thoát trận (tắt app, mất mạng): kết thúc luôn, kẻo cả phòng kẹt ở "Đang đấu". */
-  stillIn(ws, match) {
-    this.tell(ws, { t: 'check', match });
+  /** Vừa nối lại mà trận cũ chưa xong. Máy còn đấu thì gửi nút, kết quả hoặc 'playing'; app vừa mở lại thì dùng `m` để dựng lại trận, xin diễn biến từ máy kia ('sync'); im lặng là đã thoát trận (tắt app, mất mạng): kết thúc luôn, kẻo cả phòng kẹt ở "Đang đấu". */
+  stillIn(ws, { id: match, a, info }) {
+    this.tell(ws, { t: 'check', match, m: info ? { ...JSON.parse(info), id: match, side: this.info(ws).id === a ? 'chung' : 'hong', bot: false, ice: this.ice() } : undefined });
     setTimeout(async () => {
       const i = this.info(ws), m = i.lost && i.match === match && ws.readyState === WebSocket.OPEN && this.one('SELECT * FROM matches WHERE id = ?', match);
       if (!m) return;
@@ -338,7 +357,7 @@ export class Lobby extends DurableObject {
     this.sql.exec('DELETE FROM blocks WHERE by = ? OR target = ?', id, id); this.sql.exec('DELETE FROM reports WHERE by = ? OR target = ?', id, id);
     this.sql.exec('DELETE FROM links WHERE id = ?', id); this.sql.exec('DELETE FROM devices WHERE id = ? OR dev = ?', id, dev); this.sql.exec('DELETE FROM logins WHERE dev = ?', dev);
     for (const x of [id, dev]) { this.sql.exec('DELETE FROM wallets WHERE id = ?', x); this.sql.exec('UPDATE bought SET id = NULL WHERE id = ?', x); } // hoá đơn giữ lại không kèm người mua, để không dùng lại lấy xu lần nữa
-    this.sql.exec('DELETE FROM told WHERE dev = ?', dev);
+    this.sql.exec('DELETE FROM told WHERE dev = ?', dev); this.sql.exec('DELETE FROM quits WHERE id = ?', id); this.sql.exec('DELETE FROM missed WHERE id = ?', id);
     if (dev !== id) this.sql.exec('DELETE FROM players WHERE id = ?', dev); // điểm chơi trên máy này trước khi đăng nhập
     ws.serializeAttachment({});
     this.tell(ws, { t: 'forgot' });
@@ -365,6 +384,10 @@ export class Lobby extends DurableObject {
     const me = this.info(ws);
     await this.unready(ws);
     await this.forfeit(me.id); // còn trận bỏ dở thì tính thua trước
+    const now = Date.now();
+    this.sql.exec('DELETE FROM quits WHERE at < ?', now - DAY);
+    const hold = holdOff(this.sql.exec('SELECT at FROM quits WHERE id = ?', me.id).toArray().map((q) => q.at), now);
+    if (hold) return this.tell(ws, { t: 'error', code: 'wait', secs: Math.ceil(hold / 1000) });
     const pts = this.player(me.id).pts;
     this.queue = this.queue.filter((q) => q.ws.readyState === WebSocket.OPEN);
     const foe = this.queue.filter((q) => q.v === me.v && !this.apart(me.id, this.info(q.ws).id)).sort((x, y) => Math.abs(x.pts - pts) - Math.abs(y.pts - pts))[0];
@@ -378,11 +401,12 @@ export class Lobby extends DurableObject {
   /** Vào trận. `b` = null: đấu với máy cùng trình, mang tên và điểm như một người chơi. */
   async begin(a, b, { ranked, secs, room = null, title, late, gap }) {
     const id = crypto.randomUUID(), now = Date.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0], A = this.info(a), B = b && this.info(b), pa = this.player(A.id).pts, bot = b ? null : stranger(A.name, pa), pb = b ? this.player(B.id).pts : bot.pts;
-    this.sql.exec('INSERT INTO matches (id, a, b, na, nb, foe, ranked, room, started, due) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, A.id, B?.id ?? null, A.name, B?.name ?? bot.name, pb, ranked ? 1 : 0, room, now, now + LONGEST);
     const names = { chung: { name: A.name, pts: pa, look: A.look, wear: A.wear, unit: A.unit }, hong: bot || { name: B.name, pts: pb, look: B.look, wear: B.wear, unit: B.unit } };
+    const info = { secs, seed, ranked, names, title, late, gap }, ice = b && this.ice();
+    this.sql.exec('INSERT INTO matches (id, a, b, na, nb, foe, ranked, room, started, due, info) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, A.id, B?.id ?? null, A.name, B?.name ?? bot.name, pb, ranked ? 1 : 0, room, now, now + LONGEST, b && JSON.stringify(info));
     this.put(a, { match: id, lost: false, ready: false, foe: B ? { id: B.id, name: B.name, unit: B.unit } : null });
-    this.tell(a, { t: 'match', id, side: 'chung', bot: !b, secs, seed, ranked, names, title, late, gap });
-    if (b) { this.put(b, { match: id, lost: false, ready: false, foe: { id: A.id, name: A.name, unit: A.unit } }); this.tell(b, { t: 'match', id, side: 'hong', bot: false, secs, seed, ranked, names, title, late, gap }); }
+    this.tell(a, { t: 'match', id, side: 'chung', bot: !b, ...info, ice });
+    if (b) { this.put(b, { match: id, lost: false, ready: false, foe: { id: A.id, name: A.name, unit: A.unit } }); this.tell(b, { t: 'match', id, side: 'hong', bot: false, ...info, ice }); }
     if (!room) for (const w of [A.room, B?.room]) await this.roomChanged(w);
     await this.wake();
     return id;
@@ -542,6 +566,7 @@ export class Lobby extends DurableObject {
 
   async settle(m, v, left = false) {
     this.sql.exec('DELETE FROM matches WHERE id = ?', m.id);
+    if (left && m.ranked && m.b && v !== 'void') this.sql.exec('INSERT INTO quits (id, at) VALUES (?, ?)', v === 'a' ? m.b : m.a, Date.now());
     const pa = this.player(m.a), pb = m.b ? this.player(m.b) : null, foe = { a: pb ? pb.pts : m.foe, b: pa.pts };
     for (const [s, id, p] of [['a', m.a, pa], ['b', m.b, pb]]) {
       if (!id) continue;
@@ -553,10 +578,10 @@ export class Lobby extends DurableObject {
         this.sql.exec('INSERT INTO games (id, at, fid, foe, fp, win, delta, pts, s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, Date.now(), m[o], m['n' + o] ?? '', foe[s], won ? 1 : 0, d, p.pts + d, got && JSON.stringify(s === 'a' ? got : got.reverse()));
         this.sql.exec('DELETE FROM games WHERE id = ?1 AND rowid NOT IN (SELECT rowid FROM games WHERE id = ?1 ORDER BY rowid DESC LIMIT ?2)', id, GAMES);
       }
-      if (!ws) continue;
-      const i = this.info(ws), room = !!m.room && i.room === m.room;
+      const i = ws ? this.info(ws) : {}, room = !!m.room && i.room === m.room, msg = { t: 'rated', match: m.id, win: v === 'void' ? null : won, ranked: !!m.ranked, left, delta: d, pts: p.pts + d, rank: d ? this.rank(p.pts + d) : null, room };
+      if (!ws) { if (m.b) this.sql.exec('INSERT OR REPLACE INTO missed (id, at, m) VALUES (?, ?, ?)', id, Date.now(), JSON.stringify(msg)); continue; }
       this.put(ws, { match: null, wins: (i.wins || 0) + (room && won ? 1 : 0) });
-      this.tell(ws, { t: 'rated', match: m.id, win: v === 'void' ? null : won, ranked: !!m.ranked, left, delta: d, pts: p.pts + d, rank: d ? this.rank(p.pts + d) : null, room });
+      this.tell(ws, msg);
     }
     if (m.room) await this.cupResult(m, v, left);
     // phòng của trận này, hoặc phòng riêng mà người chơi vẫn giữ trong lúc đấu xếp hạng
@@ -570,13 +595,38 @@ export class Lobby extends DurableObject {
       c.ms.forEach((m, i) => { if (!m.on && m.w === null && m.due && m.due <= Date.now()) walkover(c, i, !!m.ra, !!m.rb); });
       await this.saveCup(code, c);
     }
-    for (const m of this.sql.exec('SELECT * FROM matches WHERE due <= ?', Date.now()).toArray()) await this.settle(m, m.b ? verdict({ ...m, timeout: true }) : 'b');
+    for (const m of this.sql.exec('SELECT * FROM matches WHERE due <= ?', Date.now()).toArray()) await this.settle(m, m.b ? verdict({ ...m, timeout: true }) : 'b', !!m.b && !m.ra !== !m.rb && !m.s); // một bên báo thắng mà chưa có tỉ số, bên kia im: bên kia bỏ trận
     await this.wake();
+  }
+
+  /* ---------------------------------------------- số liệu mạng, trạm chuyển tiếp */
+  keepStats({ place }, { match, side, d }) {
+    const o = cleanStats(d), now = Date.now();
+    if (!o || !/^[\w-]{8,40}$/.test(match) || !['chung', 'hong'].includes(side)) return;
+    this.sql.exec('INSERT OR IGNORE INTO nets (id, side, at, place, d) VALUES (?, ?, ?, ?, ?)', match, side, now, place || '', JSON.stringify(o));
+    this.sql.exec('DELETE FROM nets WHERE at < ? OR rowid <= (SELECT MAX(rowid) FROM nets) - ?', now - 30 * DAY, NETS);
+    this.sql.exec('DELETE FROM missed WHERE at < ?', now - DAY);
+  }
+  nets() { return this.sql.exec('SELECT id, side, at, place, d FROM nets ORDER BY at DESC LIMIT 1000').toArray(); }
+  /** Địa chỉ và chìa khoá trạm TURN của Cloudflare cho trận sắp đấu; chưa cài TURN_ID, TURN_TOKEN hoặc chưa xin được thì trống, máy chơi vẫn nối thẳng hoặc đi qua đây. */
+  ice() { const r = this.one('SELECT at, d FROM ice'); return r && Date.now() - r.at < ICE_TTL * 1000 - LONGEST * 2 ? JSON.parse(r.d) : undefined; }
+  async freshIce() {
+    const { TURN_ID, TURN_TOKEN } = this.env, had = this.one('SELECT at FROM ice');
+    if (!TURN_ID || !TURN_TOKEN || this.asking || (had && Date.now() - had.at < ICE_OLD)) return;
+    this.asking = true;
+    try {
+      const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${TURN_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: `Bearer ${TURN_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: ICE_TTL }), signal: AbortSignal.timeout(5000) });
+      if (!r.ok) throw new Error(r.status);
+      const { iceServers } = await r.json();
+      if (!Array.isArray(iceServers) || !iceServers.length) throw new Error('trả lời lạ');
+      this.sql.exec('INSERT OR REPLACE INTO ice (k, at, d) VALUES (1, ?, ?)', Date.now(), JSON.stringify(iceServers));
+    } catch (e) { console.error('TURN', e.message); } finally { this.asking = false; }
   }
 
   /* ---------------------------------------------- mất kết nối */
   /** Rớt mạng, tải lại trang, sang app khác: giữ chỗ trong phòng một lúc. Bấm "Rời phòng" mới là rời hẳn. */
   async gone(ws) {
+    this.foes.clear();
     this.unqueue(ws);
     await this.unready(ws);
     const { id, room, name, v, host, wins, secs, gap } = this.info(ws);
