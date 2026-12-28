@@ -29,6 +29,12 @@ PEOPLE = {
         face={'head/head-square': 0.2, 'head/head-oval': 0.2, 'head/head-fat-decr': 0.35, 'nose/nose-scale-horiz-decr': 0.4, 'nose/nose-flaring-decr': 0.3, 'nose/nose-volume-decr': 0.2, 'cheek/x|cheek-volume-decr': 0.2, 'cheek/x|cheek-bones-incr': 0.3, 'chin/chin-bones-incr': 0.35, 'chin/chin-prominent-incr': 0.2,
               'mouth/mouth-angles-up': 0.3, 'eyes/x|eye-scale-incr': 0.2, 'eyes/x|eye-height2-incr': 0.2, 'eyes/x|eye-bag-decr': 0.4, 'eyebrows/eyebrows-angle-up': 0.3, 'neck/neck-double-decr': 0.7, 'neck/measure-neck-circ-decr': 0.1, 'ears/x|ear-wing-decr': 0.6},
         skin='middleage_asian_male', brows='eyebrow009', lashes='eyelashes01'),
+    'coach': dict(  # thầy trong cốt truyện: ngoài năm mươi, mặt vuông, râu quai nón; không trùng mặt võ sĩ nào
+        macro=dict(gender=1.0, age=0.72, muscle=0.7, weight=0.56, proportions=0.75, height=0.58, race=dict(asian=0.45, caucasian=0.5, african=0.05)),
+        face={'head/head-square': 0.55, 'head/head-age-incr': 0.35, 'head/head-scale-horiz-incr': 0.15, 'chin/chin-bones-incr': 0.6, 'chin/chin-width-incr': 0.35, 'chin/chin-prominent-incr': 0.3, 'cheek/x|cheek-bones-incr': 0.4,
+              'nose/nose-hump-incr': 0.35, 'nose/nose-scale-vert-incr': 0.2, 'nose/nose-flaring-decr': 0.2, 'eyes/x|eye-bag-decr': 0.2, 'eyebrows/eyebrows-trans-down': 0.35, 'mouth/mouth-angles-up': 0.35,
+              'neck/neck-double-decr': 0.7, 'neck/measure-neck-circ-decr': 0.1, 'ears/x|ear-wing-decr': 0.5},
+        skin='middleage_caucasian_male', brows='eyebrow012', lashes='eyelashes01', tan=(0.90, 0.80, 0.70)),
     # mười người dưới để đa dạng: Hàn, Đông Nam Á, Tây Phi, Trung Đông, Bắc Âu và năm nữ; dáng mặt tự chỉnh, không theo người thật
     'minjun': dict(
         macro=dict(gender=1.0, age=0.5, muscle=0.78, weight=0.42, proportions=0.9, height=0.6, race=dict(asian=0.95, caucasian=0.05, african=0.0)),

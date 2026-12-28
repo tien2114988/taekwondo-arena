@@ -21,6 +21,7 @@ STYLE = {  # dài (trên, hông), phồng (trên, trước), màu sRGB
     'mina': dict(flow='tied', top=.05, side=.05, lift=.006, front=.007, col=(.2, .135, .1), line=LINE_F, tail='pony'),
     'bao': dict(flow='buzz', top=.017, side=.008, lift=.007, front=.005, col=(.1, .088, .082)),
     'thu': dict(flow='tied', top=.05, side=.05, lift=.006, front=.006, col=(.14, .105, .088), line=LINE_F, tail='bun'),
+    'coach': dict(flow='buzz', top=.017, side=.008, lift=.006, front=.004, col=(.30, .29, .285), beard=.95),
     'referee': dict(flow='part', top=.044, side=.013, lift=.008, front=.006, col=(.15, .142, .138)),
 }
 KIND = [(0, 6, 85), (6, 12, 46), (12, 16, 17)]  # ô ảnh từ, đến, số sợi: dày, vừa, thưa

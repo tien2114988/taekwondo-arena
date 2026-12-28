@@ -13,7 +13,7 @@ WHO, SIZE = sys.argv[-1], 1536
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; c.gpu()
 B = np.load(os.path.join(c.OUT, WHO + '.npz')); P = B['body']; AL = np.abs(P) * [1, 0, 0] + P * [0, 1, 1]
-hand = (AL - K['LeftHand']) @ D2; REF = WHO == 'referee'
+hand = (AL - K['LeftHand']) @ D2; REF = WHO in ('referee', 'coach')  # luôn mặc đồ dài, cổ áo ôm
 head_ok = ((P[:, 1] > 1.462) | ((P[:, 1] > 1.35) & (P[:, 2] > 0.02))) & (AL[:, 0] < 0.135)
 if REF: head_ok &= (P[:, 1] > 1.5) & (AL[:, 0] < 0.1) & ((P[:, 1] > 1.545) | (np.hypot(P[:, 0], P[:, 2]) < 0.075))
 hand_ok = (hand > (-0.05 if REF else 0.0)) & (AL[:, 0] > 0.42); foot_ok = (P[:, 1] < 0.12) & (P[:, 2] > 0.075) & (not REF)

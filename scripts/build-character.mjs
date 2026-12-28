@@ -130,7 +130,7 @@ const part = (...names) => names.map((k) => [k, cloth[k]]);
 const root = new THREE.Group(); root.name = 'fighter'; root.add(bones.Hips);
 // lên bục thì cởi giáp: 'gear' nhường chỗ cho 'coat' (áo đủ thân, scripts/blender/coat.py)
 root.add(build('body', part('pants', 'belt', 'sock')), build('gear', part('jacket', 'vest', 'glove')), build('coat', [['jacket', straighten(read('coat'))]]), build('armor', part('panel')), build('helmet', part('helmet', 'chin')), build('suit', [...part('shirt', 'collar', 'tie', 'strapbelt', 'shoe'), ['trousers', cloth.pants, NAVY]]));
-const EXTRA = ['minjun', 'kofi', 'omar', 'nils', 'linh', 'anna', 'ada', 'mina', 'bao', 'thu']; // mỗi người một file, web chỉ tải khi có mặt trong trận
+const EXTRA = ['coach', 'minjun', 'kofi', 'omar', 'nils', 'linh', 'anna', 'ada', 'mina', 'bao', 'thu']; // mỗi người một file, web chỉ tải khi có mặt trong trận
 function person(who) {
   const m = read(who + '_mesh');
   for (const q of m.skin.p) if (q[2] > 0) q[2] -= 0.03 * smooth(0.012, 0.035, Math.abs(q[0]) - (q[1] - 1.365) * 0.5) * smooth(1.52, 1.48, q[1]) * smooth(1.3, 1.34, q[1]); // ngực khuất trong áo thì lùi vào, khỏi lòi ra khi nhúc nhích vai

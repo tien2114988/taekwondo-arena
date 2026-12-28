@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 B=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
 b() { f=$1; shift; "$B" -b --python-exit-code 1 -P "scripts/blender/$f.py" -- "$@"; }
 node scripts/blender/helmet.mjs
-WHO='chung hong referee minjun kofi omar nils linh anna ada mina bao thu'
+WHO='chung hong referee coach minjun kofi omar nils linh anna ada mina bao thu'
 b body $WHO
 b uniform pants
 b uniform jacket
