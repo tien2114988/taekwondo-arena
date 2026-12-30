@@ -1,4 +1,4 @@
-/** Thử máy chủ thật đang chạy trên máy: npx wrangler dev -c server/wrangler.toml --var ADMIN_KEY:thu --persist-to <thư mục trống> (bảng xếp hạng chỉ 50 dòng, dữ liệu cũ nhiều là trượt). node --experimental-websocket server/try.mjs [ws://127.0.0.1:5190/ws] */
+/** Thử máy chủ thật đang chạy trên máy: npx wrangler dev -c server/wrangler.toml --var ADMIN_KEY:thu --var FIRST:moi --persist-to <thư mục trống> (bảng xếp hạng chỉ 50 dòng, dữ liệu cũ nhiều là trượt). node --experimental-websocket server/try.mjs [ws://127.0.0.1:5190/ws] */
 import assert from 'node:assert/strict';
 const url = process.argv[2] || 'ws://127.0.0.1:5190/ws', origin = 'http://127.0.0.1:5173', nap = (t) => new Promise((r) => setTimeout(r, t));
 class P {
@@ -62,6 +62,11 @@ const tests = {
     a.say({ t: 'result', match: m.id, win: true }); assert.equal((await a.get('rated')).win, null);
     b.say({ t: 'find' }); const r = await b.get('rated'); assert.equal(r.win, false); assert.ok(r.delta <= -7 && r.delta >= -9); b.say({ t: 'cancel' }); // bỏ trận với máy = thua
     await nap(6300); assert.ok(!b.log.some((x) => x.t === 'match'), 'đã huỷ tìm');
+  },
+  async 'trận online đầu tiên gặp máy rất dễ dù có người đang chờ, trận sau thì ghép bình thường'() {
+    const v = 'moi', a = await new P('Ngân').open(v), b = await new P('Oanh').open(v); a.say({ t: 'find' }); b.say({ t: 'find' });
+    for (const p of [a, b]) { const m = await p.get('match', undefined, 7000); assert.deepEqual([m.bot, m.first, m.ranked], [true, true, true]); p.say({ t: 'leave' }); await p.get('rated'); }
+    const [m] = await pair(a, b); assert.deepEqual([m.bot, m.first], [false, undefined]); b.say({ t: 'leave' }); await a.get('rated');
   },
   async 'phòng riêng: mã, đổi giờ, sẵn sàng, đếm trận thắng, không tính điểm, chủ phòng rời'() {
     const a = await new P('Giang').open('v4'), b = await new P('Hà').open('v4'), c = await new P('Khoa').open('v4'); a.say({ t: 'room' }); const { code } = await a.get('room');

@@ -388,21 +388,21 @@ export class Lobby extends DurableObject {
     this.sql.exec('DELETE FROM quits WHERE at < ?', now - DAY);
     const hold = holdOff(this.sql.exec('SELECT at FROM quits WHERE id = ?', me.id).toArray().map((q) => q.at), now);
     if (hold) return this.tell(ws, { t: 'error', code: 'wait', secs: Math.ceil(hold / 1000) });
-    const pts = this.player(me.id).pts;
+    const { pts, win, loss } = this.player(me.id), first = !win && !loss && (!this.env.FIRST || me.v === this.env.FIRST); // chưa có trận xếp hạng nào: gặp máy rất dễ, không ghép với người (FIRST: chỉ để thử, xem try.mjs)
     this.queue = this.queue.filter((q) => q.ws.readyState === WebSocket.OPEN);
-    const foe = this.queue.filter((q) => q.v === me.v && !this.apart(me.id, this.info(q.ws).id)).sort((x, y) => Math.abs(x.pts - pts) - Math.abs(y.pts - pts))[0];
+    const foe = this.queue.filter((q) => !first && !q.first && q.v === me.v && !this.apart(me.id, this.info(q.ws).id)).sort((x, y) => Math.abs(x.pts - pts) - Math.abs(y.pts - pts))[0];
     if (foe) { this.unqueue(foe.ws); return this.begin(foe.ws, ws, { ranked: true, secs: 60 }); }
-    this.queue.push({ ws, pts, v: me.v, timer: setTimeout(() => { this.unqueue(ws); if (ws.readyState === WebSocket.OPEN) this.begin(ws, null, { ranked: true, secs: 60 }); }, WAIT()) });
+    this.queue.push({ ws, pts, first, v: me.v, timer: setTimeout(() => { this.unqueue(ws); if (ws.readyState === WebSocket.OPEN) this.begin(ws, null, { ranked: true, secs: 60, first }); }, WAIT()) });
     this.tell(ws, { t: 'searching' });
   }
 
   unqueue(ws) { this.queue = this.queue.filter((q) => { if (q.ws === ws) clearTimeout(q.timer); return q.ws !== ws; }); }
 
   /** Vào trận. `b` = null: đấu với máy cùng trình, mang tên và điểm như một người chơi. */
-  async begin(a, b, { ranked, secs, room = null, title, late, gap }) {
+  async begin(a, b, { ranked, secs, room = null, title, late, gap, first }) {
     const id = crypto.randomUUID(), now = Date.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0], A = this.info(a), B = b && this.info(b), pa = this.player(A.id).pts, bot = b ? null : stranger(A.name, pa), pb = b ? this.player(B.id).pts : bot.pts;
     const names = { chung: { name: A.name, pts: pa, look: A.look, wear: A.wear, unit: A.unit }, hong: bot || { name: B.name, pts: pb, look: B.look, wear: B.wear, unit: B.unit } };
-    const info = { secs, seed, ranked, names, title, late, gap }, ice = b && this.ice();
+    const info = { secs, seed, ranked, names, title, late, gap, first: first || undefined }, ice = b && this.ice();
     this.sql.exec('INSERT INTO matches (id, a, b, na, nb, foe, ranked, room, started, due, info) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, A.id, B?.id ?? null, A.name, B?.name ?? bot.name, pb, ranked ? 1 : 0, room, now, now + LONGEST, b && JSON.stringify(info));
     this.put(a, { match: id, lost: false, ready: false, foe: B ? { id: B.id, name: B.name, unit: B.unit } : null });
     this.tell(a, { t: 'match', id, side: 'chung', bot: !b, ...info, ice });
