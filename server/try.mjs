@@ -110,9 +110,10 @@ const tests = {
     }
     assert.ok(r.cup.over && quit && voided); assert.deepEqual(r.cup.rows.slice(0, 3).map((x) => x.n), [1, 2, 3]); assert.equal(r.players[r.cup.rows[0].i].name, 'Ân');
     a.say({ t: 'again' }); r = await a.get('room', (x) => !x.cup.run); assert.equal(r.players.length, 4); a.say({ t: 'fmt', fmt: 'league' }); await a.get('room', (x) => x.cup.fmt === 'league'); a.say({ t: 'start' }); r = await a.get('room', (x) => x.cup.run); assert.equal(r.cup.ms.length, 6);
-    // rớt mạng khi đã sẵn sàng thì thôi sẵn sàng, quay lại vẫn còn trong giải; chủ phòng rời thì người khác làm chủ
+    // rớt mạng khi đã sẵn sàng thì vẫn tính là sẵn sàng, quay lại là vào trận; chủ phòng rời thì người khác làm chủ
     const me = P5.find((p) => p.name === r.players[r.cup.ms[0].a].name); me.say({ t: 'ready', on: true }); await a.get('room', (x) => x.cup.run && x.cup.ms[0].ra && x.cup.ms[0].left <= 60000); me.ws.close(); const w = me === a ? P5.find((p) => p !== a && p.name === r.players[r.cup.ms[0].b].name) : a;
-    r = await w.get('room', (x) => x.cup.run && x.players[x.cup.ms[0].a].away); assert.equal(r.cup.ms[0].ra, false); await me.open(v); assert.equal(me.me.room, code); await me.get('room', (x) => x.cup.run);
+    r = await w.get('room', (x) => x.cup.run && x.players[x.cup.ms[0].a].away); assert.equal(r.cup.ms[0].ra, true); const foe = P5.find((p) => p.name === r.players[r.cup.ms[0].b].name); foe.log.length = 0; foe.say({ t: 'ready', on: true }); await nap(80); assert.ok(!foe.log.some((x) => x.t === 'match'), 'người kia đang vắng thì chưa vào trận');
+    await me.open(v); assert.equal(me.me.room, code); const g = await me.get('match'); assert.equal((await foe.get('match')).id, g.id); for (const [p, win] of [[me, true], [foe, false]]) p.say({ t: 'result', match: g.id, win, s: [2, 0] }); await me.get('room', (x) => x.cup.run && x.cup.ms[0].w !== null);
     a.log.length = 0; a.say({ t: 'exit' }); const o = P5.filter((p) => p !== a && r.players.some((x) => x.name === p.name)); const hosts = (await Promise.all(o.map((p) => p.get('room', (x) => x.players.some((y) => y.name === 'Ân' && y.out))))).length; assert.equal(hosts, 3); await nap(80); assert.equal(o.filter((p) => { p.say({ t: 'join', code }); return true; }).length, 3); assert.equal((await Promise.all(o.map((p) => p.get('room')))).filter((x) => x.host).length, 1);
   },
   async 'giải của nhóm bạn: chủ giải chỉnh điểm tuyệt đối và xoá người, trước và trong khi đấu'() {

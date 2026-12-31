@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { late, MAX, draw, open, over, sweep, table, walkover, win } from '../server/cup.js';
+import { callOver, late, MAX, draw, open, over, sweep, table, walkover, win } from '../server/cup.js';
 
 const seeded = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 const cup = (n, fmt, seed = 1) => ({ fmt, p: Array.from({ length: n }, () => ({})), ms: draw(n, fmt, seeded(seed)) });
@@ -55,6 +55,10 @@ describe('giải của nhóm bạn', () => {
     walkover(c, 0, false, true); expect([c.ms[0].w, c.ms[0].s]).toEqual([c.ms[0].b, [0, 2]]);
     walkover(c, 1, false, false); expect(c.ms[1].w).toBe(-1); expect(table(c).reduce((s, r) => s + r.pts, 0)).toBe(3);
     walkover(k, 0, false, false); expect(k.ms[2].a).toBe(k.ms[0].a);
+  });
+  it('hết giờ: đã sẵn sàng mà rớt mạng chỉ thua người vừa sẵn sàng vừa có mặt', () => {
+    const wins = (ra, rb, inA, inB) => { const c = cup(4, 'ko'), m = Object.assign(c.ms[0], { ra, rb }); callOver(c, 0, inA, inB); return m.w === m.a ? 'a' : 'b'; };
+    expect([wins(true, true, false, true), wins(true, true, true, false), wins(false, true, true, false), wins(false, true, true, true)]).toEqual(['b', 'a', 'b', 'b']);
   });
   it('bán kết, chung kết đấu trên sàn tím; vòng tròn thì không có trận nào như vậy', () => {
     const n = (k, fmt) => { const c = cup(k, fmt); return c.ms.filter((m) => late(c, m)).length; };

@@ -8,7 +8,7 @@ import { START, change, stranger, cleanName, cleanLook, cleanWear, cleanUnit, cl
 import { cleanStats, report } from './nets.js';
 import { askUrl, lastPage, logins, unlinkApple, whoIs } from './login.js';
 import { GOODS, PACK, apply, fresh, refill, stores, verify, worn } from './shop.js';
-import { MIN, MAX, draw, late, open, over, sweep, table, walkover, win as advance } from './cup.js';
+import { MIN, MAX, callOver, draw, late, open, over, sweep, table, walkover, win as advance } from './cup.js';
 
 const WAIT = () => 4000 + Math.random() * 2000; // chờ người chừng 5 giây, không có thì ghép máy
 const ANSWER = 12_000;       // một bên đã báo kết quả, chờ bên kia
@@ -17,7 +17,7 @@ const BOT_MIN = 20_000;      // thắng máy nhanh hơn mức này là bịa
 const BACK = 3000;           // vừa nối lại, chờ bấy lâu xem có còn đấu trận cũ không
 const SECS = [60, 90, 120], GAPS = [15, 0]; // giây mỗi hiệp; điểm tuyệt đối trong phòng riêng và giải của nhóm bạn, 0 = không dùng
 const KEEP = 10 * 60_000;    // rớt mạng hoặc sang app khác gửi mã thì giữ chỗ trong phòng
-const CALL = 180_000, LATE = 60_000; // gọi vào sân: 3 phút; một người đã sẵn sàng thì người kia còn 1 phút
+const CALL = 180_000, LATE = 60_000, HOLD = 30_000; // gọi vào sân: 3 phút; một người đã sẵn sàng thì người kia còn 1 phút; đã sẵn sàng mà rớt mạng thì còn ít nhất nửa phút để vào lại
 const MAX_TEXT = 16_384, MAX_BIN = 512;
 const LOGIN = 10 * 60_000, TRIES = 5; // đăng nhập dở dang giữ 10 phút; nhập sai mã 5 lần là làm lại
 const APP = 'io.github.tien2114988.taekwondo', LOOP = '/ma/'; // đường quay về của bản iPhone, Android
@@ -174,7 +174,8 @@ export class Lobby extends DurableObject {
     this.put(ws, { id, dev, name, v: String(m.v).slice(0, 40), look: cleanLook(m.look), wear: worn(cleanWear(m.wear), this.wallet(id).owned), unit: (!badUnit && unit) || undefined, match: live?.id, lost: !!live, ...(live && { foe: live.a === id ? { id: live.b, name: live.nb } : { id: live.a, name: live.na } }), ...(seat && { ...seat, host: !!seat.host, ready: false }) });
     this.greet(ws, badUnit);
     if (m.purse) this.showPurse(ws);
-    if (seat) await this.roomChanged(seat.room);
+    const c = seat && this.cup(seat.room);
+    if (c?.run) await this.saveCup(seat.room, c); else if (seat) await this.roomChanged(seat.room); // đã sẵn sàng từ trước thì vào trận luôn
     const late = this.one('DELETE FROM missed WHERE id = ? RETURNING m', id); // trận đã chốt trong lúc rớt mạng
     if (late) ws.send(late.m);
     this.freshIce();
@@ -488,7 +489,7 @@ export class Lobby extends DurableObject {
     if (m.t === 'ready') {
       if (m.on) this.unqueue(ws);
       const x = this.turn(c, me.id);
-      if (!x || (m.on && me.match)) return;
+      if (!x || (m.on && me.match)) return this.roomChanged(code); // máy chơi đang chờ trả lời
       x[c.p[x.a].id === me.id ? 'ra' : 'rb'] = !!m.on;
       if (m.on) x.due = Math.min(x.due, Date.now() + LATE);
       return this.saveCup(code, c);
@@ -516,7 +517,7 @@ export class Lobby extends DurableObject {
   }
   /** Trận đang gọi tên người này. */
   turn(c, id) { return c.ms.find((m, i) => !m.on && open(c.ms, i) && [m.a, m.b].some((x) => c.p[x].id === id)); }
-  /** Bận việc khác hoặc rớt mạng: thôi sẵn sàng. */
+  /** Đi tìm trận khác: thôi sẵn sàng. */
   async unready(ws) { const { room } = this.info(ws), c = this.cup(room); if (c?.run) await this.cupMessage(ws, { t: 'ready', on: false }, c); }
   /** Rời hẳn khi giải đang đấu: thua các trận còn lại. */
   async quitCup(code, id) { const c = this.cup(code), p = c?.run && !over(c.ms) && c.p.find((x) => x.id === id); if (p) { p.out = true; await this.saveCup(code, c); } }
@@ -592,7 +593,8 @@ export class Lobby extends DurableObject {
     for (const { room, id } of this.sql.exec('DELETE FROM away WHERE due <= ? RETURNING room, id', Date.now()).toArray()) { await this.quitCup(room, id); await this.promote(room); }
     for (const { code } of this.sql.exec('SELECT code FROM cups WHERE due <= ?', Date.now()).toArray()) {
       const c = this.cup(code);
-      c.ms.forEach((m, i) => { if (!m.on && m.w === null && m.due && m.due <= Date.now()) walkover(c, i, !!m.ra, !!m.rb); });
+      const here = (i) => this.sockets((s) => s.room === code && s.id === c.p[i].id).length > 0;
+      c.ms.forEach((m, i) => { if (!m.on && m.w === null && m.due && m.due <= Date.now()) callOver(c, i, here(m.a), here(m.b)); });
       await this.saveCup(code, c);
     }
     for (const m of this.sql.exec('SELECT * FROM matches WHERE due <= ?', Date.now()).toArray()) await this.settle(m, m.b ? verdict({ ...m, timeout: true }) : 'b', !!m.b && !m.ra !== !m.rb && !m.s); // một bên báo thắng mà chưa có tỉ số, bên kia im: bên kia bỏ trận
@@ -628,11 +630,12 @@ export class Lobby extends DurableObject {
   async gone(ws) {
     this.foes.clear();
     this.unqueue(ws);
-    await this.unready(ws);
     const { id, room, name, v, host, wins, secs, gap } = this.info(ws);
     if (!id || !room) return;
     this.put(ws, { room: null });
     this.sql.exec('INSERT OR REPLACE INTO away (id, room, name, v, host, wins, secs, gap, due) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, room, name, v, host ? 1 : 0, wins || 0, secs, gap ?? 15, Date.now() + KEEP);
+    const c = this.cup(room), x = c?.run && this.turn(c, id);
+    if (x && x[c.p[x.a].id === id ? 'ra' : 'rb']) { x.due = Math.max(x.due, Date.now() + HOLD); return this.saveCup(room, c); } // vẫn tính là đã sẵn sàng, vào lại là đấu
     await this.roomChanged(room);
     await this.wake();
   }

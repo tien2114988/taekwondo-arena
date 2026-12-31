@@ -49,6 +49,11 @@ export function walkover(c, i, hereA, hereB) {
   const m = c.ms[i];
   if (hereA === hereB) win(c.ms, i, c.fmt === 'league' ? -1 : m.a, [0, 0]); else win(c.ms, i, hereA ? m.a : m.b, hereA ? [2, 0] : [0, 2]);
 }
+/** Hết giờ: người đã sẵn sàng và đang có mặt thắng; không có ai như vậy thì người đã bấm sẵn sàng thắng, dù đang rớt mạng. */
+export function callOver(c, i, inA, inB) {
+  const { ra, rb } = c.ms[i], a = !!ra && inA, b = !!rb && inB;
+  walkover(c, i, ...(a || b ? [a, b] : [!!ra, !!rb]));
+}
 /** Bán kết hoặc chung kết: đấu trên sàn tím. */
 export const late = (c, m) => c.fmt === 'ko' && m.r >= c.ms.at(-1).r - 1;
 export const over = (ms) => ms.every((m) => m.w !== null);
