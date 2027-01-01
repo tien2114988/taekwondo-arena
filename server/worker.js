@@ -10,7 +10,7 @@ import { askUrl, lastPage, logins, unlinkApple, whoIs } from './login.js';
 import { GOODS, PACK, apply, fresh, refill, stores, verify, worn } from './shop.js';
 import { MIN, MAX, callOver, draw, late, open, over, sweep, table, walkover, win as advance } from './cup.js';
 
-const WAIT = () => 4000 + Math.random() * 2000; // chờ người chừng 5 giây, không có thì ghép máy
+const WAIT = () => 9000 + Math.random() * 2000; // chờ người chừng 10 giây, không có thì ghép máy
 const ANSWER = 12_000;       // một bên đã báo kết quả, chờ bên kia
 const LONGEST = 20 * 60_000; // trận bỏ dở
 const BOT_MIN = 20_000;      // thắng máy nhanh hơn mức này là bịa

@@ -25,7 +25,7 @@ const tests = {
     const v = 'b1', a = await new P('Ánh').open(v), b = await new P('Bách').open(v), [m] = await pair(a, b); b.say({ t: 'leave' }); await a.get('rated');
     a.say({ t: 'block', at: 'foe', name: 'Sai tên' }); assert.equal((await a.get('error')).code, 'nobody');
     a.say({ t: 'block', at: 'foe', name: 'Bách' }); assert.equal((await a.get('done')).what, 'block');
-    a.say({ t: 'find' }); b.say({ t: 'find' }); assert.ok((await a.get('match', undefined, 7000)).bot); assert.ok((await b.get('match', undefined, 7000)).bot); a.say({ t: 'leave' }); b.say({ t: 'leave' });
+    a.say({ t: 'find' }); b.say({ t: 'find' }); assert.ok((await a.get('match', undefined, 12000)).bot); assert.ok((await b.get('match', undefined, 12000)).bot); a.say({ t: 'leave' }); b.say({ t: 'leave' });
     a.say({ t: 'room' }); const { code } = await a.get('room'); b.say({ t: 'join', code }); assert.equal((await b.get('error')).code, 'noroom');
     a.say({ t: 'blocks' }); const { rows } = await a.get('blocks'); assert.deepEqual(rows.map((r) => r.name), ['Bách']); assert.ok(!('target' in rows[0]));
     b.say({ t: 'unblock', key: rows[0].key }); await b.get('blocks'); a.say({ t: 'blocks' }); assert.equal((await a.get('blocks')).rows.length, 1, 'chỉ người chặn mới bỏ được');
@@ -56,16 +56,16 @@ const tests = {
     const [x, y] = [await a.get('rated'), await b.get('rated')]; assert.deepEqual([x.delta, x.pts, y.delta, y.pts], [16, 1016, -16, 984]);
     a.say({ t: 'top' }); const top = await a.get('top'); assert.ok(top.rows.some((r) => r.name === 'An')); assert.equal(top.rows[top.me.rank - 1].name, 'An'); assert.ok(!top.rows.some((r) => r.id)); assert.ok(!JSON.stringify(top).includes(a.token));
   },
-  async 'hai bản game khác nhau không ghép; quá 5 giây thì gặp máy; thắng máy quá nhanh bị huỷ'() {
+  async 'hai bản game khác nhau không ghép; quá 10 giây thì gặp máy; thắng máy quá nhanh bị huỷ'() {
     const a = await new P('Cường').open('v2'), b = await new P('Dung').open('v3'), t = Date.now(); a.say({ t: 'find' }); b.say({ t: 'find' });
-    const m = await a.get('match', undefined, 7000); const d = Date.now() - t; assert.ok(m.bot); assert.ok(d > 3900 && d < 6700, 'chừng 5 giây'); assert.ok(!/máy|bot/i.test(m.names.hong.name) && Math.abs(m.names.hong.pts - 1000) <= 40); await b.get('match');
+    const m = await a.get('match', undefined, 12000); const d = Date.now() - t; assert.ok(m.bot); assert.ok(d > 8900 && d < 11700, 'chừng 10 giây'); assert.ok(!/máy|bot/i.test(m.names.hong.name) && Math.abs(m.names.hong.pts - 1000) <= 40); await b.get('match');
     a.say({ t: 'result', match: m.id, win: true }); assert.equal((await a.get('rated')).win, null);
     b.say({ t: 'find' }); const r = await b.get('rated'); assert.equal(r.win, false); assert.ok(r.delta <= -7 && r.delta >= -9); b.say({ t: 'cancel' }); // bỏ trận với máy = thua
-    await nap(6300); assert.ok(!b.log.some((x) => x.t === 'match'), 'đã huỷ tìm');
+    await nap(11300); assert.ok(!b.log.some((x) => x.t === 'match'), 'đã huỷ tìm');
   },
   async 'trận online đầu tiên gặp máy rất dễ dù có người đang chờ, trận sau thì ghép bình thường'() {
     const v = 'moi', a = await new P('Ngân').open(v), b = await new P('Oanh').open(v); a.say({ t: 'find' }); b.say({ t: 'find' });
-    for (const p of [a, b]) { const m = await p.get('match', undefined, 7000); assert.deepEqual([m.bot, m.first, m.ranked], [true, true, true]); p.say({ t: 'leave' }); await p.get('rated'); }
+    for (const p of [a, b]) { const m = await p.get('match', undefined, 12000); assert.deepEqual([m.bot, m.first, m.ranked], [true, true, true]); p.say({ t: 'leave' }); await p.get('rated'); }
     const [m] = await pair(a, b); assert.deepEqual([m.bot, m.first], [false, undefined]); b.say({ t: 'leave' }); await a.get('rated');
   },
   async 'phòng riêng: mã, đổi giờ, sẵn sàng, đếm trận thắng, không tính điểm, chủ phòng rời'() {
